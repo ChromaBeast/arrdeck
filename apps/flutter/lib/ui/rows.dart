@@ -12,7 +12,10 @@ import 'widgets.dart';
     QueueStatus.failed => (i.message ?? 'Failed', C.error),
     QueueStatus.warning => (i.message ?? 'Needs attention', C.warning),
     QueueStatus.stalled => ('Stalled, no peers', C.warning),
-    QueueStatus.queued => ('Queued${i.clientName == null ? '' : ' in ${i.clientName}'}', C.meta),
+    QueueStatus.queued => (
+      'Queued${i.clientName == null ? '' : ' in ${i.clientName}'}',
+      C.meta,
+    ),
     QueueStatus.paused => ('Paused', C.meta),
     QueueStatus.checking => ('Checking files', C.meta),
     QueueStatus.completed => ('Completed', C.success),
@@ -21,7 +24,8 @@ import 'widgets.dart';
   return sub;
 }
 
-bool isProblem(QueueItem i) => i.status == QueueStatus.failed || i.status == QueueStatus.warning;
+bool isProblem(QueueItem i) =>
+    i.status == QueueStatus.failed || i.status == QueueStatus.warning;
 
 /// A download as it appears on Overview and on the phone Queue.
 class QueueRow extends StatelessWidget {
@@ -31,8 +35,12 @@ class QueueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (statusText, statusColor) = queueStatusLine(item);
-    final moving = item.status.index <= QueueStatus.importing.index && item.speedBps != null;
-    final showBar = item.status == QueueStatus.downloading || item.status == QueueStatus.stalled;
+    final moving =
+        item.status.index <= QueueStatus.importing.index &&
+        item.speedBps != null;
+    final showBar =
+        item.status == QueueStatus.downloading ||
+        item.status == QueueStatus.stalled;
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
@@ -47,24 +55,42 @@ class QueueRow extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(item.title, style: T.row, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        style: T.row,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (moving && item.etaSeconds != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: Text(fmtEta(item.etaSeconds!.toInt()), style: T.secText),
+                        child: Text(
+                          fmtEta(item.etaSeconds!.toInt()),
+                          style: T.secText,
+                        ),
                       ),
                   ],
                 ),
                 Row(
                   children: [
                     Expanded(
-                      child: Text(prettySub(item.mediaKind, item.subtitle), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        prettySub(item.mediaKind, item.subtitle),
+                        style: T.sec,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (moving)
                       Text(fmtSpeed(item.speedBps!.toInt()), style: T.meta),
                   ],
                 ),
-                if (showBar) ...[const SizedBox(height: 8), Bar2(item.progress)],
+                if (showBar) ...[
+                  const SizedBox(height: 8),
+                  Bar2(item.progress),
+                ],
                 if (!showBar && statusText.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   StatusText(statusText, statusColor),
@@ -80,7 +106,12 @@ class QueueRow extends StatelessWidget {
 
 /// Phone queue row: swipe left for Pause and Remove.
 class SwipeQueueRow extends StatelessWidget {
-  const SwipeQueueRow({super.key, required this.item, required this.onPause, required this.onRemove});
+  const SwipeQueueRow({
+    super.key,
+    required this.item,
+    required this.onPause,
+    required this.onRemove,
+  });
   final QueueItem item;
   final VoidCallback onPause;
   final VoidCallback onRemove;
@@ -111,31 +142,48 @@ class SwipeQueueRow extends StatelessWidget {
           ),
         ],
       ),
-      child: Container(color: C.surface, child: QueueRow(item: item)),
+      child: Container(
+        color: C.surface,
+        child: QueueRow(item: item),
+      ),
     );
   }
 }
 
 class UpcomingRow extends StatelessWidget {
-  const UpcomingRow({super.key, required this.entry, this.showDay = false, this.onTap});
+  const UpcomingRow({
+    super.key,
+    required this.entry,
+    this.showDay = false,
+    this.onTap,
+  });
   final CalendarEntry entry;
   final bool showDay;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final d = DateTime.fromMillisecondsSinceEpoch(entry.airDate * 1000, isUtc: true);
+    final d = DateTime.fromMillisecondsSinceEpoch(
+      entry.airDate * 1000,
+      isUtc: true,
+    );
     final allDay = entry.airDate % 86400 == 0 && entry.kind != MediaKind.series;
     final local = d.toLocal();
-    final time = allDay ? 'All day' : '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    final time = allDay
+        ? 'All day'
+        : '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final endOfToday = today.add(const Duration(days: 1));
     final status = entry.hasFile
         ? ('On disk', C.success)
-        : (local.isBefore(endOfToday) && entry.kind != MediaKind.artist ? ('Missing', C.warning) : null);
+        : (local.isBefore(endOfToday) && entry.kind != MediaKind.artist
+              ? ('Missing', C.warning)
+              : null);
     final day = showDay
-        ? (DateTime(local.year, local.month, local.day) == today ? 'Today' : weekday(local))
+        ? (DateTime(local.year, local.month, local.day) == today
+              ? 'Today'
+              : weekday(local))
         : null;
     return Tappable(
       onTap: onTap,
@@ -148,7 +196,12 @@ class UpcomingRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (day != null) Text(day, style: T.meta),
-                Text(time, style: allDay ? T.secText : T.row.copyWith(fontWeight: FontWeight.w400)),
+                Text(
+                  time,
+                  style: allDay
+                      ? T.secText
+                      : T.row.copyWith(fontWeight: FontWeight.w400),
+                ),
               ],
             ),
           ),
@@ -157,22 +210,55 @@ class UpcomingRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.title, style: T.row, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(prettySub(entry.kind, entry.subtitle), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  entry.title,
+                  style: T.row,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  prettySub(entry.kind, entry.subtitle),
+                  style: T.sec,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
-          if (status != null) Text(status.$1, style: T.sec.copyWith(color: status.$2)),
+          if (status != null)
+            Text(status.$1, style: T.sec.copyWith(color: status.$2)),
         ],
       ),
     );
   }
 }
 
-const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+const months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 String weekday(DateTime d) => weekdays[d.weekday - 1].substring(0, 3);
-String longDay(DateTime d) => '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+String longDay(DateTime d) =>
+    '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 
 /// An *arr service that has a problem.
 class ProblemPanel extends StatelessWidget {
@@ -187,7 +273,10 @@ class ProblemPanel extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.error_outline, size: 20, color: C.error)),
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.error_outline, size: 20, color: C.error),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -200,7 +289,10 @@ class ProblemPanel extends StatelessWidget {
             ),
           ),
           if (onFix != null)
-            GestureDetector(onTap: onFix, child: Text('Fix', style: T.sec.copyWith(color: C.accent))),
+            GestureDetector(
+              onTap: onFix,
+              child: Text('Fix', style: T.sec.copyWith(color: C.accent)),
+            ),
         ],
       ),
     ),

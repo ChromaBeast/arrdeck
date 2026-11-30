@@ -27,7 +27,7 @@ impl Http {
         let origin = parsed.origin().ascii_serialization();
         let base = parsed.as_str().trim_end_matches('/').to_string();
         let client = Client::builder()
-            .timeout(Duration::from_secs(20))
+            .timeout(Duration::from_secs(45))
             .connect_timeout(Duration::from_secs(8))
             .cookie_store(cookies)
             .user_agent(concat!("ArrDeck/", env!("CARGO_PKG_VERSION")))

@@ -40,7 +40,8 @@ class Root extends ConsumerWidget {
     });
     final services = ref.watch(servicesProvider);
     return services.when(
-      data: (list) => list.isEmpty ? const WelcomePage() : const _Boot(child: Shell()),
+      data: (list) =>
+          list.isEmpty ? const WelcomePage() : const _Boot(child: Shell()),
       loading: () => const Scaffold(),
       error: (e, _) => const WelcomePage(),
     );
@@ -63,7 +64,12 @@ class _BootState extends ConsumerState<_Boot> {
     final screen = kScreenDefine;
     if (screen.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final tab = {'overview': 0, 'queue': 1, 'library': 2, 'calendar': 3}[screen];
+      final tab = {
+        'overview': 0,
+        'queue': 1,
+        'library': 2,
+        'calendar': 3,
+      }[screen];
       if (tab != null) return ref.read(tabProvider.notifier).set(tab);
       final lib = await ref.read(backendProvider).library(MediaKind.series);
       if (!mounted) return;
@@ -74,7 +80,12 @@ class _BootState extends ConsumerState<_Boot> {
         case 'detail':
           openPage(context, DetailPage(item: harbor));
         case 'release':
-          openRelease(context, serviceId: 'sonarr', targetId: 105, label: 'S1 E5, Breakwater');
+          openRelease(
+            context,
+            serviceId: 'sonarr',
+            targetId: 105,
+            label: 'S1 E5, Breakwater',
+          );
         case 'player':
           openPlayer(context, title: 'Harbor Lights', season: 1, number: 4);
         case 'remote':

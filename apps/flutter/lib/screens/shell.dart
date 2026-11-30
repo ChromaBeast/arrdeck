@@ -41,7 +41,9 @@ class Shell extends ConsumerWidget {
               child: Navigator(
                 key: shellNavKey,
                 onGenerateRoute: (_) => MaterialPageRoute(
-                  builder: (_) => Consumer(builder: (_, ref, _) => _page(ref.watch(tabProvider))),
+                  builder: (_) => Consumer(
+                    builder: (_, ref, _) => _page(ref.watch(tabProvider)),
+                  ),
                 ),
               ),
             ),
@@ -51,7 +53,10 @@ class Shell extends ConsumerWidget {
     }
     return Scaffold(
       body: SafeArea(bottom: false, child: _page(tab)),
-      bottomNavigationBar: _TabBar(index: tab, onTap: ref.read(tabProvider.notifier).set),
+      bottomNavigationBar: _TabBar(
+        index: tab,
+        onTap: ref.read(tabProvider.notifier).set,
+      ),
     );
   }
 }
@@ -63,7 +68,10 @@ class _TabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.line))),
+    decoration: const BoxDecoration(
+      color: C.surface,
+      border: Border(top: BorderSide(color: C.line)),
+    ),
     padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
     child: Row(
       children: [
@@ -77,9 +85,18 @@ class _TabBar extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(_tabs[i].$2, size: 24, color: i == index ? C.accent : C.meta),
+                    Icon(
+                      _tabs[i].$2,
+                      size: 24,
+                      color: i == index ? C.accent : C.meta,
+                    ),
                     const SizedBox(height: 2),
-                    Text(_tabs[i].$1, style: T.meta.copyWith(color: i == index ? C.accent : C.meta)),
+                    Text(
+                      _tabs[i].$1,
+                      style: T.meta.copyWith(
+                        color: i == index ? C.accent : C.meta,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -98,19 +115,35 @@ class _Sidebar extends ConsumerWidget {
     final tab = ref.watch(tabProvider);
     final active = ref.watch(dashboardProvider).value?.activeDownloads;
     final problems = ref.watch(problemCountProvider);
-    Widget item(String label, IconData icon, bool selected, VoidCallback onTap, {Widget? trailing}) => GestureDetector(
+    Widget item(
+      String label,
+      IconData icon,
+      bool selected,
+      VoidCallback onTap, {
+      Widget? trailing,
+    }) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         height: 36,
         margin: const EdgeInsets.symmetric(vertical: 1),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: selected ? C.raised : null, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(
+          color: selected ? C.raised : null,
+          borderRadius: BorderRadius.circular(6),
+        ),
         child: Row(
           children: [
             Icon(icon, size: 18, color: selected ? C.accent : C.secondary),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: T.secText.copyWith(color: selected ? C.text : C.secondary))),
+            Expanded(
+              child: Text(
+                label,
+                style: T.secText.copyWith(
+                  color: selected ? C.text : C.secondary,
+                ),
+              ),
+            ),
             ?trailing,
           ],
         ),
@@ -137,7 +170,9 @@ class _Sidebar extends ConsumerWidget {
                   shellNavKey.currentState?.popUntil((r) => r.isFirst);
                   ref.read(tabProvider.notifier).set(i);
                 },
-                trailing: i == 1 && (active ?? 0) > 0 ? Text('$active', style: T.meta) : null,
+                trailing: i == 1 && (active ?? 0) > 0
+                    ? Text('$active', style: T.meta)
+                    : null,
               ),
             const Spacer(),
             item(
@@ -145,7 +180,9 @@ class _Sidebar extends ConsumerWidget {
               Icons.tune,
               false,
               () => openPage(context, const ServicesPage()),
-              trailing: problems > 0 ? StatusText(pluralize(problems, 'problem'), C.error) : null,
+              trailing: problems > 0
+                  ? StatusText(pluralize(problems, 'problem'), C.error)
+                  : null,
             ),
           ],
         ),

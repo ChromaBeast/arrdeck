@@ -20,17 +20,28 @@ abstract class Backend {
   Future<List<Release>> releases(String serviceId, int targetId);
   Future<void> grab(Release release);
   Future<List<Episode>> episodes(String serviceId, int seriesId);
-  Future<PlaybackInfo> playback(String title, int? year, int? season, int? number);
-  Future<void> remoteControl(String serviceId, String sessionId, RemoteCommand command);
+  Future<PlaybackInfo> playback(
+    String title,
+    int? year,
+    int? season,
+    int? number,
+  );
+  Future<void> remoteControl(
+    String serviceId,
+    String sessionId,
+    RemoteCommand command,
+  );
 }
 
 int _secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
 
 class RustBackend implements Backend {
   @override
-  Future<void> setServices(List<ServiceConfig> s) => api.setServices(services: s);
+  Future<void> setServices(List<ServiceConfig> s) =>
+      api.setServices(services: s);
   @override
-  Future<ServiceInfo> testConnection(ServiceConfig c) => api.testConnection(config: c);
+  Future<ServiceInfo> testConnection(ServiceConfig c) =>
+      api.testConnection(config: c);
   @override
   Future<DashboardResponse> dashboard() => api.dashboard();
   @override
@@ -53,7 +64,8 @@ class RustBackend implements Backend {
   Future<List<SearchResult>> search(String serviceId, String term) =>
       api.search(serviceId: serviceId, term: term);
   @override
-  Future<AddContext> addContext(String serviceId) => api.addContext(serviceId: serviceId);
+  Future<AddContext> addContext(String serviceId) =>
+      api.addContext(serviceId: serviceId);
   @override
   Future<MediaItem> add(SearchResult result, AddRequest request) =>
       api.add(result: result, request: request);
@@ -66,11 +78,22 @@ class RustBackend implements Backend {
   Future<List<Episode>> episodes(String serviceId, int seriesId) =>
       api.episodes(serviceId: serviceId, seriesId: seriesId);
   @override
-  Future<PlaybackInfo> playback(String title, int? year, int? season, int? number) =>
-      api.playback(title: title, year: year, season: season, number: number);
+  Future<PlaybackInfo> playback(
+    String title,
+    int? year,
+    int? season,
+    int? number,
+  ) => api.playback(title: title, year: year, season: season, number: number);
   @override
-  Future<void> remoteControl(String serviceId, String sessionId, RemoteCommand command) =>
-      api.remoteControl(serviceId: serviceId, sessionId: sessionId, command: command);
+  Future<void> remoteControl(
+    String serviceId,
+    String sessionId,
+    RemoteCommand command,
+  ) => api.remoteControl(
+    serviceId: serviceId,
+    sessionId: sessionId,
+    command: command,
+  );
 }
 
 /// Message to show for any thrown error.
