@@ -6,6 +6,7 @@ import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
+import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
 import 'remote.dart';
 import 'services.dart';
@@ -158,6 +159,7 @@ class OverviewPage extends ConsumerWidget {
       children: [
         header,
         const SizedBox(height: 16),
+        const UpdatePanel(),
         ...problems,
         if (wide)
           Row(

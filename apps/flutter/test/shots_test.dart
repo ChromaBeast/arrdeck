@@ -24,7 +24,12 @@ void main() {
     testWidgets('$label tabs', (tester) async {
       await pumpApp(tester, size);
       final container = ProviderScope.containerOf(appContext(tester));
-      for (final (i, n) in ['overview', 'queue', 'library', 'calendar'].indexed) {
+      for (final (i, n) in [
+        'overview',
+        'queue',
+        'library',
+        'calendar',
+      ].indexed) {
         container.read(tabProvider.notifier).set(i);
         await settle(tester);
         await shot(tester, '$label-$n');
@@ -35,23 +40,41 @@ void main() {
     testWidgets('$label pushed screens', (tester) async {
       await pumpApp(tester, size);
       final container = ProviderScope.containerOf(appContext(tester));
-      final lib = await tester.runAsync(() => container.read(backendProvider).library(MediaKind.series));
+      final lib = await tester.runAsync(
+        () => container.read(backendProvider).library(MediaKind.series),
+      );
       final harbor = lib!.items.firstWhere((i) => i.title == 'Harbor Lights');
       Future<void> push(String name, void Function(dynamic ctx) go) async {
         go(appContext(tester));
         await settle(tester);
         await shot(tester, '$label-$name');
         // Back to the shell.
-        final nav = isWide(appContext(tester)) ? shellNavKey.currentState! : tester.state<NavigatorState>(find.byType(Navigator).first);
+        final nav = isWide(appContext(tester))
+            ? shellNavKey.currentState!
+            : tester.state<NavigatorState>(find.byType(Navigator).first);
         nav.popUntil((r) => r.isFirst);
         await settle(tester);
       }
 
       await push('services', (c) => openPage(c, const ServicesPage()));
       await push('detail', (c) => openPage(c, DetailPage(item: harbor)));
-      await push('release', (c) => openRelease(c, serviceId: 'sonarr', targetId: 105, label: 'S1 E5, Breakwater'));
-      await push('remote', (c) => openPage(c, const RemotePage(sessionId: 's1', serviceId: 'jf')));
-      await push('search', (c) => openPage(c, const SearchPage(kind: MediaKind.series)));
+      await push(
+        'release',
+        (c) => openRelease(
+          c,
+          serviceId: 'sonarr',
+          targetId: 105,
+          label: 'S1 E5, Breakwater',
+        ),
+      );
+      await push(
+        'remote',
+        (c) => openPage(c, const RemotePage(sessionId: 's1', serviceId: 'jf')),
+      );
+      await push(
+        'search',
+        (c) => openPage(c, const SearchPage(kind: MediaKind.series)),
+      );
       await unmount(tester);
     }, skip: !enabled);
   }

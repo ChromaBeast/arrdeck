@@ -26,7 +26,11 @@ void main() {
             'id': 1,
             'title': 'Severance',
             'sortTitle': 'severance',
-            'statistics': {'episodeFileCount': 15, 'episodeCount': 19, 'sizeOnDisk': 5000000000},
+            'statistics': {
+              'episodeFileCount': 15,
+              'episodeCount': 19,
+              'sizeOnDisk': 5000000000,
+            },
           },
         ],
         _ => <String, dynamic>{},
@@ -54,8 +58,22 @@ void main() {
     expect(lib.items.single.sizeOnDisk, BigInt.from(5000000000));
 
     await expectLater(
-      api.testConnection(config: ServiceConfig(id: 'x', kind: ServiceKind.sonarr, name: 'Sonarr', baseUrl: 'http://127.0.0.1:9', apiKey: 'k')),
-      throwsA(isA<api.ApiError>().having((e) => e.message, 'message', contains('Couldn\'t reach Sonarr'))),
+      api.testConnection(
+        config: ServiceConfig(
+          id: 'x',
+          kind: ServiceKind.sonarr,
+          name: 'Sonarr',
+          baseUrl: 'http://127.0.0.1:9',
+          apiKey: 'k',
+        ),
+      ),
+      throwsA(
+        isA<api.ApiError>().having(
+          (e) => e.message,
+          'message',
+          contains('Couldn\'t reach Sonarr'),
+        ),
+      ),
     );
   }, skip: found == null ? 'native library not built' : false);
 }
