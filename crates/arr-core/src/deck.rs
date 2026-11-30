@@ -59,6 +59,31 @@ impl Service {
         }
     }
 
+    /// Best-effort one-liner shown after a successful connection test.
+    async fn summary(&self) -> Option<String> {
+        fn plural(n: usize, one: &str, many: &str) -> String {
+            format!("{n} {}", if n == 1 { one } else { many })
+        }
+        match self {
+            Self::Arr(c) => {
+                let n = c.library().await.ok()?.len();
+                Some(match c.flavor.media_kind() {
+                    MediaKind::Series => plural(n, "series", "series"),
+                    MediaKind::Movie => plural(n, "movie", "movies"),
+                    MediaKind::Artist => plural(n, "artist", "artists"),
+                })
+            }
+            Self::Qbit(_) | Self::Sab(_) => {
+                let n = self.downloader_items().await.ok()?.len();
+                Some(plural(n, "download", "downloads"))
+            }
+            Self::Jellyfin(c) => {
+                let s = c.stats().await.ok()?;
+                Some(format!("{} movies, {} series", s.movies, s.series))
+            }
+        }
+    }
+
     async fn downloader_items(&self) -> Result<Vec<QueueItem>, ArrError> {
         match self {
             Self::Qbit(c) => c.items().await,
@@ -129,10 +154,12 @@ impl ArrDeck {
     pub async fn test_connection(config: ServiceConfig) -> Result<ServiceInfo, ArrError> {
         let svc = Service::build(&config)?;
         let version = svc.version().await?;
+        let summary = svc.summary().await;
         Ok(ServiceInfo {
             service_id: config.id,
             kind: config.kind,
             version,
+            summary,
         })
     }
 
@@ -366,6 +393,70 @@ impl ArrDeck {
         self.find_arr(&result.service_id)?
             .add(&result.payload, request)
             .await
+    }
+
+    // -- Releases & episodes ------------------------------------------------
+
+    /// Interactive search for one episode (Sonarr), movie (Radarr) or album (Lidarr), in the *arr's order.
+    pub async fn releases(
+        &self,
+        service_id: &str,
+        target_id: i64,
+    ) -> Result<Vec<Release>, ArrError> {
+        self.find_arr(service_id)?.releases(target_id).await
+    }
+
+    /// Sends a release to the download client.
+    pub async fn grab(&self, release: &Release) -> Result<(), ArrError> {
+        self.find_arr(&release.service_id)?.grab(release).await
+    }
+
+    pub async fn episodes(
+        &self,
+        service_id: &str,
+        series_id: i64,
+    ) -> Result<Vec<Episode>, ArrError> {
+        self.find_arr(service_id)?.episodes(series_id).await
+    }
+
+    // -- Jellyfin -----------------------------------------------------------
+
+    /// Finds a movie or episode (`season`, `number`) in the first Jellyfin server that has it.
+    pub async fn playback(
+        &self,
+        title: &str,
+        year: Option<i32>,
+        episode: Option<(i32, i32)>,
+    ) -> Result<PlaybackInfo, ArrError> {
+        let servers = self.jellyfins();
+        if servers.is_empty() {
+            return Err(ArrError::unsupported(
+                "Add a Jellyfin server in Services to play from the app",
+            ));
+        }
+        let mut last = None;
+        for j in servers {
+            match j.playback(title, year, episode).await {
+                Ok(p) => return Ok(p),
+                Err(e) => last = Some(e),
+            }
+        }
+        Err(last.expect("at least one server"))
+    }
+
+    pub async fn remote_control(
+        &self,
+        service_id: &str,
+        session_id: &str,
+        command: RemoteCommand,
+    ) -> Result<(), ArrError> {
+        match self.find(service_id)? {
+            Service::Jellyfin(j) => j.remote(session_id, command).await,
+            other => Err(ArrError::unsupported(format!(
+                "{} isn't a Jellyfin server",
+                other.name()
+            ))),
+        }
     }
 
     // -- Dashboard ----------------------------------------------------------

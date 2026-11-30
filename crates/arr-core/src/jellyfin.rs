@@ -140,4 +140,123 @@ impl JellyfinClient {
             }),
         })
     }
+
+    // -- Playback -------------------------------------------------------------
+
+    /// Finds the Jellyfin item for a movie, or for one episode when `episode` is `(season, number)`.
+    pub async fn playback(
+        &self,
+        title: &str,
+        year: Option<i32>,
+        episode: Option<(i32, i32)>,
+    ) -> Result<PlaybackInfo, ArrError> {
+        let not_found = || ArrError::NotFound {
+            message: format!("{title} isn't in {} yet", self.name),
+        };
+        let fields = "MediaStreams,RunTimeTicks,ProductionYear";
+        let item = if let Some((season, number)) = episode {
+            let series = self
+                .search(title, "Series", year, "ProductionYear")
+                .await?
+                .ok_or_else(not_found)?;
+            let sid = str_of(&series, "Id").ok_or_else(not_found)?;
+            let rb = self.req(Method::GET, "/Items").query(&[
+                ("ParentId", sid.as_str()),
+                ("IncludeItemTypes", "Episode"),
+                ("Recursive", "true"),
+                ("Fields", fields),
+            ]);
+            let v = self.http.json(rb).await?;
+            array(&v, "Items")
+                .iter()
+                .find(|e| {
+                    int(e, "ParentIndexNumber") == Some(season as i64)
+                        && int(e, "IndexNumber") == Some(number as i64)
+                })
+                .cloned()
+                .ok_or_else(not_found)?
+        } else {
+            self.search(title, "Movie", year, fields)
+                .await?
+                .ok_or_else(not_found)?
+        };
+        let id = str_of(&item, "Id").ok_or_else(not_found)?;
+        let name = str_of(&item, "Name").unwrap_or_else(|| title.to_string());
+        let tracks = array(&item, "MediaStreams")
+            .iter()
+            .filter_map(|s| {
+                let kind = match str_of(s, "Type")?.as_str() {
+                    "Audio" => TrackKind::Audio,
+                    "Subtitle" => TrackKind::Subtitle,
+                    _ => return None,
+                };
+                Some(MediaTrack {
+                    index: int(s, "Index")? as i32,
+                    kind,
+                    label: str_of(s, "DisplayTitle")
+                        .or_else(|| str_of(s, "Language"))
+                        .unwrap_or_else(|| "Track".into()),
+                    language: str_of(s, "Language"),
+                    is_default: boolean(s, "IsDefault").unwrap_or(false),
+                })
+            })
+            .collect();
+        Ok(PlaybackInfo {
+            service_id: self.id.clone(),
+            stream_url: format!(
+                "{}/Videos/{}/stream?static=true&api_key={}",
+                self.http.base, id, self.token
+            ),
+            item_id: id,
+            subtitle: episode.map(|(s, e)| format!("S{s:02}E{e:02} · {name}")),
+            title: title.to_string(),
+            resume_secs: item
+                .get("UserData")
+                .and_then(|u| uint(u, "PlaybackPositionTicks"))
+                .unwrap_or(0)
+                / TICKS_PER_SECOND,
+            runtime_secs: uint(&item, "RunTimeTicks").map(|t| t / TICKS_PER_SECOND),
+            tracks,
+        })
+    }
+
+    /// First item of `kind` matching the title; prefers the one with the same year.
+    async fn search(
+        &self,
+        title: &str,
+        kind: &str,
+        year: Option<i32>,
+        fields: &str,
+    ) -> Result<Option<Value>, ArrError> {
+        let rb = self.req(Method::GET, "/Items").query(&[
+            ("searchTerm", title),
+            ("IncludeItemTypes", kind),
+            ("Recursive", "true"),
+            ("Fields", fields),
+            ("Limit", "10"),
+        ]);
+        let v = self.http.json(rb).await?;
+        let items = array(&v, "Items");
+        let exact = items.iter().find(|i| {
+            str_of(i, "Name").is_some_and(|n| n.eq_ignore_ascii_case(title))
+                && year.is_none_or(|y| int(i, "ProductionYear").is_none_or(|py| py == y as i64))
+        });
+        Ok(exact.or_else(|| items.first()).cloned())
+    }
+
+    pub async fn remote(&self, session_id: &str, cmd: RemoteCommand) -> Result<(), ArrError> {
+        let (path, query) = match cmd {
+            RemoteCommand::PlayPause => (format!("/Sessions/{session_id}/Playing/PlayPause"), None),
+            RemoteCommand::Stop => (format!("/Sessions/{session_id}/Playing/Stop"), None),
+            RemoteCommand::Seek { position_secs } => (
+                format!("/Sessions/{session_id}/Playing/Seek"),
+                Some((position_secs * TICKS_PER_SECOND).to_string()),
+            ),
+        };
+        let mut rb = self.req(Method::POST, &path);
+        if let Some(q) = query {
+            rb = rb.query(&[("seekPositionTicks", q)]);
+        }
+        self.http.send(rb).await.map(|_| ())
+    }
 }

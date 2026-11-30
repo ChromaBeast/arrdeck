@@ -285,3 +285,132 @@ fn rejects_duplicate_ids_and_missing_keys() {
     assert!(deck.set_services(vec![bad_url]).is_err());
     assert!(deck.services().is_empty());
 }
+
+#[tokio::test]
+async fn releases_grab_and_episodes() {
+    let s = sonarr().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/release"))
+        .and(query_param("episodeId", "77"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"guid": "g1", "indexerId": 3, "title": "Show.S01E01.1080p", "quality": {"quality": {"name": "WEB-DL 1080p"}},
+             "size": 1_500_000_000u64, "protocol": "torrent", "seeders": 42, "ageHours": 5, "indexer": "Idx", "rejected": false, "rejections": []},
+            {"guid": "g2", "indexerId": 4, "title": "Show.S01E01.720p", "quality": {"quality": {"name": "HDTV-720p"}},
+             "size": 500, "protocol": "usenet", "age": 2, "indexer": "Nzb", "rejected": true, "rejections": ["Not an upgrade"]}
+        ])))
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v3/release"))
+        .and(body_string_contains("\"guid\":\"g1\""))
+        .and(body_string_contains("\"indexerId\":3"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/episode"))
+        .and(query_param("seriesId", "1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"id": 77, "seasonNumber": 1, "episodeNumber": 1, "title": "Pilot", "airDateUtc": "2022-02-18T08:00:00Z", "hasFile": true, "monitored": true}
+        ])))
+        .mount(&s)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("sonarr", ServiceKind::Sonarr, &s.uri())])
+        .unwrap();
+    let rels = deck.releases("sonarr", 77).await.unwrap();
+    assert_eq!(rels.len(), 2);
+    assert_eq!(rels[0].quality, "WEB-DL 1080p");
+    assert_eq!(rels[0].seeders, Some(42));
+    assert_eq!(rels[1].age_hours, 48);
+    assert!(rels[1].rejected && rels[1].rejections == ["Not an upgrade"]);
+    assert_eq!(rels[1].protocol, Some(TransferProtocol::Usenet));
+    deck.grab(&rels[0]).await.unwrap();
+
+    let eps = deck.episodes("sonarr", 1).await.unwrap();
+    assert_eq!(eps[0].title, "Pilot");
+    assert!(eps[0].has_file && eps[0].air_date.is_some());
+}
+
+#[tokio::test]
+async fn jellyfin_playback_and_remote_control() {
+    let jf = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/Items"))
+        .and(query_param("IncludeItemTypes", "Series"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"Items": [{"Id": "ser1", "Name": "Severance", "ProductionYear": 2022}]}),
+        ))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Items"))
+        .and(query_param("ParentId", "ser1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
+            {"Id": "e1", "Name": "Hello", "ParentIndexNumber": 2, "IndexNumber": 1},
+            {"Id": "e2", "Name": "Goodbye", "ParentIndexNumber": 2, "IndexNumber": 2, "RunTimeTicks": 36_000_000_000u64,
+             "UserData": {"PlaybackPositionTicks": 6_000_000_000u64},
+             "MediaStreams": [{"Index": 1, "Type": "Audio", "DisplayTitle": "English 5.1", "Language": "eng", "IsDefault": true},
+                              {"Index": 2, "Type": "Subtitle", "DisplayTitle": "English", "Language": "eng"},
+                              {"Index": 0, "Type": "Video"}]}
+        ]})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/Sessions/s1/Playing/PlayPause"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/Sessions/s1/Playing/Seek"))
+        .and(query_param("seekPositionTicks", "900000000"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
+        .unwrap();
+    let p = deck
+        .playback("Severance", Some(2022), Some((2, 2)))
+        .await
+        .unwrap();
+    assert_eq!(p.item_id, "e2");
+    assert_eq!(p.resume_secs, 600);
+    assert_eq!(p.runtime_secs, Some(3600));
+    assert_eq!(p.subtitle.as_deref(), Some("S02E02 · Goodbye"));
+    assert!(p
+        .stream_url
+        .ends_with("/Videos/e2/stream?static=true&api_key=key"));
+    assert_eq!(p.tracks.len(), 2);
+    assert!(deck
+        .playback("Severance", None, Some((9, 9)))
+        .await
+        .is_err());
+
+    deck.remote_control("jf", "s1", RemoteCommand::PlayPause)
+        .await
+        .unwrap();
+    deck.remote_control("jf", "s1", RemoteCommand::Seek { position_secs: 90 })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn test_connection_reports_a_summary() {
+    let s = sonarr().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/system/status"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"version": "4.0.11"})))
+        .mount(&s)
+        .await;
+    let info = ArrDeck::test_connection(cfg("sonarr", ServiceKind::Sonarr, &s.uri()))
+        .await
+        .unwrap();
+    assert_eq!(info.version, "4.0.11");
+    assert_eq!(info.summary.as_deref(), Some("1 series"));
+}

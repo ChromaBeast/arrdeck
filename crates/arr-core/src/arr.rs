@@ -528,6 +528,87 @@ impl ArrClient {
             .ok_or_else(|| self.http.parse_err("unexpected response after adding"))
     }
 
+    // -- Releases & episodes ------------------------------------------------
+
+    /// Interactive search. `target_id` is an episode (Sonarr), movie (Radarr) or album (Lidarr) id.
+    pub async fn releases(&self, target_id: i64) -> Result<Vec<Release>, ArrError> {
+        let key = match self.flavor {
+            Flavor::Sonarr => "episodeId",
+            Flavor::Radarr => "movieId",
+            Flavor::Lidarr => "albumId",
+        };
+        let rb = self
+            .req(Method::GET, "/release")
+            .query(&[(key, target_id.to_string())]);
+        let v = self.http.json(rb).await?;
+        Ok(array_of(&v)
+            .iter()
+            .filter_map(|x| {
+                let age_hours = uint(x, "ageHours").or_else(|| uint(x, "age").map(|d| d * 24));
+                Some(Release {
+                    service_id: self.id.clone(),
+                    guid: str_of(x, "guid")?,
+                    indexer_id: int(x, "indexerId").unwrap_or(0),
+                    title: str_of(x, "title").unwrap_or_default(),
+                    quality: x
+                        .get("quality")
+                        .and_then(|q| q.get("quality"))
+                        .and_then(|q| str_of(q, "name"))
+                        .unwrap_or_default(),
+                    size_bytes: uint(x, "size").unwrap_or(0),
+                    protocol: match str_of(x, "protocol").as_deref() {
+                        Some("torrent") => Some(TransferProtocol::Torrent),
+                        Some("usenet") => Some(TransferProtocol::Usenet),
+                        _ => None,
+                    },
+                    seeders: uint(x, "seeders").map(|n| n as u32),
+                    age_hours: age_hours.unwrap_or(0),
+                    indexer: str_of(x, "indexer").unwrap_or_default(),
+                    rejected: boolean(x, "rejected").unwrap_or(false),
+                    rejections: array(x, "rejections")
+                        .iter()
+                        .filter_map(|r| r.as_str().map(str::to_owned))
+                        .collect(),
+                    payload: x.to_string(),
+                })
+            })
+            .collect())
+    }
+
+    pub async fn grab(&self, release: &Release) -> Result<(), ArrError> {
+        let body = json!({ "guid": release.guid, "indexerId": release.indexer_id });
+        self.http
+            .send(self.req(Method::POST, "/release").json(&body))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn episodes(&self, series_id: i64) -> Result<Vec<Episode>, ArrError> {
+        if self.flavor != Flavor::Sonarr {
+            return Err(ArrError::unsupported("Only Sonarr has episodes"));
+        }
+        let rb = self
+            .req(Method::GET, "/episode")
+            .query(&[("seriesId", series_id.to_string())]);
+        let v = self.http.json(rb).await?;
+        Ok(array_of(&v)
+            .iter()
+            .filter_map(|x| {
+                Some(Episode {
+                    id: int(x, "id")?,
+                    service_id: self.id.clone(),
+                    series_id,
+                    season: int(x, "seasonNumber").unwrap_or(0) as i32,
+                    number: int(x, "episodeNumber").unwrap_or(0) as i32,
+                    title: str_of(x, "title").unwrap_or_else(|| "TBA".into()),
+                    air_date: timestamp(x, "airDateUtc").or_else(|| timestamp(x, "airDate")),
+                    has_file: boolean(x, "hasFile").unwrap_or(false),
+                    monitored: boolean(x, "monitored").unwrap_or(false),
+                })
+            })
+            .collect())
+    }
+
     /// Asks the *arr to search indexers for everything missing on this item.
     pub async fn search_item(&self, native_id: i64) -> Result<(), ArrError> {
         let body = match self.flavor {

@@ -67,6 +67,8 @@ pub struct ServiceInfo {
     pub service_id: String,
     pub kind: ServiceKind,
     pub version: String,
+    /// Short extra line for the "Connected to Sonarr 4.0.11, 58 series" message.
+    pub summary: Option<String>,
 }
 
 /// One service that failed during an aggregate call. The rest of the data is still returned.
@@ -364,4 +366,86 @@ pub struct DashboardResponse {
     /// From the first Jellyfin server, if any.
     pub stats: Option<LibraryStats>,
     pub errors: Vec<ServiceFailure>,
+}
+
+// ---------------------------------------------------------------------------
+// Releases (interactive search) & episodes
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct Release {
+    pub service_id: String,
+    pub guid: String,
+    pub indexer_id: i64,
+    pub title: String,
+    pub quality: String,
+    pub size_bytes: u64,
+    pub protocol: Option<TransferProtocol>,
+    /// Torrents only.
+    pub seeders: Option<u32>,
+    pub age_hours: u64,
+    pub indexer: String,
+    pub rejected: bool,
+    pub rejections: Vec<String>,
+    /// The raw release object from the *arr.
+    pub payload: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct Episode {
+    pub id: i64,
+    pub service_id: String,
+    pub series_id: i64,
+    pub season: i32,
+    pub number: i32,
+    pub title: String,
+    pub air_date: Option<i64>,
+    pub has_file: bool,
+    pub monitored: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Jellyfin playback & remote control
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum TrackKind {
+    Audio,
+    Subtitle,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct MediaTrack {
+    pub index: i32,
+    pub kind: TrackKind,
+    pub label: String,
+    pub language: Option<String>,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct PlaybackInfo {
+    pub service_id: String,
+    pub item_id: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    /// Direct-play URL (`/Videos/{id}/stream?static=true&api_key=...`).
+    pub stream_url: String,
+    pub resume_secs: u64,
+    pub runtime_secs: Option<u64>,
+    pub tracks: Vec<MediaTrack>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum RemoteCommand {
+    PlayPause,
+    Stop,
+    Seek { position_secs: u64 },
 }

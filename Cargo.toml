@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/arr-core", "crates/arr-cli", "crates/uniffi-bindgen"]
+members = ["crates/arr-core", "crates/arr-cli", "crates/uniffi-bindgen", "apps/flutter/rust"]
 
 [workspace.package]
 version = "0.1.0"
