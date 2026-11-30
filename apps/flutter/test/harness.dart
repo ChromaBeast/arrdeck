@@ -7,7 +7,9 @@ import 'package:arrdeck/data/store.dart';
 import 'package:arrdeck/screens/shell.dart';
 import 'package:arrdeck/theme.dart';
 import 'package:flutter/rendering.dart';
+
 import 'dart:ui' show ImageByteFormat;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +25,8 @@ class DemoOn extends DemoMode {
 Future<void> loadFont() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final bytes = File('assets/fonts/SchibstedGrotesk.ttf').readAsBytesSync();
-  final loader = FontLoader(kFont)..addFont(Future.value(ByteData.sublistView(bytes)));
+  final loader = FontLoader(kFont)
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
 }
 
@@ -55,7 +58,8 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-BuildContext appContext(WidgetTester tester) => tester.element(find.byType(Shell, skipOffstage: false));
+BuildContext appContext(WidgetTester tester) =>
+    tester.element(find.byType(Shell, skipOffstage: false));
 
 Future<void> unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
@@ -67,7 +71,8 @@ Future<void> shot(WidgetTester tester, String name) async {
   final dir = Platform.environment['SHOTS_DIR'];
   if (dir == null) return;
   await tester.runAsync(() async {
-    final boundary = _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final boundary =
+        _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 1);
     final data = await image.toByteData(format: ImageByteFormat.png);
     File('$dir/$name.png').writeAsBytesSync(data!.buffer.asUint8List());

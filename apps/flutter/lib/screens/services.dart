@@ -7,6 +7,7 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
 
 class WelcomePage extends ConsumerWidget {
@@ -526,6 +527,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
               const PageTitle('Services'),
               const SizedBox(height: 16),
               list,
+              const VersionRow(),
             ],
           ),
         ),
@@ -542,7 +544,10 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: 300, child: list),
+              SizedBox(
+                width: 300,
+                child: Column(children: [list, const VersionRow()]),
+              ),
               const SizedBox(width: 24),
               Expanded(
                 child: Panel(
