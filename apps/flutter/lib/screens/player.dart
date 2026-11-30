@@ -183,9 +183,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                               ),
                             ),
                             Row(children: [
-                              Text(fmtClock((drag != null ? drag! * total : pos.inSeconds.toDouble()).round()), style: T.tab(T.meta.copyWith(color: Colors.white))),
+                              Text(fmtClock((drag != null ? drag! * total : pos.inSeconds.toDouble()).round()), style: T.meta.copyWith(color: Colors.white)),
                               const SizedBox(width: 16),
-                              Text('-${fmtClock(left.inSeconds)}', style: T.tab(T.meta.copyWith(color: Colors.white70))),
+                              Text('-${fmtClock(left.inSeconds)}', style: T.meta.copyWith(color: Colors.white70)),
                               const Spacer(),
                               Text('${(video.player.state.height ?? 0) > 0 ? '${video.player.state.height}p, ' : ''}direct play', style: T.meta.copyWith(color: Colors.white70)),
                               const SizedBox(width: 8),

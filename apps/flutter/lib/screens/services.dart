@@ -84,7 +84,10 @@ class ConnectPage extends StatelessWidget {
                 key: ValueKey(service?.id ?? 'new'),
                 kind: service?.kind ?? kind ?? ServiceKind.sonarr,
                 service: service,
-                onDone: () => Navigator.of(context).pop(),
+                onDone: () {
+                  final nav = Navigator.of(context);
+                  if (nav.canPop()) nav.pop();
+                },
               ),
             ],
           ),
@@ -165,7 +168,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
     try {
       await ref.read(servicesProvider.notifier).upsert(config);
       ref.invalidate(serviceStatusProvider);
-      widget.onDone();
+      if (mounted) widget.onDone();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -204,7 +207,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
     if (ok != true) return;
     await ref.read(servicesProvider.notifier).delete(widget.service!.id);
     ref.invalidate(serviceStatusProvider);
-    widget.onDone();
+    if (mounted) widget.onDone();
   }
 
   @override

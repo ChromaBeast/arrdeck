@@ -141,13 +141,13 @@ class _NowPlayingRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: Text(n.title, style: T.row, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    Text(fmtClock(pos), style: T.tab(T.secText)),
+                    Text(fmtClock(pos), style: T.secText),
                   ],
                 ),
                 Row(
                   children: [
                     Expanded(child: Text(prettySub(null, n.subtitle), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    if (run != null) Text('of ${fmtClock(run)}', style: T.tab(T.meta)),
+                    if (run != null) Text('of ${fmtClock(run)}', style: T.meta),
                   ],
                 ),
                 const SizedBox(height: 4),

@@ -51,7 +51,7 @@ class QueueRow extends StatelessWidget {
                     if (moving && item.etaSeconds != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
-                        child: Text(fmtEta(item.etaSeconds!.toInt()), style: T.tab(T.secText)),
+                        child: Text(fmtEta(item.etaSeconds!.toInt()), style: T.secText),
                       ),
                   ],
                 ),
@@ -61,7 +61,7 @@ class QueueRow extends StatelessWidget {
                       child: Text(prettySub(item.mediaKind, item.subtitle), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                     if (moving)
-                      Text(fmtSpeed(item.speedBps!.toInt()), style: T.tab(T.meta)),
+                      Text(fmtSpeed(item.speedBps!.toInt()), style: T.meta),
                   ],
                 ),
                 if (showBar) ...[const SizedBox(height: 8), Bar2(item.progress)],
@@ -148,7 +148,7 @@ class UpcomingRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (day != null) Text(day, style: T.meta),
-                Text(time, style: T.tab(allDay ? T.secText : T.row.copyWith(fontWeight: FontWeight.w400))),
+                Text(time, style: allDay ? T.secText : T.row.copyWith(fontWeight: FontWeight.w400)),
               ],
             ),
           ),

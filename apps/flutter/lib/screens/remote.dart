@@ -82,8 +82,8 @@ class _RemotePageState extends ConsumerState<RemotePage> {
             ),
           ),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(fmtClock(shownPos), style: T.tab(T.meta.copyWith(color: C.text))),
-            if (run > 0) Text(fmtClock(run), style: T.tab(T.meta)),
+            Text(fmtClock(shownPos), style: T.meta.copyWith(color: C.text)),
+            if (run > 0) Text(fmtClock(run), style: T.meta),
           ]),
           const SizedBox(height: 16),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [

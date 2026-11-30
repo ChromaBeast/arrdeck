@@ -1,17 +1,18 @@
-# arrdeck
+# ArrDeck (Flutter)
 
-ArrDeck: manage Sonarr, Radarr, Lidarr, downloads and Jellyfin
+One Flutter UI for iOS, Android, macOS and Windows on top of the shared Rust core (`crates/arr-core`),
+connected with flutter_rust_bridge. Design: restrained neutral dark, one blue accent, Schibsted Grotesk.
 
-## Getting Started
+```bash
+cd apps/flutter
+flutter run -d macos                    # or an iOS simulator / device
+flutter run -d macos --dart-define=ARRDECK_DEMO=true   # fixture data, no servers needed
+flutter test                            # widget tests (no native library needed)
+SHOTS_DIR=/tmp/shots flutter test test/shots_test.dart  # render every screen to PNG
+```
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Rust API: The async API lives in `rust/src/api/arr.rs`; model mirrors in `rust/src/api/models.rs`
+  are generated from `crates/arr-core/src/model.rs` by `tool/gen_mirrors.py`.
+- After changing the Rust API or model: `python3 tool/gen_mirrors.py && flutter_rust_bridge_codegen generate`.
+- `ARRDECK_SCREEN=queue|library|detail|release|player|remote|...` (with demo mode, debug builds only) opens a screen directly.
+- Service configs are stored with `flutter_secure_storage`; the demo mode (a debug-only link on the welcome screen) never touches them.

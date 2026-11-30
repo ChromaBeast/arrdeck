@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:arrdeck/app.dart';
+import 'package:arrdeck/data/demo.dart';
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/data/store.dart';
 import 'package:arrdeck/screens/shell.dart';
@@ -39,6 +40,7 @@ Future<void> pumpApp(WidgetTester tester, Size size, {bool demo = true}) async {
       retry: (_, _) => null,
       overrides: [
         if (demo) demoProvider.overrideWith(DemoOn.new),
+        backendProvider.overrideWithValue(DemoBackend()),
         storeProvider.overrideWithValue(MemoryServiceStore()),
       ],
       child: RepaintBoundary(key: _shotKey, child: const ArrDeckApp()),
