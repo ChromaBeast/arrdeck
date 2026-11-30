@@ -58,7 +58,8 @@ pub struct ServiceConfig {
     /// *arr, Prowlarr, Jellyseerr, SABnzbd: API key. Jellyfin: API key or access token.
     #[serde(default)]
     pub api_key: Option<String>,
-    /// qBittorrent only. Leave empty if the WebUI bypasses auth for your network.
+    /// qBittorrent login (leave empty if the WebUI bypasses auth for your network).
+    /// Jellyfin: optional user to act as when `api_key` is an API key rather than a user token.
     #[serde(default)]
     pub username: Option<String>,
     #[serde(default)]
