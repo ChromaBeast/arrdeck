@@ -1,23 +1,21 @@
 # ArrDeck
 
-One fast, native app to run your media server stack from any device: **Sonarr, Radarr and Lidarr** (TV, movies, music), **qBittorrent and SABnzbd** (downloads), and **Jellyfin** (what's playing, library stats).
+One fast app to run your media server stack from any device: **Sonarr, Radarr and Lidarr** (TV, movies, music), **Prowlarr** (indexers), **qBittorrent and SABnzbd** (downloads), **Jellyfin** (playback, what's playing, library stats) and **Jellyseerr / Overseerr** (requests).
 
-All the logic lives in one Rust core. Each platform gets a native UI on top of it, with no Electron and no bundled browser.
+All the logic lives in one Rust core. A single Flutter app (`apps/flutter`) runs on iOS, iPadOS, Android, macOS and Windows and calls the core through flutter_rust_bridge, with no Electron and no bundled browser. The core also exports a UniFFI surface for native Swift/Kotlin apps.
 
-| Platform | UI | How it uses the core |
-|---|---|---|
-| iOS, iPadOS | SwiftUI | UniFFI → Swift package (XCFramework) |
-| macOS | SwiftUI (same codebase as iOS) | UniFFI → Swift package |
-| Android | Jetpack Compose | UniFFI → Kotlin + `.so` via cargo-ndk |
-| Windows (and Linux) | Rust-native UI | links `arr-core` directly, no FFI |
-
-## MVP scope
+## Features
 
 - **Dashboard**: active and waiting downloads, total speed, next releases, Jellyfin now playing, library counts.
 - **Library**: every series, movie and artist across all *arr instances, with completion and size.
 - **Queue**: one list for every download. Torrents and NZBs are matched to the *arr that grabbed them, so rows show "Severance · S02E03" instead of the release name. You can pause, resume, remove, or remove and blocklist.
 - **Calendar**: upcoming episodes, movie releases (cinema, digital, physical) and albums.
-- **Search and add**: look up new titles and add them with a quality profile, root folder and "search now".
+- **Search and add**: look up new titles and add them with a quality profile, root folder and "search now". Interactive search lets you pick a specific release.
+- **Jellyfin**: play movies and episodes in the app, and remote-control other sessions.
+- **Indexers (Prowlarr)**: every indexer with its health and stats, switch indexers on and off, test them all, and run a manual search across them.
+- **Requests (Jellyseerr / Overseerr)**: approve, decline or delete requests, and search for new movies and shows to request.
+- **Notifications**: grabs, finished downloads and failures from Sonarr, Radarr and Lidarr. Phones check in the background about every 15 minutes; desktops check every minute while the app is open.
+- **Widgets**: a home-screen widget on Android and iOS with active downloads, speed and the next release, plus a Live Activity on iOS (Lock Screen and Dynamic Island) while something is downloading.
 
 If one server is down, the rest of the screen still loads. Every aggregate response carries `errors` for the UI to show.
 
@@ -28,13 +26,13 @@ crates/
   arr-core/         shared Rust core (clients, unified model, aggregation, UniFFI export)
   arr-cli/          `arrdeck` dev CLI: drive the core against real servers
   uniffi-bindgen/   generates Swift/Kotlin bindings
-apps/               platform UIs (coming next)
+apps/flutter/       the app (iOS, Android, macOS, Windows); see its README
 ```
 
 ### Core design
 
 - `ArrDeck` is the single entry point. It holds the configured services, and every call fans out concurrently.
-- Sonarr (v3), Radarr (v3) and Lidarr (v1) share one client. Only field names differ.
+- Sonarr (v3), Radarr (v3) and Lidarr (v1) share one client. Only field names differ. Prowlarr (v1) and Jellyseerr (v1) have their own small clients.
 - JSON is read leniently through `serde_json::Value`, so *arr version drift doesn't break the app.
 - The core never stores secrets. Apps keep them in the Keychain, Keystore or Credential Manager and pass `ServiceConfig`s in.
 - Posters use the public TMDB/TVDB URLs when the *arr provides them, so phones load images without proxying through the server.
@@ -59,7 +57,7 @@ cargo run -p arr-cli -- test
 cargo run -p arr-cli -- dashboard
 ```
 
-Other CLI commands: `library [--kind series|movie|artist]`, `queue [--all]`, `calendar [--days N]`, `search <service-id> <term>`, `pause|resume <queue-id>`, `remove <queue-id> [--blocklist] [--delete-files]`. Add `--json` to any command to see exactly what the apps receive.
+Other CLI commands: `library [--kind series|movie|artist]`, `queue [--all]`, `calendar [--days N]`, `search <service-id> <term>`, `pause|resume <queue-id>`, `remove <queue-id> [--blocklist] [--delete-files]`, `indexers [--test]`, `requests`, `activity [--hours N]`. Add `--json` to any command to see exactly what the apps receive.
 
 ### Bindings
 
@@ -74,7 +72,6 @@ cargo run -p uniffi-bindgen -- generate --library target/release/libarr_core.dyl
 ## Roadmap
 
 1. ~~Rust core + CLI~~
-2. Apple app (iOS + macOS, SwiftUI): build script for the XCFramework, onboarding, the five screens
-3. Android app (Compose)
-4. Windows app (Rust-native UI)
-5. After the MVP: Prowlarr indexers, Jellyseerr requests, push notifications for grabs and imports, widgets and Live Activities, Jellyfin playback
+2. ~~Flutter app for iOS, Android, macOS and Windows: onboarding and the five MVP screens~~
+3. ~~Jellyfin playback, Prowlarr indexers, Jellyseerr requests, notifications for grabs and imports, widgets and Live Activities~~
+4. Next: true push notifications (needs a relay server or *arr webhooks), a macOS widget, and a Windows tray icon

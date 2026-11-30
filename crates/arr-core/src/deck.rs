@@ -6,8 +6,10 @@ use crate::{
     jellyfin::JellyfinClient,
     json::now,
     model::*,
+    prowlarr::ProwlarrClient,
     qbit::QbitClient,
     sab::SabClient,
+    seerr::SeerrClient,
 };
 use futures::future::join_all;
 use std::{cmp::Ordering, collections::HashSet, sync::RwLock};
@@ -18,6 +20,8 @@ enum Service {
     Qbit(QbitClient),
     Sab(SabClient),
     Jellyfin(JellyfinClient),
+    Prowlarr(ProwlarrClient),
+    Seerr(SeerrClient),
 }
 
 impl Service {
@@ -29,6 +33,8 @@ impl Service {
             ServiceKind::Qbittorrent => Self::Qbit(QbitClient::new(cfg)?),
             ServiceKind::Sabnzbd => Self::Sab(SabClient::new(cfg)?),
             ServiceKind::Jellyfin => Self::Jellyfin(JellyfinClient::new(cfg)?),
+            ServiceKind::Prowlarr => Self::Prowlarr(ProwlarrClient::new(cfg)?),
+            ServiceKind::Jellyseerr => Self::Seerr(SeerrClient::new(cfg)?),
         })
     }
 
@@ -38,6 +44,8 @@ impl Service {
             Self::Qbit(c) => &c.id,
             Self::Sab(c) => &c.id,
             Self::Jellyfin(c) => &c.id,
+            Self::Prowlarr(c) => &c.id,
+            Self::Seerr(c) => &c.id,
         }
     }
 
@@ -47,6 +55,8 @@ impl Service {
             Self::Qbit(c) => &c.name,
             Self::Sab(c) => &c.name,
             Self::Jellyfin(c) => &c.name,
+            Self::Prowlarr(c) => &c.name,
+            Self::Seerr(c) => &c.name,
         }
     }
 
@@ -56,6 +66,8 @@ impl Service {
             Self::Qbit(c) => c.version().await,
             Self::Sab(c) => c.version().await,
             Self::Jellyfin(c) => c.version().await,
+            Self::Prowlarr(c) => c.version().await,
+            Self::Seerr(c) => c.version().await,
         }
     }
 
@@ -80,6 +92,15 @@ impl Service {
             Self::Jellyfin(c) => {
                 let s = c.stats().await.ok()?;
                 Some(format!("{} movies, {} series", s.movies, s.series))
+            }
+            Self::Prowlarr(c) => {
+                let all = c.indexers().await.ok()?;
+                let on = all.iter().filter(|i| i.enabled).count();
+                Some(format!("{on} of {} indexers enabled", all.len()))
+            }
+            Self::Seerr(c) => {
+                let n = c.requests().await.ok()?.len();
+                Some(plural(n, "recent request", "recent requests"))
             }
         }
     }
@@ -198,6 +219,46 @@ impl ArrDeck {
                 _ => None,
             })
             .collect()
+    }
+
+    fn prowlarrs(&self) -> Vec<ProwlarrClient> {
+        self.snapshot()
+            .into_iter()
+            .filter_map(|s| match s {
+                Service::Prowlarr(p) => Some(p),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn seerrs(&self) -> Vec<SeerrClient> {
+        self.snapshot()
+            .into_iter()
+            .filter_map(|s| match s {
+                Service::Seerr(p) => Some(p),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn find_prowlarr(&self, id: &str) -> Result<ProwlarrClient, ArrError> {
+        match self.find(id)? {
+            Service::Prowlarr(p) => Ok(p),
+            other => Err(ArrError::unsupported(format!(
+                "{} isn't Prowlarr",
+                other.name()
+            ))),
+        }
+    }
+
+    fn find_seerr(&self, id: &str) -> Result<SeerrClient, ArrError> {
+        match self.find(id)? {
+            Service::Seerr(p) => Ok(p),
+            other => Err(ArrError::unsupported(format!(
+                "{} isn't Jellyseerr",
+                other.name()
+            ))),
+        }
     }
 
     fn jellyfins(&self) -> Vec<JellyfinClient> {
@@ -406,9 +467,16 @@ impl ArrDeck {
         self.find_arr(service_id)?.releases(target_id).await
     }
 
-    /// Sends a release to the download client.
+    /// Sends a release (from an *arr's interactive search or a Prowlarr search) to the download client.
     pub async fn grab(&self, release: &Release) -> Result<(), ArrError> {
-        self.find_arr(&release.service_id)?.grab(release).await
+        match self.find(&release.service_id)? {
+            Service::Arr(a) => a.grab(release).await,
+            Service::Prowlarr(p) => p.grab(release).await,
+            other => Err(ArrError::unsupported(format!(
+                "{} can't grab releases",
+                other.name()
+            ))),
+        }
     }
 
     pub async fn episodes(
@@ -457,6 +525,130 @@ impl ArrDeck {
                 other.name()
             ))),
         }
+    }
+
+    // -- Indexers (Prowlarr) ------------------------------------------------
+
+    /// Every indexer across Prowlarr servers, by priority then name.
+    pub async fn indexers(&self) -> IndexersResponse {
+        let servers = self.prowlarrs();
+        let results = join_all(servers.iter().map(|p| p.indexers())).await;
+        let mut indexers = Vec::new();
+        let mut errors = Vec::new();
+        for (p, r) in servers.iter().zip(results) {
+            match r {
+                Ok(mut v) => indexers.append(&mut v),
+                Err(e) => errors.push(failure(&p.id, &p.name, e)),
+            }
+        }
+        IndexersResponse { indexers, errors }
+    }
+
+    pub async fn set_indexer_enabled(
+        &self,
+        indexer: &Indexer,
+        enabled: bool,
+    ) -> Result<(), ArrError> {
+        self.find_prowlarr(&indexer.service_id)?
+            .set_enabled(indexer.native_id, enabled)
+            .await
+    }
+
+    /// Tests every indexer in one Prowlarr.
+    pub async fn test_indexers(&self, service_id: &str) -> Result<Vec<IndexerTest>, ArrError> {
+        self.find_prowlarr(service_id)?.test_all().await
+    }
+
+    /// Manual search across a Prowlarr's indexers. Grab results with [`ArrDeck::grab`].
+    pub async fn indexer_search(
+        &self,
+        service_id: &str,
+        term: &str,
+    ) -> Result<Vec<Release>, ArrError> {
+        let term = term.trim();
+        if term.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.find_prowlarr(service_id)?.search(term).await
+    }
+
+    // -- Requests (Jellyseerr) ----------------------------------------------
+
+    /// Recent requests from every Jellyseerr server: pending first, then newest.
+    pub async fn requests(&self) -> RequestsResponse {
+        let servers = self.seerrs();
+        let results = join_all(servers.iter().map(|s| s.requests())).await;
+        let mut requests = Vec::new();
+        let mut errors = Vec::new();
+        for (s, r) in servers.iter().zip(results) {
+            match r {
+                Ok(mut v) => requests.append(&mut v),
+                Err(e) => errors.push(failure(&s.id, &s.name, e)),
+            }
+        }
+        requests.sort_by(|a, b| {
+            (b.status == RequestStatus::Pending)
+                .cmp(&(a.status == RequestStatus::Pending))
+                .then(b.requested_at.cmp(&a.requested_at))
+        });
+        RequestsResponse { requests, errors }
+    }
+
+    pub async fn approve_request(&self, request: &MediaRequest) -> Result<(), ArrError> {
+        self.find_seerr(&request.service_id)?
+            .approve(request.native_id)
+            .await
+    }
+
+    pub async fn decline_request(&self, request: &MediaRequest) -> Result<(), ArrError> {
+        self.find_seerr(&request.service_id)?
+            .decline(request.native_id)
+            .await
+    }
+
+    pub async fn delete_request(&self, request: &MediaRequest) -> Result<(), ArrError> {
+        self.find_seerr(&request.service_id)?
+            .delete(request.native_id)
+            .await
+    }
+
+    /// Searches TMDB through a Jellyseerr server.
+    pub async fn discover(
+        &self,
+        service_id: &str,
+        term: &str,
+    ) -> Result<Vec<DiscoverItem>, ArrError> {
+        let term = term.trim();
+        if term.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.find_seerr(service_id)?.search(term).await
+    }
+
+    /// Requests a movie, or every season of a show.
+    pub async fn request_media(&self, item: &DiscoverItem) -> Result<(), ArrError> {
+        self.find_seerr(&item.service_id)?
+            .request_media(item.kind, item.tmdb_id)
+            .await
+    }
+
+    // -- Activity -----------------------------------------------------------
+
+    /// Grabs, imports and failed downloads in every *arr after `since` (Unix seconds), oldest first.
+    /// Apps poll this in the background to post notifications.
+    pub async fn activity(&self, since: i64) -> ActivityResponse {
+        let arrs = self.arrs(None);
+        let results = join_all(arrs.iter().map(|a| a.activity_since(since))).await;
+        let mut events = Vec::new();
+        let mut errors = Vec::new();
+        for (a, r) in arrs.iter().zip(results) {
+            match r {
+                Ok(mut v) => events.append(&mut v),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        events.sort_by(|a, b| a.at.cmp(&b.at).then(a.id.cmp(&b.id)));
+        ActivityResponse { events, errors }
     }
 
     // -- Dashboard ----------------------------------------------------------

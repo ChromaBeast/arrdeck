@@ -82,6 +82,66 @@ impl ArrDeckClient {
     ) -> Result<MediaItem, ArrError> {
         self.deck.add(&result, &request).await
     }
+
+    pub async fn indexers(&self) -> IndexersResponse {
+        self.deck.indexers().await
+    }
+
+    pub async fn set_indexer_enabled(
+        &self,
+        indexer: Indexer,
+        enabled: bool,
+    ) -> Result<(), ArrError> {
+        self.deck.set_indexer_enabled(&indexer, enabled).await
+    }
+
+    pub async fn test_indexers(&self, service_id: String) -> Result<Vec<IndexerTest>, ArrError> {
+        self.deck.test_indexers(&service_id).await
+    }
+
+    pub async fn indexer_search(
+        &self,
+        service_id: String,
+        term: String,
+    ) -> Result<Vec<Release>, ArrError> {
+        self.deck.indexer_search(&service_id, &term).await
+    }
+
+    pub async fn grab(&self, release: Release) -> Result<(), ArrError> {
+        self.deck.grab(&release).await
+    }
+
+    pub async fn requests(&self) -> RequestsResponse {
+        self.deck.requests().await
+    }
+
+    pub async fn approve_request(&self, request: MediaRequest) -> Result<(), ArrError> {
+        self.deck.approve_request(&request).await
+    }
+
+    pub async fn decline_request(&self, request: MediaRequest) -> Result<(), ArrError> {
+        self.deck.decline_request(&request).await
+    }
+
+    pub async fn delete_request(&self, request: MediaRequest) -> Result<(), ArrError> {
+        self.deck.delete_request(&request).await
+    }
+
+    pub async fn discover(
+        &self,
+        service_id: String,
+        term: String,
+    ) -> Result<Vec<DiscoverItem>, ArrError> {
+        self.deck.discover(&service_id, &term).await
+    }
+
+    pub async fn request_media(&self, item: DiscoverItem) -> Result<(), ArrError> {
+        self.deck.request_media(&item).await
+    }
+
+    pub async fn activity(&self, since: i64) -> ActivityResponse {
+        self.deck.activity(since).await
+    }
 }
 
 /// Validates a service before the user saves it.

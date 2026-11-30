@@ -807,3 +807,73 @@ class PageBody extends StatelessWidget {
     ),
   );
 }
+
+/// Focused search box used by the search pages.
+class SearchField extends StatelessWidget {
+  const SearchField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+    this.onSubmitted,
+    this.loading = false,
+    this.autofocus = true,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final bool loading, autofocus;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 48,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: C.surface,
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: C.accent, width: 2),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.search, size: 18, color: C.secondary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            autofocus: autofocus,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted ?? onChanged,
+            style: T.body,
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              isCollapsed: true,
+              hintText: hint,
+              hintStyle: T.body.copyWith(color: C.meta),
+            ),
+          ),
+        ),
+        if (loading)
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: C.secondary,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// "3 min ago", "5 hours ago", "2 days ago".
+String fmtAgo(DateTime t, [DateTime? now]) {
+  final d = (now ?? DateTime.now()).difference(t);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 48) return '${d.inHours} hours ago';
+  return '${d.inDays} days ago';
+}

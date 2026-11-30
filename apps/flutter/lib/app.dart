@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'data/background.dart';
 import 'data/providers.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
@@ -57,10 +60,37 @@ class _Boot extends ConsumerStatefulWidget {
   ConsumerState<_Boot> createState() => _BootState();
 }
 
-class _BootState extends ConsumerState<_Boot> {
+class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
+  Timer? _refresh;
+
+  /// Notifications, widgets and the Live Activity refresh every minute while
+  /// the app is open; the OS runs the same pass in the background on phones.
+  void _startRefresher() {
+    if (ref.read(demoProvider) || isFlutterTest) return;
+    WidgetsBinding.instance.addObserver(this);
+    scheduleBackgroundRefresh();
+    _tick();
+    _refresh = Timer.periodic(const Duration(minutes: 1), (_) => _tick());
+  }
+
+  void _tick() => refreshInBackground(ref.read(backendProvider));
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _tick();
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _startRefresher();
     final screen = kScreenDefine;
     if (screen.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {

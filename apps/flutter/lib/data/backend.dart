@@ -31,6 +31,23 @@ abstract class Backend {
     String sessionId,
     RemoteCommand command,
   );
+
+  // Prowlarr
+  Future<IndexersResponse> indexers();
+  Future<void> setIndexerEnabled(Indexer indexer, bool enabled);
+  Future<List<IndexerTest>> testIndexers(String serviceId);
+  Future<List<Release>> indexerSearch(String serviceId, String term);
+
+  // Jellyseerr
+  Future<RequestsResponse> requests();
+  Future<void> approveRequest(MediaRequest request);
+  Future<void> declineRequest(MediaRequest request);
+  Future<void> deleteRequest(MediaRequest request);
+  Future<List<DiscoverItem>> discover(String serviceId, String term);
+  Future<void> requestMedia(DiscoverItem item);
+
+  /// Grabs, imports and failures after [since], oldest first.
+  Future<ActivityResponse> activity(DateTime since);
 }
 
 int _secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
@@ -94,6 +111,39 @@ class RustBackend implements Backend {
     sessionId: sessionId,
     command: command,
   );
+
+  @override
+  Future<IndexersResponse> indexers() => api.indexers();
+  @override
+  Future<void> setIndexerEnabled(Indexer indexer, bool enabled) =>
+      api.setIndexerEnabled(indexer: indexer, enabled: enabled);
+  @override
+  Future<List<IndexerTest>> testIndexers(String serviceId) =>
+      api.testIndexers(serviceId: serviceId);
+  @override
+  Future<List<Release>> indexerSearch(String serviceId, String term) =>
+      api.indexerSearch(serviceId: serviceId, term: term);
+
+  @override
+  Future<RequestsResponse> requests() => api.requests();
+  @override
+  Future<void> approveRequest(MediaRequest request) =>
+      api.approveRequest(request: request);
+  @override
+  Future<void> declineRequest(MediaRequest request) =>
+      api.declineRequest(request: request);
+  @override
+  Future<void> deleteRequest(MediaRequest request) =>
+      api.deleteRequest(request: request);
+  @override
+  Future<List<DiscoverItem>> discover(String serviceId, String term) =>
+      api.discover(serviceId: serviceId, term: term);
+  @override
+  Future<void> requestMedia(DiscoverItem item) => api.requestMedia(item: item);
+
+  @override
+  Future<ActivityResponse> activity(DateTime since) =>
+      api.activity(since: _secs(since));
 }
 
 /// Message to show for any thrown error.

@@ -9,6 +9,77 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'models.freezed.dart';
 
+class ActivityEvent {
+  final String id;
+  final String serviceId;
+  final ActivityKind kind;
+  final MediaKind mediaKind;
+  final String title;
+  final String? subtitle;
+  final String? quality;
+  final PlatformInt64 at;
+  final String? posterUrl;
+
+  const ActivityEvent({
+    required this.id,
+    required this.serviceId,
+    required this.kind,
+    required this.mediaKind,
+    required this.title,
+    this.subtitle,
+    this.quality,
+    required this.at,
+    this.posterUrl,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      serviceId.hashCode ^
+      kind.hashCode ^
+      mediaKind.hashCode ^
+      title.hashCode ^
+      subtitle.hashCode ^
+      quality.hashCode ^
+      at.hashCode ^
+      posterUrl.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ActivityEvent &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          serviceId == other.serviceId &&
+          kind == other.kind &&
+          mediaKind == other.mediaKind &&
+          title == other.title &&
+          subtitle == other.subtitle &&
+          quality == other.quality &&
+          at == other.at &&
+          posterUrl == other.posterUrl;
+}
+
+enum ActivityKind { grabbed, imported, failed }
+
+class ActivityResponse {
+  final List<ActivityEvent> events;
+  final List<ServiceFailure> errors;
+
+  const ActivityResponse({required this.events, required this.errors});
+
+  @override
+  int get hashCode => events.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ActivityResponse &&
+          runtimeType == other.runtimeType &&
+          events == other.events &&
+          errors == other.errors;
+}
+
 class AddContext {
   final List<Profile> qualityProfiles;
   final List<Profile> metadataProfiles;
@@ -88,6 +159,8 @@ class ArrLink {
           serviceId == other.serviceId &&
           queueId == other.queueId;
 }
+
+enum Availability { unknown, pending, processing, partial, available }
 
 class CalendarEntry {
   final String id;
@@ -201,6 +274,53 @@ class DashboardResponse {
           errors == other.errors;
 }
 
+class DiscoverItem {
+  final String serviceId;
+  final MediaKind kind;
+  final PlatformInt64 tmdbId;
+  final String title;
+  final int? year;
+  final String? overview;
+  final String? posterUrl;
+  final Availability availability;
+
+  const DiscoverItem({
+    required this.serviceId,
+    required this.kind,
+    required this.tmdbId,
+    required this.title,
+    this.year,
+    this.overview,
+    this.posterUrl,
+    required this.availability,
+  });
+
+  @override
+  int get hashCode =>
+      serviceId.hashCode ^
+      kind.hashCode ^
+      tmdbId.hashCode ^
+      title.hashCode ^
+      year.hashCode ^
+      overview.hashCode ^
+      posterUrl.hashCode ^
+      availability.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DiscoverItem &&
+          runtimeType == other.runtimeType &&
+          serviceId == other.serviceId &&
+          kind == other.kind &&
+          tmdbId == other.tmdbId &&
+          title == other.title &&
+          year == other.year &&
+          overview == other.overview &&
+          posterUrl == other.posterUrl &&
+          availability == other.availability;
+}
+
 class DownloaderLink {
   final String serviceId;
   final String nativeId;
@@ -268,6 +388,115 @@ class Episode {
           airDate == other.airDate &&
           hasFile == other.hasFile &&
           monitored == other.monitored;
+}
+
+class Indexer {
+  final String id;
+  final String serviceId;
+  final PlatformInt64 nativeId;
+  final String name;
+  final TransferProtocol? protocol;
+  final bool enabled;
+  final String privacy;
+  final int priority;
+  final PlatformInt64? disabledUntil;
+  final PlatformInt64? lastFailure;
+  final int queries;
+  final int grabs;
+  final int failedQueries;
+  final int? avgResponseMs;
+
+  const Indexer({
+    required this.id,
+    required this.serviceId,
+    required this.nativeId,
+    required this.name,
+    this.protocol,
+    required this.enabled,
+    required this.privacy,
+    required this.priority,
+    this.disabledUntil,
+    this.lastFailure,
+    required this.queries,
+    required this.grabs,
+    required this.failedQueries,
+    this.avgResponseMs,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      serviceId.hashCode ^
+      nativeId.hashCode ^
+      name.hashCode ^
+      protocol.hashCode ^
+      enabled.hashCode ^
+      privacy.hashCode ^
+      priority.hashCode ^
+      disabledUntil.hashCode ^
+      lastFailure.hashCode ^
+      queries.hashCode ^
+      grabs.hashCode ^
+      failedQueries.hashCode ^
+      avgResponseMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Indexer &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          serviceId == other.serviceId &&
+          nativeId == other.nativeId &&
+          name == other.name &&
+          protocol == other.protocol &&
+          enabled == other.enabled &&
+          privacy == other.privacy &&
+          priority == other.priority &&
+          disabledUntil == other.disabledUntil &&
+          lastFailure == other.lastFailure &&
+          queries == other.queries &&
+          grabs == other.grabs &&
+          failedQueries == other.failedQueries &&
+          avgResponseMs == other.avgResponseMs;
+}
+
+class IndexerTest {
+  final String indexerId;
+  final bool ok;
+  final String? message;
+
+  const IndexerTest({required this.indexerId, required this.ok, this.message});
+
+  @override
+  int get hashCode => indexerId.hashCode ^ ok.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IndexerTest &&
+          runtimeType == other.runtimeType &&
+          indexerId == other.indexerId &&
+          ok == other.ok &&
+          message == other.message;
+}
+
+class IndexersResponse {
+  final List<Indexer> indexers;
+  final List<ServiceFailure> errors;
+
+  const IndexersResponse({required this.indexers, required this.errors});
+
+  @override
+  int get hashCode => indexers.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IndexersResponse &&
+          runtimeType == other.runtimeType &&
+          indexers == other.indexers &&
+          errors == other.errors;
 }
 
 class LibraryResponse {
@@ -415,6 +644,77 @@ class MediaItem {
 }
 
 enum MediaKind { series, movie, artist }
+
+class MediaRequest {
+  final String id;
+  final String serviceId;
+  final PlatformInt64 nativeId;
+  final MediaKind kind;
+  final PlatformInt64 tmdbId;
+  final String title;
+  final int? year;
+  final String? posterUrl;
+  final RequestStatus status;
+  final Availability availability;
+  final String requestedBy;
+  final PlatformInt64? requestedAt;
+  final Int32List seasons;
+  final bool is4K;
+
+  const MediaRequest({
+    required this.id,
+    required this.serviceId,
+    required this.nativeId,
+    required this.kind,
+    required this.tmdbId,
+    required this.title,
+    this.year,
+    this.posterUrl,
+    required this.status,
+    required this.availability,
+    required this.requestedBy,
+    this.requestedAt,
+    required this.seasons,
+    required this.is4K,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      serviceId.hashCode ^
+      nativeId.hashCode ^
+      kind.hashCode ^
+      tmdbId.hashCode ^
+      title.hashCode ^
+      year.hashCode ^
+      posterUrl.hashCode ^
+      status.hashCode ^
+      availability.hashCode ^
+      requestedBy.hashCode ^
+      requestedAt.hashCode ^
+      seasons.hashCode ^
+      is4K.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MediaRequest &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          serviceId == other.serviceId &&
+          nativeId == other.nativeId &&
+          kind == other.kind &&
+          tmdbId == other.tmdbId &&
+          title == other.title &&
+          year == other.year &&
+          posterUrl == other.posterUrl &&
+          status == other.status &&
+          availability == other.availability &&
+          requestedBy == other.requestedBy &&
+          requestedAt == other.requestedAt &&
+          seasons == other.seasons &&
+          is4K == other.is4K;
+}
 
 class MediaTrack {
   final int index;
@@ -780,6 +1080,26 @@ sealed class RemoteCommand with _$RemoteCommand {
       RemoteCommand_Seek;
 }
 
+enum RequestStatus { pending, approved, declined, failed, completed }
+
+class RequestsResponse {
+  final List<MediaRequest> requests;
+  final List<ServiceFailure> errors;
+
+  const RequestsResponse({required this.requests, required this.errors});
+
+  @override
+  int get hashCode => requests.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RequestsResponse &&
+          runtimeType == other.runtimeType &&
+          requests == other.requests &&
+          errors == other.errors;
+}
+
 class RootFolder {
   final PlatformInt64 id;
   final String path;
@@ -947,7 +1267,16 @@ class ServiceInfo {
           summary == other.summary;
 }
 
-enum ServiceKind { sonarr, radarr, lidarr, qbittorrent, sabnzbd, jellyfin }
+enum ServiceKind {
+  sonarr,
+  radarr,
+  lidarr,
+  qbittorrent,
+  sabnzbd,
+  jellyfin,
+  prowlarr,
+  jellyseerr,
+}
 
 enum TrackKind { audio, subtitle }
 

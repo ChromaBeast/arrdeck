@@ -1,9 +1,12 @@
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/screens/detail.dart';
+import 'package:arrdeck/screens/indexers.dart';
 import 'package:arrdeck/screens/releases.dart';
+import 'package:arrdeck/screens/requests.dart';
 import 'package:arrdeck/screens/services.dart';
 import 'package:arrdeck/src/rust/api/models.dart';
 import 'package:arrdeck/ui/nav.dart';
+import 'package:arrdeck/ui/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +54,11 @@ void main() {
       expect(find.text('The Long Static'), findsWidgets);
       expect(find.text('S2 E5, Dead Air'), findsOneWidget);
       expect(find.text('Now playing'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Upcoming'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Upcoming'), findsOneWidget);
       await unmount(tester);
     },
@@ -192,6 +200,103 @@ void main() {
     await tester.tap(find.text('Grab').first);
     await settle(tester);
     expect(find.text('Sent to qBittorrent'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await unmount(tester);
+  });
+
+  testWidgets('overview shows pending requests and indexer health', (
+    tester,
+  ) async {
+    await pumpApp(tester, phone);
+    final scroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Quiet Orbit (2024)'),
+      300,
+      scrollable: scroll,
+    );
+    expect(find.text('Requests'), findsOneWidget);
+    expect(find.text('Paper Lanterns (2023)'), findsOneWidget);
+    expect(find.text('Approve'), findsNWidgets(2));
+    await tester.scrollUntilVisible(
+      find.text('5 of 6 indexers enabled'),
+      300,
+      scrollable: scroll,
+    );
+    expect(find.text('1 indexer paused after failures'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('requests: approve, then filter to all', (tester) async {
+    await pumpApp(tester, phone);
+    openPage(appContext(tester), const RequestsPage());
+    await settle(tester);
+    expect(find.text('2 requests waiting for approval'), findsOneWidget);
+    expect(find.text('The Long Field (2022)'), findsNothing);
+    await tester.tap(find.text('Approve').first);
+    await settle(tester);
+    expect(find.text('Approved Quiet Orbit'), findsOneWidget);
+    expect(find.text('1 request waiting for approval'), findsOneWidget);
+    await tester.tap(find.text('All  4', findRichText: true));
+    await settle(tester);
+    expect(find.text('The Long Field (2022)'), findsOneWidget);
+    expect(find.text('Approved, downloading'), findsWidgets);
+    expect(find.text('Available'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await unmount(tester);
+  });
+
+  testWidgets('discover: request a title', (tester) async {
+    await pumpApp(tester, phone);
+    openPage(appContext(tester), const DiscoverPage());
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'night');
+    await settle(tester);
+    expect(find.text('Night Ferry (2024)'), findsOneWidget);
+    expect(find.text('Already available'), findsOneWidget);
+    expect(find.text('Already requested'), findsOneWidget);
+    expect(find.text('Request'), findsOneWidget);
+    await tester.tap(find.text('Request'));
+    await settle(tester);
+    expect(find.text('Requested Night Ferry'), findsOneWidget);
+    expect(find.text('Request'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await unmount(tester);
+  });
+
+  testWidgets('indexers: toggle one and test all', (tester) async {
+    await pumpApp(tester, phone);
+    openPage(appContext(tester), const IndexersPage());
+    await settle(tester);
+    expect(find.text('5 of 6 enabled, 1 failing'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.textContaining('Paused after failures'), findsOneWidget);
+    await tester.tap(find.byType(Switch2).first);
+    await settle(tester);
+    expect(find.text('4 of 6 enabled, 1 failing'), findsOneWidget);
+    await tester.tap(find.text('Test all'));
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(find.text('1 indexer failed the test'), findsOneWidget);
+    expect(find.text('Unable to connect to indexer'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await unmount(tester);
+  });
+
+  testWidgets('indexer search grabs a release', (tester) async {
+    await pumpApp(tester, phone);
+    openPage(appContext(tester), const IndexerSearchPage());
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'quiet orbit');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    expect(find.text('Quiet.Orbit.S01E06.1080p.WEB.H264-NTb'), findsOneWidget);
+    expect(find.text('Grab'), findsNWidgets(3));
+    await tester.tap(find.text('Usenet  1', findRichText: true));
+    await settle(tester);
+    expect(find.text('Grab'), findsOneWidget);
+    await tester.tap(find.text('Grab'));
+    await settle(tester);
+    expect(find.text('Sent to your download client'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await unmount(tester);
   });

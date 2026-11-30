@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../src/rust/api/models.dart';
 import '../src/rust/api/arr.dart' show ApiError;
 import 'backend.dart';
@@ -14,6 +16,8 @@ final demoServices = <ServiceConfig>[
     ('qbit', ServiceKind.qbittorrent, '8080'),
     ('sab', ServiceKind.sabnzbd, '8085'),
     ('jf', ServiceKind.jellyfin, '8096'),
+    ('prowlarr', ServiceKind.prowlarr, '9696'),
+    ('seerr', ServiceKind.jellyseerr, '5055'),
   ])
     ServiceConfig(
       id: id,
@@ -34,6 +38,8 @@ const _versions = {
   'lidarr': '2.8.2',
   'qbit': '5.0.3',
   'jf': '10.10.3',
+  'prowlarr': '1.28.2',
+  'seerr': '2.1.0',
 };
 
 /// Fixture data matching the Figma frames. All titles are fictional.
@@ -65,6 +71,8 @@ class DemoBackend implements Backend {
         ServiceKind.sonarr => '58 series',
         ServiceKind.radarr => '412 movies',
         ServiceKind.lidarr => '126 artists',
+        ServiceKind.prowlarr => '5 of 6 indexers enabled',
+        ServiceKind.jellyseerr => '4 recent requests',
         _ => null,
       },
     );
@@ -653,4 +661,333 @@ class DemoBackend implements Backend {
     String sessionId,
     RemoteCommand command,
   ) async {}
+
+  // -- Prowlarr ---------------------------------------------------------------
+
+  late final _indexers = <Indexer>[
+    for (final (id, name, proto, privacy, on, q, g, f, ms) in [
+      (1, 'Nyx', TransferProtocol.torrent, 'private', true, 4210, 318, 12, 420),
+      (
+        2,
+        'Orchard',
+        TransferProtocol.torrent,
+        'public',
+        true,
+        2988,
+        96,
+        140,
+        910,
+      ),
+      (
+        3,
+        'Lantern',
+        TransferProtocol.usenet,
+        'private',
+        true,
+        3577,
+        401,
+        3,
+        260,
+      ),
+      (
+        4,
+        'Quarry',
+        TransferProtocol.usenet,
+        'semiPrivate',
+        true,
+        1240,
+        52,
+        61,
+        640,
+      ),
+      (
+        5,
+        'Meadow',
+        TransferProtocol.torrent,
+        'public',
+        true,
+        802,
+        9,
+        388,
+        2400,
+      ),
+      (6, 'Old Mill', TransferProtocol.torrent, 'public', false, 0, 0, 0, null),
+    ])
+      Indexer(
+        id: 'prowlarr:$id',
+        serviceId: 'prowlarr',
+        nativeId: id,
+        name: name,
+        protocol: proto,
+        enabled: on,
+        privacy: privacy,
+        priority: 25,
+        disabledUntil: id == 5 ? _s(_at(0, 23, 30)) : null,
+        lastFailure: id == 5 ? _s(_at(0, 9, 12)) : null,
+        queries: q,
+        grabs: g,
+        failedQueries: f,
+        avgResponseMs: ms,
+      ),
+  ];
+
+  @override
+  Future<IndexersResponse> indexers() async =>
+      IndexersResponse(indexers: [..._indexers], errors: const []);
+
+  @override
+  Future<void> setIndexerEnabled(Indexer indexer, bool enabled) async {
+    final i = _indexers.indexWhere((x) => x.id == indexer.id);
+    final x = _indexers[i];
+    _indexers[i] = Indexer(
+      id: x.id,
+      serviceId: x.serviceId,
+      nativeId: x.nativeId,
+      name: x.name,
+      protocol: x.protocol,
+      enabled: enabled,
+      privacy: x.privacy,
+      priority: x.priority,
+      disabledUntil: x.disabledUntil,
+      lastFailure: x.lastFailure,
+      queries: x.queries,
+      grabs: x.grabs,
+      failedQueries: x.failedQueries,
+      avgResponseMs: x.avgResponseMs,
+    );
+  }
+
+  @override
+  Future<List<IndexerTest>> testIndexers(String serviceId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    return [
+      for (final i in _indexers.where((i) => i.enabled))
+        IndexerTest(
+          indexerId: i.id,
+          ok: i.nativeId != 5,
+          message: i.nativeId == 5 ? 'Unable to connect to indexer' : null,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<Release>> indexerSearch(String serviceId, String term) async {
+    if (term.trim().isEmpty) return const [];
+    Release r(
+      int g,
+      String t,
+      String cat,
+      int size,
+      TransferProtocol p,
+      int? seeders,
+      int age,
+      String idx,
+    ) => Release(
+      serviceId: serviceId,
+      guid: 'p$g',
+      indexerId: 1,
+      title: t,
+      quality: cat,
+      sizeBytes: _b(size),
+      protocol: p,
+      seeders: seeders,
+      ageHours: _b(age),
+      indexer: idx,
+      rejected: false,
+      rejections: const [],
+      payload: '{}',
+    );
+    final name = term
+        .trim()
+        .split(' ')
+        .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+        .join('.');
+    return [
+      r(
+        1,
+        '$name.S01E06.1080p.WEB.H264-NTb',
+        'TV/HD',
+        (2.2 * _gb).toInt(),
+        TransferProtocol.torrent,
+        288,
+        5,
+        'Nyx',
+      ),
+      r(
+        2,
+        '$name.S01E06.2160p.WEB.H265-FLUX',
+        'TV/UHD',
+        (6.8 * _gb).toInt(),
+        TransferProtocol.usenet,
+        null,
+        6,
+        'Lantern',
+      ),
+      r(
+        3,
+        '$name.S01.1080p.BluRay.x264',
+        'TV/HD',
+        (38 * _gb).toInt(),
+        TransferProtocol.torrent,
+        41,
+        420,
+        'Orchard',
+      ),
+    ];
+  }
+
+  // -- Jellyseerr -------------------------------------------------------------
+
+  late final _requests = <MediaRequest>[
+    _req(
+      21,
+      MediaKind.series,
+      'Quiet Orbit',
+      2024,
+      RequestStatus.pending,
+      Availability.pending,
+      'Maya',
+      3,
+      seasons: [1, 2],
+    ),
+    _req(
+      22,
+      MediaKind.movie,
+      'Paper Lanterns',
+      2023,
+      RequestStatus.pending,
+      Availability.pending,
+      'Theo',
+      20,
+    ),
+    _req(
+      23,
+      MediaKind.movie,
+      'The Long Field',
+      2022,
+      RequestStatus.approved,
+      Availability.processing,
+      'Maya',
+      60 * 26,
+    ),
+    _req(
+      24,
+      MediaKind.series,
+      'Copper Coast',
+      2021,
+      RequestStatus.completed,
+      Availability.available,
+      'Sam',
+      60 * 24 * 6,
+      seasons: [1],
+    ),
+  ];
+
+  MediaRequest _req(
+    int id,
+    MediaKind kind,
+    String title,
+    int year,
+    RequestStatus status,
+    Availability availability,
+    String by,
+    int minutesAgo, {
+    List<int> seasons = const [],
+  }) => MediaRequest(
+    id: 'seerr:$id',
+    serviceId: 'seerr',
+    nativeId: id,
+    kind: kind,
+    tmdbId: 1000 + id,
+    title: title,
+    year: year,
+    posterUrl: null,
+    status: status,
+    availability: availability,
+    requestedBy: by,
+    requestedAt: _s(_today.subtract(Duration(minutes: minutesAgo))),
+    seasons: Int32List.fromList(seasons),
+    is4K: false,
+  );
+
+  void _setStatus(MediaRequest r, RequestStatus status, Availability a) {
+    final i = _requests.indexWhere((x) => x.id == r.id);
+    if (i < 0) return;
+    final x = _requests[i];
+    _requests[i] = _req(
+      x.nativeId,
+      x.kind,
+      x.title,
+      x.year ?? 0,
+      status,
+      a,
+      x.requestedBy,
+      0,
+      seasons: x.seasons.toList(),
+    );
+  }
+
+  @override
+  Future<RequestsResponse> requests() async =>
+      RequestsResponse(requests: [..._requests], errors: const []);
+
+  @override
+  Future<void> approveRequest(MediaRequest request) async =>
+      _setStatus(request, RequestStatus.approved, Availability.processing);
+
+  @override
+  Future<void> declineRequest(MediaRequest request) async =>
+      _setStatus(request, RequestStatus.declined, Availability.unknown);
+
+  @override
+  Future<void> deleteRequest(MediaRequest request) async =>
+      _requests.removeWhere((x) => x.id == request.id);
+
+  @override
+  Future<List<DiscoverItem>> discover(String serviceId, String term) async {
+    if (term.trim().isEmpty) return const [];
+    DiscoverItem d(int id, MediaKind k, String t, int y, Availability a) =>
+        DiscoverItem(
+          serviceId: serviceId,
+          kind: k,
+          tmdbId: id,
+          title: t,
+          year: y,
+          overview: 'A fictional title used for the demo.',
+          posterUrl: null,
+          availability: a,
+        );
+    return [
+      d(501, MediaKind.movie, 'Night Ferry', 2024, Availability.unknown),
+      d(
+        502,
+        MediaKind.series,
+        'Night Shift Radio',
+        2019,
+        Availability.available,
+      ),
+      d(503, MediaKind.movie, 'Nightjar', 2021, Availability.processing),
+    ];
+  }
+
+  @override
+  Future<void> requestMedia(DiscoverItem item) async => _requests.insert(
+    0,
+    _req(
+      30 + _requests.length,
+      item.kind,
+      item.title,
+      item.year ?? 0,
+      RequestStatus.approved,
+      Availability.processing,
+      'You',
+      0,
+    ),
+  );
+
+  // -- Activity ---------------------------------------------------------------
+
+  @override
+  Future<ActivityResponse> activity(DateTime since) async =>
+      const ActivityResponse(events: [], errors: []);
 }

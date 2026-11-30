@@ -66,6 +66,19 @@ enum Command {
         #[arg(long)]
         blocklist: bool,
     },
+    /// Prowlarr indexers with health and stats
+    Indexers {
+        /// Also test every indexer
+        #[arg(long)]
+        test: bool,
+    },
+    /// Jellyseerr requests
+    Requests,
+    /// Grabs, imports and failures in the last N hours (what notifications are built from)
+    Activity {
+        #[arg(long, default_value_t = 24)]
+        hours: i64,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -253,6 +266,73 @@ async fn main() -> Result<()> {
             deck.remove(&find_queue_item(&deck, &id).await?, delete_files, blocklist)
                 .await?;
             println!("Removed");
+        }
+        Command::Indexers { test } => {
+            let res = deck.indexers().await;
+            let mut tests = Vec::new();
+            if test {
+                for c in deck.services() {
+                    if c.kind == ServiceKind::Prowlarr {
+                        tests.extend(deck.test_indexers(&c.id).await?);
+                    }
+                }
+            }
+            if cli.json {
+                return print_json(&(&res, &tests));
+            }
+            for i in &res.indexers {
+                let t = tests.iter().find(|t| t.indexer_id == i.id);
+                println!(
+                    "{} {:<30} {:<8} {:>6} queries {:>5} grabs{}{}",
+                    if i.enabled { "●" } else { "○" },
+                    clip(&i.name, 30),
+                    i.privacy,
+                    i.queries,
+                    i.grabs,
+                    i.disabled_until
+                        .map(|t| format!("  paused until {}", date(t)))
+                        .unwrap_or_default(),
+                    match t {
+                        Some(t) if t.ok => "  ✓".to_string(),
+                        Some(t) => format!("  ✗ {}", t.message.as_deref().unwrap_or("failed")),
+                        None => String::new(),
+                    }
+                );
+            }
+            print_errors(&res.errors);
+        }
+        Command::Requests => {
+            let res = deck.requests().await;
+            if cli.json {
+                return print_json(&res);
+            }
+            for r in &res.requests {
+                println!(
+                    "{:<10} {:<40} {:>6}  {:?}  by {}",
+                    format!("{:?}", r.status),
+                    clip(&r.title, 40),
+                    r.year.map(|y| y.to_string()).unwrap_or_default(),
+                    r.availability,
+                    r.requested_by
+                );
+            }
+            print_errors(&res.errors);
+        }
+        Command::Activity { hours } => {
+            let res = deck.activity(Utc::now().timestamp() - hours * 3600).await;
+            if cli.json {
+                return print_json(&res);
+            }
+            for e in &res.events {
+                println!(
+                    "{}  {:<9} {:<35} {}",
+                    date(e.at),
+                    format!("{:?}", e.kind),
+                    clip(&e.title, 35),
+                    e.subtitle.as_deref().unwrap_or("")
+                );
+            }
+            print_errors(&res.errors);
         }
     }
     Ok(())

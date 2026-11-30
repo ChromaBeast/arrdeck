@@ -28,6 +28,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  ActivityEvent dco_decode_activity_event(dynamic raw);
+
+  @protected
+  ActivityKind dco_decode_activity_kind(dynamic raw);
+
+  @protected
+  ActivityResponse dco_decode_activity_response(dynamic raw);
+
+  @protected
   AddContext dco_decode_add_context(dynamic raw);
 
   @protected
@@ -40,6 +49,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ArrLink dco_decode_arr_link(dynamic raw);
 
   @protected
+  Availability dco_decode_availability(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -47,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ArrLink dco_decode_box_autoadd_arr_link(dynamic raw);
+
+  @protected
+  DiscoverItem dco_decode_box_autoadd_discover_item(dynamic raw);
 
   @protected
   DownloaderLink dco_decode_box_autoadd_downloader_link(dynamic raw);
@@ -58,6 +73,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  Indexer dco_decode_box_autoadd_indexer(dynamic raw);
+
+  @protected
   LibraryStats dco_decode_box_autoadd_library_stats(dynamic raw);
 
   @protected
@@ -65,6 +83,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MediaKind dco_decode_box_autoadd_media_kind(dynamic raw);
+
+  @protected
+  MediaRequest dco_decode_box_autoadd_media_request(dynamic raw);
 
   @protected
   QueueItem dco_decode_box_autoadd_queue_item(dynamic raw);
@@ -100,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DashboardResponse dco_decode_dashboard_response(dynamic raw);
 
   @protected
+  DiscoverItem dco_decode_discover_item(dynamic raw);
+
+  @protected
   DownloaderLink dco_decode_downloader_link(dynamic raw);
 
   @protected
@@ -115,6 +139,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  Indexer dco_decode_indexer(dynamic raw);
+
+  @protected
+  IndexerTest dco_decode_indexer_test(dynamic raw);
+
+  @protected
+  IndexersResponse dco_decode_indexers_response(dynamic raw);
+
+  @protected
   LibraryResponse dco_decode_library_response(dynamic raw);
 
   @protected
@@ -124,19 +157,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<ActivityEvent> dco_decode_list_activity_event(dynamic raw);
+
+  @protected
   List<CalendarEntry> dco_decode_list_calendar_entry(dynamic raw);
+
+  @protected
+  List<DiscoverItem> dco_decode_list_discover_item(dynamic raw);
 
   @protected
   List<Episode> dco_decode_list_episode(dynamic raw);
 
   @protected
+  List<Indexer> dco_decode_list_indexer(dynamic raw);
+
+  @protected
+  List<IndexerTest> dco_decode_list_indexer_test(dynamic raw);
+
+  @protected
   List<MediaItem> dco_decode_list_media_item(dynamic raw);
+
+  @protected
+  List<MediaRequest> dco_decode_list_media_request(dynamic raw);
 
   @protected
   List<MediaTrack> dco_decode_list_media_track(dynamic raw);
 
   @protected
   List<NowPlaying> dco_decode_list_now_playing(dynamic raw);
+
+  @protected
+  Int32List dco_decode_list_prim_i_32_strict(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -167,6 +218,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MediaKind dco_decode_media_kind(dynamic raw);
+
+  @protected
+  MediaRequest dco_decode_media_request(dynamic raw);
 
   @protected
   MediaTrack dco_decode_media_track(dynamic raw);
@@ -226,6 +280,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RemoteCommand dco_decode_remote_command(dynamic raw);
 
   @protected
+  RequestStatus dco_decode_request_status(dynamic raw);
+
+  @protected
+  RequestsResponse dco_decode_requests_response(dynamic raw);
+
+  @protected
   RootFolder dco_decode_root_folder(dynamic raw);
 
   @protected
@@ -265,6 +325,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  ActivityEvent sse_decode_activity_event(SseDeserializer deserializer);
+
+  @protected
+  ActivityKind sse_decode_activity_kind(SseDeserializer deserializer);
+
+  @protected
+  ActivityResponse sse_decode_activity_response(SseDeserializer deserializer);
+
+  @protected
   AddContext sse_decode_add_context(SseDeserializer deserializer);
 
   @protected
@@ -277,6 +346,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ArrLink sse_decode_arr_link(SseDeserializer deserializer);
 
   @protected
+  Availability sse_decode_availability(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -284,6 +356,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ArrLink sse_decode_box_autoadd_arr_link(SseDeserializer deserializer);
+
+  @protected
+  DiscoverItem sse_decode_box_autoadd_discover_item(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DownloaderLink sse_decode_box_autoadd_downloader_link(
@@ -297,6 +374,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  Indexer sse_decode_box_autoadd_indexer(SseDeserializer deserializer);
+
+  @protected
   LibraryStats sse_decode_box_autoadd_library_stats(
     SseDeserializer deserializer,
   );
@@ -306,6 +386,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MediaKind sse_decode_box_autoadd_media_kind(SseDeserializer deserializer);
+
+  @protected
+  MediaRequest sse_decode_box_autoadd_media_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   QueueItem sse_decode_box_autoadd_queue_item(SseDeserializer deserializer);
@@ -349,6 +434,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DashboardResponse sse_decode_dashboard_response(SseDeserializer deserializer);
 
   @protected
+  DiscoverItem sse_decode_discover_item(SseDeserializer deserializer);
+
+  @protected
   DownloaderLink sse_decode_downloader_link(SseDeserializer deserializer);
 
   @protected
@@ -364,6 +452,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  Indexer sse_decode_indexer(SseDeserializer deserializer);
+
+  @protected
+  IndexerTest sse_decode_indexer_test(SseDeserializer deserializer);
+
+  @protected
+  IndexersResponse sse_decode_indexers_response(SseDeserializer deserializer);
+
+  @protected
   LibraryResponse sse_decode_library_response(SseDeserializer deserializer);
 
   @protected
@@ -373,7 +470,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<ActivityEvent> sse_decode_list_activity_event(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<CalendarEntry> sse_decode_list_calendar_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DiscoverItem> sse_decode_list_discover_item(
     SseDeserializer deserializer,
   );
 
@@ -381,13 +488,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Episode> sse_decode_list_episode(SseDeserializer deserializer);
 
   @protected
+  List<Indexer> sse_decode_list_indexer(SseDeserializer deserializer);
+
+  @protected
+  List<IndexerTest> sse_decode_list_indexer_test(SseDeserializer deserializer);
+
+  @protected
   List<MediaItem> sse_decode_list_media_item(SseDeserializer deserializer);
+
+  @protected
+  List<MediaRequest> sse_decode_list_media_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<MediaTrack> sse_decode_list_media_track(SseDeserializer deserializer);
 
   @protected
   List<NowPlaying> sse_decode_list_now_playing(SseDeserializer deserializer);
+
+  @protected
+  Int32List sse_decode_list_prim_i_32_strict(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -424,6 +545,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MediaKind sse_decode_media_kind(SseDeserializer deserializer);
+
+  @protected
+  MediaRequest sse_decode_media_request(SseDeserializer deserializer);
 
   @protected
   MediaTrack sse_decode_media_track(SseDeserializer deserializer);
@@ -491,6 +615,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RemoteCommand sse_decode_remote_command(SseDeserializer deserializer);
 
   @protected
+  RequestStatus sse_decode_request_status(SseDeserializer deserializer);
+
+  @protected
+  RequestsResponse sse_decode_requests_response(SseDeserializer deserializer);
+
+  @protected
   RootFolder sse_decode_root_folder(SseDeserializer deserializer);
 
   @protected
@@ -530,6 +660,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_activity_event(ActivityEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_activity_kind(ActivityKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_activity_response(
+    ActivityResponse self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_add_context(AddContext self, SseSerializer serializer);
 
   @protected
@@ -542,6 +684,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_arr_link(ArrLink self, SseSerializer serializer);
 
   @protected
+  void sse_encode_availability(Availability self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -552,6 +697,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_arr_link(ArrLink self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_discover_item(
+    DiscoverItem self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_downloader_link(
@@ -569,6 +720,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_indexer(Indexer self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_library_stats(
     LibraryStats self,
     SseSerializer serializer,
@@ -583,6 +737,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_media_kind(
     MediaKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_media_request(
+    MediaRequest self,
     SseSerializer serializer,
   );
 
@@ -641,6 +801,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_discover_item(DiscoverItem self, SseSerializer serializer);
+
+  @protected
   void sse_encode_downloader_link(
     DownloaderLink self,
     SseSerializer serializer,
@@ -659,6 +822,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_indexer(Indexer self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_indexer_test(IndexerTest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_indexers_response(
+    IndexersResponse self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_library_response(
     LibraryResponse self,
     SseSerializer serializer,
@@ -671,8 +846,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_activity_event(
+    List<ActivityEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_calendar_entry(
     List<CalendarEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_discover_item(
+    List<DiscoverItem> self,
     SseSerializer serializer,
   );
 
@@ -680,8 +867,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_episode(List<Episode> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_indexer(List<Indexer> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_indexer_test(
+    List<IndexerTest> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_media_item(
     List<MediaItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_media_request(
+    List<MediaRequest> self,
     SseSerializer serializer,
   );
 
@@ -694,6 +896,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_now_playing(
     List<NowPlaying> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_i_32_strict(
+    Int32List self,
     SseSerializer serializer,
   );
 
@@ -744,6 +952,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_media_kind(MediaKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_media_request(MediaRequest self, SseSerializer serializer);
 
   @protected
   void sse_encode_media_track(MediaTrack self, SseSerializer serializer);
@@ -819,6 +1030,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_remote_command(RemoteCommand self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_request_status(RequestStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_requests_response(
+    RequestsResponse self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_root_folder(RootFolder self, SseSerializer serializer);

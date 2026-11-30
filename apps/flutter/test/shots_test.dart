@@ -4,8 +4,10 @@ import 'dart:io';
 
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/screens/detail.dart';
+import 'package:arrdeck/screens/indexers.dart';
 import 'package:arrdeck/screens/remote.dart';
 import 'package:arrdeck/screens/releases.dart';
+import 'package:arrdeck/screens/requests.dart';
 import 'package:arrdeck/screens/search.dart';
 import 'package:arrdeck/screens/services.dart';
 import 'package:arrdeck/src/rust/api/models.dart';
@@ -74,6 +76,13 @@ void main() {
       await push(
         'search',
         (c) => openPage(c, const SearchPage(kind: MediaKind.series)),
+      );
+      await push('requests', (c) => openPage(c, const RequestsPage()));
+      await push('discover', (c) => openPage(c, const DiscoverPage()));
+      await push('indexers', (c) => openPage(c, const IndexersPage()));
+      await push(
+        'indexer-search',
+        (c) => openPage(c, const IndexerSearchPage()),
       );
       await unmount(tester);
     }, skip: !enabled);

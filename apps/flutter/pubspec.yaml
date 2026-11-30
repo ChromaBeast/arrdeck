@@ -51,6 +51,10 @@ dependencies:
   cupertino_ui: ^1.1.7
   ota_update: ^7.1.0
   package_info_plus: ^10.2.2
+  flutter_local_notifications: ^23.0.4
+  workmanager: ^0.10.10
+  home_widget: ^0.10.0
+  live_activities: ^2.6.1
 
 dev_dependencies:
   flutter_test:

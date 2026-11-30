@@ -201,41 +201,7 @@ impl ArrClient {
     fn queue_record(&self, r: &Value) -> Option<ArrQueueRecord> {
         let id = int(r, "id")?;
         let release = str_of(r, "title").unwrap_or_default();
-        let (title, detail, media) = match self.flavor {
-            Flavor::Sonarr => {
-                let series = r.get("series");
-                let ep = r.get("episode").map(|e| {
-                    format!(
-                        "S{:02}E{:02}{}",
-                        int(e, "seasonNumber").unwrap_or(0),
-                        int(e, "episodeNumber").unwrap_or(0),
-                        str_of(e, "title")
-                            .map(|t| format!(" · {t}"))
-                            .unwrap_or_default()
-                    )
-                });
-                (series.and_then(|s| str_of(s, "title")), ep, series)
-            }
-            Flavor::Radarr => {
-                let movie = r.get("movie");
-                (
-                    movie.and_then(|m| str_of(m, "title")),
-                    movie
-                        .and_then(|m| int(m, "year"))
-                        .filter(|y| *y > 0)
-                        .map(|y| y.to_string()),
-                    movie,
-                )
-            }
-            Flavor::Lidarr => {
-                let artist = r.get("artist");
-                (
-                    artist.and_then(|a| str_of(a, "artistName")),
-                    r.get("album").and_then(|al| str_of(al, "title")),
-                    artist,
-                )
-            }
-        };
+        let (title, detail, media) = self.describe(r);
 
         let size = uint(r, "size").unwrap_or(0);
         let left = uint(r, "sizeleft").unwrap_or(0);
@@ -298,6 +264,46 @@ impl ArrClient {
         })
     }
 
+    /// Title, detail line ("S02E03 · Who Is Alive?", year or album) and the media object
+    /// (for posters) of a queue or history record fetched with the include* flags.
+    fn describe<'a>(&self, r: &'a Value) -> (Option<String>, Option<String>, Option<&'a Value>) {
+        match self.flavor {
+            Flavor::Sonarr => {
+                let series = r.get("series");
+                let ep = r.get("episode").map(|e| {
+                    format!(
+                        "S{:02}E{:02}{}",
+                        int(e, "seasonNumber").unwrap_or(0),
+                        int(e, "episodeNumber").unwrap_or(0),
+                        str_of(e, "title")
+                            .map(|t| format!(" · {t}"))
+                            .unwrap_or_default()
+                    )
+                });
+                (series.and_then(|s| str_of(s, "title")), ep, series)
+            }
+            Flavor::Radarr => {
+                let movie = r.get("movie");
+                (
+                    movie.and_then(|m| str_of(m, "title")),
+                    movie
+                        .and_then(|m| int(m, "year"))
+                        .filter(|y| *y > 0)
+                        .map(|y| y.to_string()),
+                    movie,
+                )
+            }
+            Flavor::Lidarr => {
+                let artist = r.get("artist");
+                (
+                    artist.and_then(|a| str_of(a, "artistName")),
+                    r.get("album").and_then(|al| str_of(al, "title")),
+                    artist,
+                )
+            }
+        }
+    }
+
     pub async fn remove_queue(&self, queue_id: i64, blocklist: bool) -> Result<(), ArrError> {
         let rb = self
             .req(Method::DELETE, &format!("/queue/{queue_id}"))
@@ -306,6 +312,63 @@ impl ArrClient {
                 ("blocklist", if blocklist { "true" } else { "false" }),
             ]);
         self.http.send(rb).await.map(|_| ())
+    }
+
+    // -- History ------------------------------------------------------------
+
+    /// Grabs, imports and failures recorded after `since`.
+    pub async fn activity_since(&self, since: i64) -> Result<Vec<ActivityEvent>, ArrError> {
+        let mut q = vec![("date", iso(since))];
+        match self.flavor {
+            Flavor::Sonarr => {
+                q.push(("includeSeries", "true".into()));
+                q.push(("includeEpisode", "true".into()));
+            }
+            Flavor::Radarr => q.push(("includeMovie", "true".into())),
+            Flavor::Lidarr => {
+                q.push(("includeArtist", "true".into()));
+                q.push(("includeAlbum", "true".into()));
+            }
+        }
+        let v = self
+            .http
+            .json(self.req(Method::GET, "/history/since").query(&q))
+            .await?;
+        Ok(array_of(&v)
+            .iter()
+            .filter_map(|r| {
+                let kind = match str_of(r, "eventType")?.as_str() {
+                    "grabbed" => ActivityKind::Grabbed,
+                    // Sonarr / Radarr import a download folder; Lidarr reports the album.
+                    "downloadFolderImported" | "downloadImported" => ActivityKind::Imported,
+                    "downloadFailed" => ActivityKind::Failed,
+                    _ => return None,
+                };
+                let at = timestamp(r, "date")?;
+                if at <= since {
+                    return None;
+                }
+                let id = int(r, "id")?;
+                let release = str_of(r, "sourceTitle");
+                let (title, detail, media) = self.describe(r);
+                Some(ActivityEvent {
+                    id: format!("{}:h{}", self.id, id),
+                    service_id: self.id.clone(),
+                    kind,
+                    media_kind: self.flavor.media_kind(),
+                    title: title
+                        .or(release.clone())
+                        .unwrap_or_else(|| "Unknown".into()),
+                    subtitle: detail,
+                    quality: r
+                        .get("quality")
+                        .and_then(|q| q.get("quality"))
+                        .and_then(|q| str_of(q, "name")),
+                    at,
+                    poster_url: media.and_then(|m| self.image(m, &["poster", "cover"])),
+                })
+            })
+            .collect())
     }
 
     // -- Calendar -----------------------------------------------------------

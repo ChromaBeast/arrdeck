@@ -8,6 +8,8 @@ extension ServiceKindX on ServiceKind {
     ServiceKind.qbittorrent => 'qBittorrent',
     ServiceKind.sabnzbd => 'SABnzbd',
     ServiceKind.jellyfin => 'Jellyfin',
+    ServiceKind.prowlarr => 'Prowlarr',
+    ServiceKind.jellyseerr => 'Jellyseerr',
   };
 
   String get blurb => switch (this) {
@@ -17,6 +19,8 @@ extension ServiceKindX on ServiceKind {
     ServiceKind.qbittorrent => 'Torrent downloads',
     ServiceKind.sabnzbd => 'Usenet downloads',
     ServiceKind.jellyfin => 'Playback and what is on now',
+    ServiceKind.prowlarr => 'Indexers and manual search',
+    ServiceKind.jellyseerr => 'Requests from your users',
   };
 
   String get description => switch (this) {
@@ -27,6 +31,10 @@ extension ServiceKindX on ServiceKind {
     ServiceKind.sabnzbd => 'SABnzbd downloads from Usenet.',
     ServiceKind.jellyfin =>
       'Jellyfin plays your library and shows who is watching.',
+    ServiceKind.prowlarr =>
+      'Prowlarr manages the indexers your other apps search.',
+    ServiceKind.jellyseerr =>
+      'Jellyseerr (or Overseerr) collects requests for new movies and shows.',
   };
 
   String get defaultPort => switch (this) {
@@ -36,6 +44,8 @@ extension ServiceKindX on ServiceKind {
     ServiceKind.qbittorrent => '8080',
     ServiceKind.sabnzbd => '8085',
     ServiceKind.jellyfin => '8096',
+    ServiceKind.prowlarr => '9696',
+    ServiceKind.jellyseerr => '5055',
   };
 
   bool get usesLogin => this == ServiceKind.qbittorrent;
@@ -43,7 +53,9 @@ extension ServiceKindX on ServiceKind {
   String get keyHelp => switch (this) {
     ServiceKind.sonarr ||
     ServiceKind.radarr ||
-    ServiceKind.lidarr => 'In $label, open Settings, then General.',
+    ServiceKind.lidarr ||
+    ServiceKind.prowlarr => 'In $label, open Settings, then General.',
+    ServiceKind.jellyseerr => 'In Jellyseerr, open Settings, then General.',
     ServiceKind.sabnzbd => 'In SABnzbd, open Config, General, Security.',
     ServiceKind.jellyfin => 'In Jellyfin, open Dashboard, then API Keys.',
     ServiceKind.qbittorrent => '',
