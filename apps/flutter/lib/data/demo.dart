@@ -444,24 +444,46 @@ class DemoBackend implements Backend {
 
   @override
   Future<List<SearchResult>> search(String serviceId, String term) async {
-    final all = [
-      ('The Harbormaster', 2022, '2 seasons, ended'),
-      ('Harbor Town', 2019, '4 seasons, ended'),
-      ('Lights of the Harbor', 2016, 'miniseries'),
-      ('Harbor Point', 2011, '1 season'),
-    ];
+    final kind = switch (serviceId) {
+      'radarr' => MediaKind.movie,
+      'lidarr' => MediaKind.artist,
+      _ => MediaKind.series,
+    };
+    final all = switch (kind) {
+      MediaKind.series => [
+        ('The Harbormaster', 2022, '2 seasons, ended'),
+        ('Harbor Town', 2019, '4 seasons, ended'),
+        ('Copper Sun', 2023, '3 seasons, continuing'),
+        ('Harbor Point', 2011, '1 season'),
+      ],
+      MediaKind.movie => [
+        ('Harbor Lights', 2021, 'Drama'),
+        ('Nightjar', 2024, 'Thriller'),
+        ('The Last Lighthouse', 2018, 'Adventure'),
+        ('Glasswork', 2025, 'Announced'),
+      ],
+      MediaKind.artist => [
+        ('Marrow & Mile', null, 'Folk'),
+        ('Harbor & Hush', 2020, 'Indie'),
+        ('Tidewater', 2019, 'Ambient'),
+        ('The Lanternmen', 2014, 'Rock'),
+      ],
+    };
+    final have = (await library(kind)).items
+        .map((i) => i.title.toLowerCase())
+        .toSet();
     final t = term.toLowerCase();
     return [
       for (final (title, year, note) in all)
         if (title.toLowerCase().contains(t))
           SearchResult(
             serviceId: serviceId,
-            kind: MediaKind.series,
+            kind: kind,
             title: title,
             year: year,
             overview: note,
             remoteId: title.hashCode.toString(),
-            alreadyAdded: false,
+            alreadyAdded: have.contains(title.toLowerCase()),
             payload: '{}',
           ),
     ];
@@ -480,7 +502,7 @@ class DemoBackend implements Backend {
 
   @override
   Future<MediaItem> add(SearchResult result, AddRequest request) async =>
-      _m(result.title, MediaKind.series, result.title, 0, 0, year: result.year);
+      _m(result.title, result.kind, result.title, 0, 0, year: result.year);
 
   @override
   Future<List<Release>> releases(String serviceId, int targetId) async {

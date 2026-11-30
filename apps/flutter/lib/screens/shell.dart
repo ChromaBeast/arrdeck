@@ -12,6 +12,7 @@ import 'library.dart';
 import 'overview.dart';
 import 'queue.dart';
 import 'requests.dart';
+import 'search.dart';
 import 'services.dart';
 
 const _tabs = [
@@ -56,6 +57,7 @@ class Shell extends ConsumerWidget {
     }
     return Scaffold(
       body: SafeArea(bottom: false, child: _page(tab)),
+      floatingActionButton: tab == 2 ? const AddTitleFab() : null,
       bottomNavigationBar: _TabBar(
         index: tab,
         onTap: ref.read(tabProvider.notifier).set,

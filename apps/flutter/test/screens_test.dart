@@ -300,4 +300,30 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await unmount(tester);
   });
+
+  testWidgets('the + button opens search with a type switch', (tester) async {
+    await pumpApp(tester, phone);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(2);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Add a title'));
+    await settle(tester);
+    expect(find.text('TV'), findsOneWidget);
+    expect(find.text('Movies'), findsOneWidget);
+    expect(find.text('Music'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'harbor');
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.text('Harbor Town'), findsOneWidget);
+    await tester.tap(find.text('Music'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.text('Harbor & Hush'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'tidewater');
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.text('In library'), findsOneWidget);
+    await unmount(tester);
+  });
 }

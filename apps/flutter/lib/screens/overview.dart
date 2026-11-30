@@ -11,6 +11,7 @@ import '../ui/widgets.dart';
 import 'indexers.dart';
 import 'remote.dart';
 import 'requests.dart';
+import 'search.dart';
 import 'services.dart';
 
 class OverviewPage extends ConsumerWidget {
@@ -219,15 +220,22 @@ class OverviewPage extends ConsumerWidget {
               children: [
                 Text(longDayFull(now), style: T.sec),
                 const SizedBox(width: 8),
+                const AddTitleButton(),
                 RefreshIcon(onTap: refresh),
               ],
             )
-          : GestureDetector(
-              onTap: () => openPage(context, const ServicesPage()),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.tune, size: 22, color: C.secondary),
-              ),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AddTitleButton(),
+                GestureDetector(
+                  onTap: () => openPage(context, const ServicesPage()),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.tune, size: 22, color: C.secondary),
+                  ),
+                ),
+              ],
             ),
     );
 
