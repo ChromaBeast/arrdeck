@@ -5,6 +5,7 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/continue_watching.dart';
 import '../ui/rows.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
@@ -111,6 +112,7 @@ class OverviewPage extends ConsumerWidget {
       ],
     );
 
+    final hasJellyfin = ref.watch(hasKindProvider(ServiceKind.jellyfin));
     final hasSeerr = ref.watch(hasKindProvider(ServiceKind.jellyseerr));
     final hasProwlarr = ref.watch(hasKindProvider(ServiceKind.prowlarr));
 
@@ -203,6 +205,7 @@ class OverviewPage extends ConsumerWidget {
     }
 
     Future<void> refresh() async {
+      if (hasJellyfin) ref.invalidate(continueWatchingProvider);
       if (hasSeerr) ref.invalidate(requestsProvider);
       if (hasProwlarr) ref.invalidate(indexersProvider);
       await Future.wait([
@@ -264,7 +267,11 @@ class OverviewPage extends ConsumerWidget {
                 flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [downloads(), if (hasSeerr) requests()],
+                  children: [
+                    downloads(),
+                    if (hasJellyfin) const ContinueWatchingSection(),
+                    if (hasSeerr) requests(),
+                  ],
                 ),
               ),
               const SizedBox(width: 32),
@@ -283,6 +290,7 @@ class OverviewPage extends ConsumerWidget {
           )
         else ...[
           downloads(),
+          if (hasJellyfin) const ContinueWatchingSection(),
           nowPlaying(),
           if (hasSeerr) requests(),
           upcoming(),
