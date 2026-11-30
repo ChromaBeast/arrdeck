@@ -22,15 +22,20 @@ class SecureServiceStore implements ServiceStore {
     try {
       final raw = await _storage.read(key: _key);
       if (raw == null) return [];
-      return [for (final j in jsonDecode(raw) as List) _fromJson(j as Map<String, dynamic>)];
+      return [
+        for (final j in jsonDecode(raw) as List)
+          _fromJson(j as Map<String, dynamic>),
+      ];
     } catch (_) {
       return [];
     }
   }
 
   @override
-  Future<void> save(List<ServiceConfig> services) =>
-      _storage.write(key: _key, value: jsonEncode([for (final s in services) _toJson(s)]));
+  Future<void> save(List<ServiceConfig> services) => _storage.write(
+    key: _key,
+    value: jsonEncode([for (final s in services) _toJson(s)]),
+  );
 }
 
 class MemoryServiceStore implements ServiceStore {

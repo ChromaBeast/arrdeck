@@ -1,4 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
 /// Design tokens from the Figma "Design system" page.
@@ -37,6 +38,7 @@ class T {
   static final secText = _t(14, FontWeight.w400, C.text);
   static final label = _t(14, FontWeight.w500, C.text);
   static final meta = _t(12, FontWeight.w400, C.meta);
+
   /// Tabular figures for times, speeds and sizes that line up in columns.
   static TextStyle tab(TextStyle s) => s.copyWith(fontFeatures: _tab);
   static TextStyle colored(TextStyle s, Color c) => s.copyWith(color: c);

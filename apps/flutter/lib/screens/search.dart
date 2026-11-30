@@ -53,9 +53,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _run() async {
     final services = ref.read(servicesProvider).value ?? const [];
-    final svc = services.where((s) => s.kind == _serviceFor(widget.kind)).firstOrNull;
+    final svc = services
+        .where((s) => s.kind == _serviceFor(widget.kind))
+        .firstOrNull;
     if (svc == null) {
-      setState(() => error = 'Add ${_serviceFor(widget.kind).name[0].toUpperCase()}${_serviceFor(widget.kind).name.substring(1)} in Services to search for new ${kindNoun(widget.kind)}s.');
+      setState(
+        () => error =
+            'Add ${_serviceFor(widget.kind).name[0].toUpperCase()}${_serviceFor(widget.kind).name.substring(1)} in Services to search for new ${kindNoun(widget.kind)}s.',
+      );
       return;
     }
     final asked = term;
@@ -74,7 +79,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<void> _add(SearchResult r) async {
-    final added = await openOverlay<MediaItem>(context, (_) => AddSheet(result: r));
+    final added = await openOverlay<MediaItem>(
+      context,
+      (_) => AddSheet(result: r),
+    );
     if (added != null && mounted) {
       ref.invalidate(libraryProvider(widget.kind));
       toast(context, 'Added ${added.title}');
@@ -85,47 +93,94 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final svcName = _serviceFor(widget.kind).name[0].toUpperCase() + _serviceFor(widget.kind).name.substring(1);
-    final lib = ref.watch(libraryProvider(widget.kind)).value?.items ?? const <MediaItem>[];
-    final mine = term.isEmpty ? const <MediaItem>[] : lib.where((i) => i.title.toLowerCase().contains(term.toLowerCase())).toList();
-    final results = (remote ?? const <SearchResult>[]).where((r) => !r.alreadyAdded).toList();
+    final svcName =
+        _serviceFor(widget.kind).name[0].toUpperCase() +
+        _serviceFor(widget.kind).name.substring(1);
+    final lib =
+        ref.watch(libraryProvider(widget.kind)).value?.items ??
+        const <MediaItem>[];
+    final mine = term.isEmpty
+        ? const <MediaItem>[]
+        : lib
+              .where((i) => i.title.toLowerCase().contains(term.toLowerCase()))
+              .toList();
+    final results = (remote ?? const <SearchResult>[])
+        .where((r) => !r.alreadyAdded)
+        .toList();
 
     final field = Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.accent, width: 2)),
-      child: Row(children: [
-        const Icon(Icons.search, size: 18, color: C.secondary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: ctrl,
-            focusNode: focus,
-            autofocus: true,
-            autocorrect: false,
-            onChanged: _changed,
-            style: T.body,
-            decoration: InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: 'Search the library or add something new', hintStyle: T.body.copyWith(color: C.meta)),
+      decoration: BoxDecoration(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: C.accent, width: 2),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.search, size: 18, color: C.secondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: ctrl,
+              focusNode: focus,
+              autofocus: true,
+              autocorrect: false,
+              onChanged: _changed,
+              style: T.body,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                hintText: 'Search the library or add something new',
+                hintStyle: T.body.copyWith(color: C.meta),
+              ),
+            ),
           ),
-        ),
-        if (loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: C.secondary)),
-      ]),
+          if (loading)
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: C.secondary,
+              ),
+            ),
+        ],
+      ),
     );
 
     Widget resultRow(SearchResult r) => Padding(
       padding: const EdgeInsets.all(12),
-      child: Row(children: [
-        Poster(url: r.posterUrl, seed: r.title, width: 40, height: 58),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.title, style: T.row, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text([if (r.year != null) '${r.year}', if (r.overview != null) r.overview!].join(', '), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Btn('Add', compact: true, onTap: () => _add(r)),
-      ]),
+      child: Row(
+        children: [
+          Poster(url: r.posterUrl, seed: r.title, width: 40, height: 58),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  r.title,
+                  style: T.row,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  [
+                    if (r.year != null) '${r.year}',
+                    if (r.overview != null) r.overview!,
+                  ].join(', '),
+                  style: T.sec,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Btn('Add', compact: true, onTap: () => _add(r)),
+        ],
+      ),
     );
 
     return Scaffold(
@@ -134,44 +189,97 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           wide: wide,
           children: [
             if (wide) ...[
-              Text('Add ${kindNoun(widget.kind)}', style: T.title.copyWith(color: C.secondary)),
+              Text(
+                'Add ${kindNoun(widget.kind)}',
+                style: T.title.copyWith(color: C.secondary),
+              ),
               const SizedBox(height: 16),
               field,
             ] else
-              Row(children: [
-                Expanded(child: field),
-                const SizedBox(width: 12),
-                GestureDetector(onTap: () => Navigator.of(context).maybePop(), child: Text('Cancel', style: T.secText.copyWith(color: C.accent))),
-              ]),
-            if (wide) Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 8), child: BackLink('Library'))),
+              Row(
+                children: [
+                  Expanded(child: field),
+                  const SizedBox(width: 12),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Text(
+                      'Cancel',
+                      style: T.secText.copyWith(color: C.accent),
+                    ),
+                  ),
+                ],
+              ),
+            if (wide)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: BackLink('Library'),
+                ),
+              ),
             if (mine.isNotEmpty) ...[
               const SectionHeader('In your library'),
-              RowList(children: [
-                for (final m in mine)
-                  Tappable(
-                    onTap: () => openPage(context, DetailPage(item: m)),
-                    padding: const EdgeInsets.all(12),
-                    child: Row(children: [
-                      Poster(url: m.posterUrl, seed: m.title, width: 40, height: 58),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(m.title, style: T.row),
-                          Text('${m.kind == MediaKind.series ? 'TV' : m.kind == MediaKind.movie ? 'Movie' : 'Music'}${m.year != null ? ', ${m.year}' : ''}${m.totalCount > 0 && m.kind != MediaKind.movie ? ', ${m.haveCount} of ${m.totalCount} ${m.kind == MediaKind.series ? 'episodes' : 'tracks'}' : ''}', style: T.sec),
-                        ]),
+              RowList(
+                children: [
+                  for (final m in mine)
+                    Tappable(
+                      onTap: () => openPage(context, DetailPage(item: m)),
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Poster(
+                            url: m.posterUrl,
+                            seed: m.title,
+                            width: 40,
+                            height: 58,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.title, style: T.row),
+                                Text(
+                                  '${m.kind == MediaKind.series
+                                      ? 'TV'
+                                      : m.kind == MediaKind.movie
+                                      ? 'Movie'
+                                      : 'Music'}${m.year != null ? ', ${m.year}' : ''}${m.totalCount > 0 && m.kind != MediaKind.movie ? ', ${m.haveCount} of ${m.totalCount} ${m.kind == MediaKind.series ? 'episodes' : 'tracks'}' : ''}',
+                                  style: T.sec,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 20,
+                            color: C.secondary,
+                          ),
+                        ],
                       ),
-                      const Icon(Icons.chevron_right, size: 20, color: C.secondary),
-                    ]),
-                  ),
-              ]),
+                    ),
+                ],
+              ),
             ],
             if (results.isNotEmpty) ...[
               SectionHeader('Add to $svcName'),
               RowList(children: [for (final r in results) resultRow(r)]),
             ],
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 24), child: Text(error!, style: T.sec.copyWith(color: C.error))),
-            if (term.isNotEmpty && !loading && error == null && mine.isEmpty && results.isEmpty && remote != null)
-              CenterMessage('No matches for “$term”', body: 'Check the spelling or try a shorter name.'),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 24),
+                child: Text(error!, style: T.sec.copyWith(color: C.error)),
+              ),
+            if (term.isNotEmpty &&
+                !loading &&
+                error == null &&
+                mine.isEmpty &&
+                results.isEmpty &&
+                remote != null)
+              CenterMessage(
+                'No matches for “$term”',
+                body: 'Check the spelling or try a shorter name.',
+              ),
           ],
         ),
       ),
@@ -196,17 +304,21 @@ class _AddSheetState extends ConsumerState<AddSheet> {
   @override
   void initState() {
     super.initState();
-    ref.read(backendProvider).addContext(widget.result.serviceId).then((c) {
-      if (!mounted) return;
-      setState(() {
-        ctx = c;
-        quality = c.qualityProfiles.firstOrNull?.id;
-        metadata = c.metadataProfiles.firstOrNull?.id;
-        folder = c.rootFolders.firstOrNull?.path;
-      });
-    }).catchError((Object e) {
-      if (mounted) setState(() => error = errorText(e));
-    });
+    ref
+        .read(backendProvider)
+        .addContext(widget.result.serviceId)
+        .then((c) {
+          if (!mounted) return;
+          setState(() {
+            ctx = c;
+            quality = c.qualityProfiles.firstOrNull?.id;
+            metadata = c.metadataProfiles.firstOrNull?.id;
+            folder = c.rootFolders.firstOrNull?.path;
+          });
+        })
+        .catchError((Object e) {
+          if (mounted) setState(() => error = errorText(e));
+        });
   }
 
   Future<void> _submit() async {
@@ -215,10 +327,18 @@ class _AddSheetState extends ConsumerState<AddSheet> {
       error = null;
     });
     try {
-      final m = await ref.read(backendProvider).add(
-        widget.result,
-        AddRequest(qualityProfileId: quality!, metadataProfileId: metadata, rootFolderPath: folder!, monitored: monitored, searchNow: searchNow),
-      );
+      final m = await ref
+          .read(backendProvider)
+          .add(
+            widget.result,
+            AddRequest(
+              qualityProfileId: quality!,
+              metadataProfileId: metadata,
+              rootFolderPath: folder!,
+              monitored: monitored,
+              searchNow: searchNow,
+            ),
+          );
       if (mounted) Navigator.pop(context, m);
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
@@ -232,61 +352,148 @@ class _AddSheetState extends ConsumerState<AddSheet> {
     final r = widget.result;
     final c = ctx;
     final noun = kindNoun(r.kind);
-    String free(RootFolder f) => f.freeSpace == null ? f.path : '${f.path}  (${fmtSize(f.freeSpace!.toInt())} free)';
+    String free(RootFolder f) => f.freeSpace == null
+        ? f.path
+        : '${f.path}  (${fmtSize(f.freeSpace!.toInt())} free)';
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Poster(url: r.posterUrl, seed: r.title, width: 48, height: 70),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.title, style: T.section, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  Text([if (r.year != null) '${r.year}', if (r.overview != null) r.overview!].join(', '), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ]),
-              ),
-            ]),
+            Row(
+              children: [
+                Poster(url: r.posterUrl, seed: r.title, width: 48, height: 70),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.title,
+                        style: T.section,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        [
+                          if (r.year != null) '${r.year}',
+                          if (r.overview != null) r.overview!,
+                        ].join(', '),
+                        style: T.sec,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
-            if (c == null && error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: C.secondary))),
+            if (c == null && error == null)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: C.secondary,
+                  ),
+                ),
+              ),
             if (c != null) ...[
-              Select<int>(label: 'Quality profile', value: quality, items: {for (final p in c.qualityProfiles) p.id: p.name}, onChanged: (v) => setState(() => quality = v)),
+              Select<int>(
+                label: 'Quality profile',
+                value: quality,
+                items: {for (final p in c.qualityProfiles) p.id: p.name},
+                onChanged: (v) => setState(() => quality = v),
+              ),
               if (c.metadataProfiles.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Select<int>(label: 'Metadata profile', value: metadata, items: {for (final p in c.metadataProfiles) p.id: p.name}, onChanged: (v) => setState(() => metadata = v)),
+                Select<int>(
+                  label: 'Metadata profile',
+                  value: metadata,
+                  items: {for (final p in c.metadataProfiles) p.id: p.name},
+                  onChanged: (v) => setState(() => metadata = v),
+                ),
               ],
               const SizedBox(height: 16),
-              Select<String>(label: 'Folder', value: folder, items: {for (final f in c.rootFolders) f.path: free(f)}, onChanged: (v) => setState(() => folder = v)),
+              Select<String>(
+                label: 'Folder',
+                value: folder,
+                items: {for (final f in c.rootFolders) f.path: free(f)},
+                onChanged: (v) => setState(() => folder = v),
+              ),
               const SizedBox(height: 16),
               Select<bool>(
                 label: 'Monitor',
                 value: monitored,
-                items: {true: r.kind == MediaKind.series ? 'All episodes' : r.kind == MediaKind.artist ? 'All albums' : 'Movie', false: 'Nothing'},
+                items: {
+                  true: r.kind == MediaKind.series
+                      ? 'All episodes'
+                      : r.kind == MediaKind.artist
+                      ? 'All albums'
+                      : 'Movie',
+                  false: 'Nothing',
+                },
                 onChanged: (v) => setState(() => monitored = v),
               ),
               const SizedBox(height: 16),
               Panel(
                 child: ToggleRow(
                   title: 'Search now',
-                  subtitle: 'Look for ${r.kind == MediaKind.series ? 'all episodes' : r.kind == MediaKind.artist ? 'all albums' : 'the movie'} right after adding',
+                  subtitle:
+                      'Look for ${r.kind == MediaKind.series
+                          ? 'all episodes'
+                          : r.kind == MediaKind.artist
+                          ? 'all albums'
+                          : 'the movie'} right after adding',
                   value: searchNow,
                   onChanged: (v) => setState(() => searchNow = v),
                 ),
               ),
             ],
-            if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: T.sec.copyWith(color: C.error))),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(error!, style: T.sec.copyWith(color: C.error)),
+              ),
             const SizedBox(height: 20),
             if (isWide(context))
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Btn('Cancel', kind: BtnKind.text, onTap: () => Navigator.pop(context)),
-                const SizedBox(width: 8),
-                Btn('Add $noun', kind: BtnKind.primary, loading: busy, onTap: c == null || quality == null || folder == null ? null : _submit),
-              ])
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Btn(
+                    'Cancel',
+                    kind: BtnKind.text,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Btn(
+                    'Add $noun',
+                    kind: BtnKind.primary,
+                    loading: busy,
+                    onTap: c == null || quality == null || folder == null
+                        ? null
+                        : _submit,
+                  ),
+                ],
+              )
             else
-              Btn('Add $noun', kind: BtnKind.primary, expand: true, loading: busy, onTap: c == null || quality == null || folder == null ? null : _submit),
+              Btn(
+                'Add $noun',
+                kind: BtnKind.primary,
+                expand: true,
+                loading: busy,
+                onTap: c == null || quality == null || folder == null
+                    ? null
+                    : _submit,
+              ),
           ],
         ),
       ),

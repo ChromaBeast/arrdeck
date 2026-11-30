@@ -33,7 +33,9 @@ class RowList extends StatelessWidget {
       if (i > 0) out.add(const Divider(height: 1, thickness: 1, color: C.line));
       out.add(children[i]);
     }
-    return Panel(child: Column(mainAxisSize: MainAxisSize.min, children: out));
+    return Panel(
+      child: Column(mainAxisSize: MainAxisSize.min, children: out),
+    );
   }
 }
 
@@ -64,7 +66,13 @@ Color posterColor(String seed) =>
         _posterColors.length];
 
 class Poster extends StatelessWidget {
-  const Poster({super.key, required this.url, required this.seed, this.width = 40, this.height});
+  const Poster({
+    super.key,
+    required this.url,
+    required this.seed,
+    this.width = 40,
+    this.height,
+  });
   final String? url;
   final String seed;
   final double width;
@@ -73,7 +81,11 @@ class Poster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = height ?? width * 1.5;
-    final fallback = Container(width: width, height: h, color: posterColor(seed));
+    final fallback = Container(
+      width: width,
+      height: h,
+      color: posterColor(seed),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: url == null || url!.isEmpty
@@ -175,7 +187,9 @@ class SectionHeader extends StatelessWidget {
             onTap: onTrailing,
             child: Text(
               trailing!,
-              style: onTrailing == null ? T.sec : T.sec.copyWith(color: C.accent),
+              style: onTrailing == null
+                  ? T.sec
+                  : T.sec.copyWith(color: C.accent),
             ),
           ),
       ],
@@ -186,7 +200,15 @@ class SectionHeader extends StatelessWidget {
 enum BtnKind { primary, secondary, text, danger }
 
 class Btn extends StatelessWidget {
-  const Btn(this.label, {super.key, this.onTap, this.kind = BtnKind.secondary, this.expand = false, this.compact = false, this.loading = false});
+  const Btn(
+    this.label, {
+    super.key,
+    this.onTap,
+    this.kind = BtnKind.secondary,
+    this.expand = false,
+    this.compact = false,
+    this.loading = false,
+  });
   final String label;
   final VoidCallback? onTap;
   final BtnKind kind;
@@ -226,9 +248,22 @@ class Btn extends StatelessWidget {
                 if (loading)
                   const Padding(
                     padding: EdgeInsets.only(right: 8),
-                    child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: C.secondary)),
+                    child: SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: C.secondary,
+                      ),
+                    ),
                   ),
-                Text(label, style: T.label.copyWith(color: fg, fontSize: compact ? 14 : 16)),
+                Text(
+                  label,
+                  style: T.label.copyWith(
+                    color: fg,
+                    fontSize: compact ? 14 : 16,
+                  ),
+                ),
               ],
             ),
           ),
@@ -239,7 +274,17 @@ class Btn extends StatelessWidget {
 }
 
 class Field extends StatelessWidget {
-  const Field({super.key, required this.label, required this.controller, this.hint, this.obscure = false, this.onChanged, this.helper, this.keyboard, this.autofocus = false});
+  const Field({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.hint,
+    this.obscure = false,
+    this.onChanged,
+    this.helper,
+    this.keyboard,
+    this.autofocus = false,
+  });
   final String label;
   final TextEditingController controller;
   final String? hint;
@@ -290,7 +335,10 @@ class _FieldState extends State<_Field> {
           decoration: BoxDecoration(
             color: C.surface,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: focus.hasFocus ? C.accent : C.line, width: focus.hasFocus ? 2 : 1),
+            border: Border.all(
+              color: focus.hasFocus ? C.accent : C.line,
+              width: focus.hasFocus ? 2 : 1,
+            ),
           ),
           child: Row(
             children: [
@@ -316,7 +364,10 @@ class _FieldState extends State<_Field> {
               if (f.obscure)
                 GestureDetector(
                   onTap: () => setState(() => hidden = !hidden),
-                  child: Text(hidden ? 'Show' : 'Hide', style: T.sec.copyWith(color: C.accent)),
+                  child: Text(
+                    hidden ? 'Show' : 'Hide',
+                    style: T.sec.copyWith(color: C.accent),
+                  ),
                 ),
             ],
           ),
@@ -332,7 +383,13 @@ class _FieldState extends State<_Field> {
 
 /// Dropdown styled as an input.
 class Select<V> extends StatelessWidget {
-  const Select({super.key, required this.label, required this.value, required this.items, required this.onChanged});
+  const Select({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
   final String label;
   final V? value;
   final Map<V, String> items;
@@ -358,11 +415,18 @@ class Select<V> extends StatelessWidget {
             isExpanded: true,
             dropdownColor: C.raised,
             borderRadius: BorderRadius.circular(6),
-            icon: const Icon(Icons.keyboard_arrow_down, size: 20, color: C.secondary),
+            icon: const Icon(
+              Icons.keyboard_arrow_down,
+              size: 20,
+              color: C.secondary,
+            ),
             style: T.body,
             items: [
               for (final e in items.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value, style: T.body)),
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Text(e.value, style: T.body),
+                ),
             ],
             onChanged: (v) {
               if (v != null) onChanged(v);
@@ -406,7 +470,13 @@ class Switch2 extends StatelessWidget {
 }
 
 class ToggleRow extends StatelessWidget {
-  const ToggleRow({super.key, required this.title, required this.subtitle, required this.value, required this.onChanged});
+  const ToggleRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
   final String title, subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
@@ -434,7 +504,12 @@ class ToggleRow extends StatelessWidget {
 
 /// Segmented control: a bordered panel with the selected segment raised.
 class Segmented<V> extends StatelessWidget {
-  const Segmented({super.key, required this.options, required this.value, required this.onChanged});
+  const Segmented({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
   final List<(V, String, int?)> options;
   final V value;
   final ValueChanged<V> onChanged;
@@ -460,10 +535,15 @@ class Segmented<V> extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(
                       text: label,
-                      style: T.secText.copyWith(color: v == value ? C.text : C.secondary),
+                      style: T.secText.copyWith(
+                        color: v == value ? C.text : C.secondary,
+                      ),
                       children: [
                         if (count != null)
-                          TextSpan(text: '  $count', style: T.sec.copyWith(color: C.meta)),
+                          TextSpan(
+                            text: '  $count',
+                            style: T.sec.copyWith(color: C.meta),
+                          ),
                       ],
                     ),
                   ),
@@ -520,7 +600,13 @@ class BackLink extends StatelessWidget {
   );
 }
 
-void toast(BuildContext context, String message, {String? action, VoidCallback? onAction, bool error = false}) {
+void toast(
+  BuildContext context,
+  String message, {
+  String? action,
+  VoidCallback? onAction,
+  bool error = false,
+}) {
   final m = ScaffoldMessenger.maybeOf(context);
   m?.hideCurrentSnackBar();
   m?.showSnackBar(
@@ -536,7 +622,11 @@ void toast(BuildContext context, String message, {String? action, VoidCallback? 
       duration: const Duration(seconds: 4),
       content: Row(
         children: [
-          Icon(error ? Icons.error_outline : Icons.check, size: 18, color: error ? C.error : C.success),
+          Icon(
+            error ? Icons.error_outline : Icons.check,
+            size: 18,
+            color: error ? C.error : C.success,
+          ),
           const SizedBox(width: 12),
           Expanded(child: Text(message, style: T.secText)),
           if (action != null)
@@ -575,17 +665,145 @@ String fmtClock(int secs) {
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
 }
 
+/// Pull-to-refresh wrapper in the app's colours.
+class Refreshable extends StatelessWidget {
+  const Refreshable({super.key, required this.onRefresh, required this.child});
+  final Future<void> Function()? onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => onRefresh == null
+      ? child
+      : RefreshIndicator(
+          color: C.accent,
+          backgroundColor: C.raised,
+          onRefresh: onRefresh!,
+          child: child,
+        );
+}
+
+/// Small refresh button for desktop headers, where there is no pull gesture.
+class RefreshIcon extends StatelessWidget {
+  const RefreshIcon({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Refresh',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: const Padding(
+        padding: EdgeInsets.all(8),
+        child: Icon(Icons.refresh, size: 20, color: C.secondary),
+      ),
+    ),
+  );
+}
+
+/// Horizontally scrolling choice chips; stays tidy with any number of options.
+class ChipScroller<V> extends StatefulWidget {
+  const ChipScroller({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
+  final List<(V, String, String?)> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+  @override
+  State<ChipScroller<V>> createState() => _ChipScrollerState<V>();
+}
+
+class _ChipScrollerState<V> extends State<ChipScroller<V>> {
+  final keys = <V, GlobalKey>{};
+
+  @override
+  void didUpdateWidget(ChipScroller<V> old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _reveal();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final c = keys[widget.value]?.currentContext;
+    if (c != null) {
+      Scrollable.ensureVisible(
+        c,
+        duration: const Duration(milliseconds: 150),
+        alignment: 0.5,
+      );
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 40,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: widget.options.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
+      itemBuilder: (_, i) {
+        final (v, label, meta) = widget.options[i];
+        final on = v == widget.value;
+        return GestureDetector(
+          key: keys.putIfAbsent(v, GlobalKey.new),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onChanged(v),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? C.raised : C.surface,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: on ? C.meta : C.line),
+            ),
+            child: Text.rich(
+              TextSpan(
+                text: label,
+                style: T.secText.copyWith(color: on ? C.text : C.secondary),
+                children: [
+                  if (meta != null) TextSpan(text: '  $meta', style: T.meta),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 /// Scrolling page body with phone or desktop padding.
 class PageBody extends StatelessWidget {
-  const PageBody({super.key, required this.children, this.wide = false, this.controller});
+  const PageBody({
+    super.key,
+    required this.children,
+    this.wide = false,
+    this.controller,
+    this.onRefresh,
+  });
   final List<Widget> children;
   final bool wide;
   final ScrollController? controller;
+  final Future<void> Function()? onRefresh;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    controller: controller,
-    padding: wide ? const EdgeInsets.fromLTRB(32, 28, 32, 32) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
-    children: children,
+  Widget build(BuildContext context) => Refreshable(
+    onRefresh: onRefresh,
+    child: ListView(
+      controller: controller,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: wide
+          ? const EdgeInsets.fromLTRB(32, 28, 32, 32)
+          : const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: children,
+    ),
   );
 }
