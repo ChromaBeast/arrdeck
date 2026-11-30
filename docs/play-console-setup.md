@@ -9,7 +9,7 @@ Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is 
   - The Play channel (`ORG_GRADLE_PROJECT_channel=play`, `--dart-define=PLAY=true`) removes the GitHub APK updater: no `REQUEST_INSTALL_PACKAGES`, `INSTALL_PACKAGES` or storage permissions, no update file provider, no GitHub update check.
   - Firebase Cloud Messaging (pulled in by `live_activities`, an iOS-only feature) is excluded from every Android build.
   - Native debug symbols are bundled for Play crash reports. All 64-bit native libraries are 16 KB-aligned.
-- **Version code.** Play uses the pubspec build number (`0.2.0+5` gives version code 5). Raise it for every upload.
+- **Version code.** Play uses the pubspec build number (`0.3.0+6` gives version code 6). Raise it for every upload.
 
 ## In Play Console
 
@@ -31,3 +31,23 @@ Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is 
 10. **Government apps, financial features, health, news, COVID-19.** Not applicable.
 11. **Store listing.** Already saved. Keep screenshots to demo data or media you have rights to, and describe the app as a client for your own servers.
 12. **Closed testing (personal accounts made after Nov 13, 2023).** 12 testers opted in for 14 continuous days before you can apply for production access.
+
+## Automated deploys (GitHub Actions + fastlane)
+
+`.github/workflows/play.yml` builds the bundle with `tool/build_play.sh` and uploads it with fastlane (`apps/flutter/android/fastlane`).
+
+- **Push a tag** `vX.Y.Z` that matches the pubspec version → uploads to internal testing.
+- **Run it by hand** (Actions → Deploy to Google Play → Run workflow) to pick the track (internal, alpha, beta, production) and whether to roll out or leave a draft.
+- Release notes come from `apps/flutter/android/fastlane/metadata/android/en-IN/changelogs/<versionCode>.txt`. Add one per version.
+- Raise the build number in `pubspec.yaml` for every upload. Play rejects a version code it has seen.
+
+### One-time setup
+
+1. **Service account.** In Google Cloud Console, pick or create a project, enable the *Google Play Android Developer API*, create a service account, and add a JSON key. Download it.
+2. **Grant it access in Play Console.** Users and permissions → Invite new users → the service account's email. Under App permissions add ArrDeck with "Release apps to testing tracks" (and "Release to production" if you want the workflow to ship production). Access can take a few minutes to apply.
+3. **GitHub secrets.** From the repo root, with `gh` signed in to the ChromaBeast account:
+   ```bash
+   tool/play_secrets.sh ~/Downloads/play-service-account.json
+   ```
+   It sets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (from `android/key.properties`) and `PLAY_SERVICE_ACCOUNT_JSON`. Delete the downloaded JSON afterwards.
+4. **Check it.** Run the workflow by hand with track `internal` and status `draft`; a draft release should appear in Play Console.

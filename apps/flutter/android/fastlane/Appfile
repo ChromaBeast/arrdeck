@@ -1,0 +1,3 @@
+# The Play service-account key comes from the SUPPLY_JSON_KEY_DATA environment variable
+# (GitHub secret PLAY_SERVICE_ACCOUNT_JSON), or locally from SUPPLY_JSON_KEY=/path/to/key.json.
+package_name("com.sheersh.arrdeck")

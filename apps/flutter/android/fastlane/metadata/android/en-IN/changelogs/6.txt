@@ -1,0 +1,3 @@
+- New + button to search and add shows, movies and music
+- Privacy policy link on the welcome and Services screens
+- "Explore with demo data" is available in every build

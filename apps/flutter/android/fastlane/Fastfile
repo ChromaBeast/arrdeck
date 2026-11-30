@@ -1,0 +1,25 @@
+default_platform(:android)
+
+platform :android do
+  desc "Upload the Play app bundle built by tool/build_play.sh to a Play track"
+  desc "Options: track (internal|alpha|beta|production), release_status (completed|draft)"
+  lane :deploy do |options|
+    upload_to_play_store(
+      track: options[:track] || "internal",
+      release_status: options[:release_status] || "completed",
+      aab: ENV["AAB_PATH"] || "../build/app/outputs/bundle/release/app-release.aab",
+      # Release notes come from metadata/android/<lang>/changelogs/<versionCode>.txt.
+      # The store listing and graphics are managed in Play Console, not here.
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: false
+    )
+  end
+
+  desc "Check that the service-account key can reach the Play Developer API"
+  lane :check_key do
+    validate_play_store_json_key
+  end
+end

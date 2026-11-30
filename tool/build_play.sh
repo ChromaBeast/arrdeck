@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../apps/flutter"
 export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$PATH"
 
 # Play channel: removes the GitHub updater (manifest overlay + Dart flag).
-ORG_GRADLE_PROJECT_channel=play flutter build appbundle --release --dart-define=PLAY=true
+ORG_GRADLE_PROJECT_channel=play flutter build appbundle --release --dart-define=PLAY=true "$@"
 
 AAB=build/app/outputs/bundle/release/app-release.aab
 MANIFEST=$(find build/app/intermediates/merged_manifest/release -name AndroidManifest.xml | head -1)
