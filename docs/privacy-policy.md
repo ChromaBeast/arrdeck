@@ -26,6 +26,10 @@ Notifications and the home-screen widget are produced on your device by checking
 
 We do not sell or share any data, because we do not have any.
 
+## This website
+
+arrdeck.sheershjaiswal.in uses Cloudflare Web Analytics to count page views. It sets no cookies and does not track you across sites. This applies to the website only; the app has no analytics.
+
 ## Children
 
 ArrDeck is not directed at children under 13.
