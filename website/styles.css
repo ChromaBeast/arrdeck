@@ -52,7 +52,7 @@ a { color: inherit; text-decoration: none; }
 .links { display: flex; align-items: center; gap: 32px; }
 .links a { color: var(--secondary); font-weight: 500; font-size: 15px; }
 .links a:hover { color: var(--text); }
-.menu, .nav-dl { display: none; }
+.menu { display: none; }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 6px; font-weight: 500; font-size: 16px; background: var(--raised); color: var(--text); border: 0; cursor: pointer; transition: background-color 120ms ease; }
@@ -77,8 +77,6 @@ h3 { font-size: 20px; line-height: 28px; }
 .hero .wrap { display: grid; grid-template-columns: 520px 1fr; gap: 48px; align-items: center; }
 .hero-copy { display: flex; flex-direction: column; gap: 24px; }
 .hero-copy .lead { margin: 0; }
-.pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--secondary); font-size: 13px; font-weight: 500; }
-.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
 .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
 .visual { position: relative; height: 540px; }
 .visual .desktop { position: absolute; right: 0; top: 40px; width: 520px; border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45); }
@@ -153,7 +151,6 @@ h3 { font-size: 20px; line-height: 28px; }
   .links a { padding: 12px 0; font-size: 16px; }
   .links a.btn { margin-top: 8px; padding: 12px 20px; }
   .nav-right { display: flex; align-items: center; gap: 8px; }
-  .nav-dl { display: inline-flex; padding: 8px 14px; font-size: 14px; }
   .links a.btn { display: none; }
   .menu { display: grid; place-items: center; width: 44px; height: 44px; background: none; border: 0; color: var(--text); cursor: pointer; }
   .hero { padding: 48px 0 56px; }
