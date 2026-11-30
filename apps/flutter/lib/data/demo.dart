@@ -312,11 +312,24 @@ class DemoBackend implements Backend {
           device: 'Living room TV',
           client: 'Jellyfin for Android TV',
           title: 'Harbor Lights',
-          subtitle: 'S01E04 · The Fog Bell',
+          subtitle:
+              'S01E${_remote.ep.toString().padLeft(2, '0')} · ${_harbor[_remote.ep]}',
           mediaType: 'Episode',
-          positionSecs: _b(23 * 60 + 10),
+          positionSecs: _b(_remote.pos),
           runtimeSecs: _b(48 * 60),
-          paused: false,
+          paused: _remote.paused,
+          itemId: 'e${_remote.ep}',
+          audioIndex: _remote.audio,
+          subtitleIndex: _remote.sub,
+          volume: _remote.volume,
+          muted: _remote.muted,
+          playMethod: 'DirectPlay',
+          supportedCommands: const [
+            'SetVolume',
+            'ToggleMute',
+            'SetAudioStreamIndex',
+            'SetSubtitleStreamIndex',
+          ],
         ),
       ],
       stats: LibraryStats(
@@ -614,45 +627,310 @@ class DemoBackend implements Backend {
     ];
   }
 
+  // -- Jellyfin playback ------------------------------------------------------
+
+  /// The demo stream is a ~10 minute public sample, so demo runtimes match it.
+  static const _demoRuntime = 596;
+  static const _demoStream =
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+  static const _demoVtt =
+      'WEBVTT\n\n00:00:01.000 --> 00:00:06.000\nThe harbour lights came on one by one.\n\n'
+      '00:00:20.000 --> 00:00:26.000\n(fog bell rings in the distance)\n\n'
+      '00:02:30.000 --> 00:02:36.000\nNobody keeps a lighthouse for the money.\n';
+
+  /// Per-item demo state: resume position, played, favourite.
+  final _jf = <String, ({int pos, bool played, bool fav})>{
+    'e4': (pos: 150, played: false, fav: false),
+    'm-nightjar': (pos: 2410, played: false, fav: true),
+    'e1': (pos: 0, played: true, fav: false),
+    'e2': (pos: 0, played: true, fav: false),
+    'e3': (pos: 0, played: true, fav: false),
+    'm-lights-of-the-harbor': (pos: 0, played: true, fav: false),
+  };
+
+  static const _harbor = {
+    1: 'Lamplighter',
+    2: 'Slack Water',
+    3: 'Pilot Boat',
+    4: 'The Fog Bell',
+    5: 'Breakwater',
+  };
+
+  String _slug(String t) =>
+      t.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+
+  JellyfinItem _item(String id) {
+    final st = _jf[id] ?? (pos: 0, played: false, fav: false);
+    if (id.startsWith('e')) {
+      final n = int.tryParse(id.substring(1)) ?? 1;
+      return JellyfinItem(
+        serviceId: 'jf',
+        itemId: id,
+        itemType: 'Episode',
+        title: 'Harbor Lights',
+        subtitle:
+            'S01E${n.toString().padLeft(2, '0')} · ${_harbor[n] ?? 'Episode $n'}',
+        year: 2025,
+        seriesId: 'harbor',
+        season: 1,
+        number: n,
+        runtimeSecs: _b(_demoRuntime),
+        positionSecs: _b(st.pos),
+        played: st.played,
+        favorite: st.fav,
+      );
+    }
+    if (id == 'harbor' || id.startsWith('s-')) {
+      final title = id == 'harbor' ? 'Harbor Lights' : _titles[id] ?? id;
+      return JellyfinItem(
+        serviceId: 'jf',
+        itemId: id,
+        itemType: 'Series',
+        title: title,
+        positionSecs: _b(0),
+        played: st.played,
+        favorite: st.fav,
+        unplayedCount: id == 'harbor' ? 2 : null,
+      );
+    }
+    final title = _titles[id] ?? 'Nightjar';
+    return JellyfinItem(
+      serviceId: 'jf',
+      itemId: id,
+      itemType: 'Movie',
+      title: title,
+      subtitle: '2024',
+      year: 2024,
+      runtimeSecs: _b(id == 'm-nightjar' ? 6120 : _demoRuntime),
+      positionSecs: _b(st.pos),
+      played: st.played,
+      favorite: st.fav,
+    );
+  }
+
+  final _titles = <String, String>{
+    'm-nightjar': 'Nightjar',
+    'm-lights-of-the-harbor': 'Lights of the Harbor',
+  };
+
   @override
   Future<PlaybackInfo> playback(
     String title,
     int? year,
     int? season,
     int? number,
-  ) async => PlaybackInfo(
-    serviceId: 'jf',
-    itemId: 'e4',
-    title: title,
-    subtitle: season == null
-        ? null
-        : 'S${season.toString().padLeft(2, "0")}E${number.toString().padLeft(2, "0")} · The Fog Bell',
-    streamUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    resumeSecs: _b(0),
-    runtimeSecs: _b(48 * 60),
-    tracks: const [
-      MediaTrack(
-        index: 1,
-        kind: TrackKind.audio,
-        label: 'English, 5.1',
-        language: 'eng',
-        isDefault: true,
-      ),
-      MediaTrack(
-        index: 2,
-        kind: TrackKind.audio,
-        label: 'English, stereo',
-        language: 'eng',
-        isDefault: false,
-      ),
-      MediaTrack(
-        index: 3,
-        kind: TrackKind.subtitle,
-        label: 'English',
-        language: 'eng',
-        isDefault: false,
+  ) {
+    final id = season != null ? 'e${number ?? 1}' : 'm-${_slug(title)}';
+    _titles.putIfAbsent(id, () => title);
+    return playItem('jf', id, const PlaybackOptions());
+  }
+
+  @override
+  Future<PlaybackInfo> playItem(
+    String serviceId,
+    String itemId,
+    PlaybackOptions options,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final it = _item(itemId);
+    final capped =
+        options.maxBitrate != null &&
+        options.maxBitrate! < BigInt.from(10000000);
+    final burn = options.burnSubtitle != null;
+    final method = burn || capped
+        ? PlayMethod.transcode
+        : PlayMethod.directPlay;
+    final vtt = Uri.dataFromString(_demoVtt, mimeType: 'text/vtt').toString();
+    return PlaybackInfo(
+      serviceId: 'jf',
+      itemId: itemId,
+      title: it.title,
+      subtitle: it.itemType == 'Episode' ? it.subtitle : null,
+      streamUrl: _demoStream,
+      resumeSecs: it.positionSecs,
+      runtimeSecs: _b(_demoRuntime),
+      mediaSourceId: 'ms-$itemId',
+      playSessionId: 'demo-${DateTime.now().millisecondsSinceEpoch}',
+      playMethod: method,
+      audioIndex: options.audioIndex ?? 1,
+      burnedSubtitle: method == PlayMethod.directPlay
+          ? null
+          : options.burnSubtitle,
+      maxBitrate: options.maxBitrate,
+      bitrate: _b(9200000),
+      videoLabel: method == PlayMethod.directPlay ? '1080p H264' : '720p H264',
+      seriesId: it.seriesId,
+      tracks: [
+        const MediaTrack(
+          index: 1,
+          kind: TrackKind.audio,
+          label: 'English, stereo',
+          language: 'eng',
+          isDefault: true,
+          isForced: false,
+          isExternal: false,
+          isText: false,
+          codec: 'aac',
+          position: 0,
+        ),
+        const MediaTrack(
+          index: 2,
+          kind: TrackKind.audio,
+          label: 'Director commentary',
+          language: 'eng',
+          isDefault: false,
+          isForced: false,
+          isExternal: false,
+          isText: false,
+          codec: 'aac',
+          position: 1,
+        ),
+        const MediaTrack(
+          index: 3,
+          kind: TrackKind.subtitle,
+          label: 'English (PGS)',
+          language: 'eng',
+          isDefault: false,
+          isForced: false,
+          isExternal: false,
+          isText: false,
+          codec: 'pgssub',
+          position: 0,
+        ),
+        MediaTrack(
+          index: 4,
+          kind: TrackKind.subtitle,
+          label: 'English (SRT, external)',
+          language: 'eng',
+          isDefault: false,
+          isForced: false,
+          isExternal: true,
+          isText: true,
+          codec: 'srt',
+          url: vtt,
+        ),
+      ],
+      chapters: const [
+        Chapter(name: 'Opening', startSecs: 0),
+        Chapter(name: 'The meadow', startSecs: 125),
+        Chapter(name: 'Trouble', startSecs: 290),
+        Chapter(name: 'Payback', startSecs: 430),
+      ],
+      segments: const [
+        MediaSegment(kind: SegmentKind.intro, startSecs: 2, endSecs: 24),
+        MediaSegment(kind: SegmentKind.outro, startSecs: 568, endSecs: 596),
+      ],
+    );
+  }
+
+  @override
+  Future<void> reportPlayback(PlaybackReport r) async {
+    final st = _jf[r.itemId] ?? (pos: 0, played: false, fav: false);
+    final frac = r.positionSecs / _demoRuntime;
+    _jf[r.itemId] = r.event == ReportEvent.stopped && frac >= .9
+        ? (pos: 0, played: true, fav: st.fav)
+        : (
+            pos: frac < .05 ? 0 : r.positionSecs.round(),
+            played: st.played,
+            fav: st.fav,
+          );
+  }
+
+  @override
+  Future<ContinueWatching> continueWatching() async => ContinueWatching(
+    resume: [
+      for (final e in _jf.entries)
+        if (e.value.pos > 0 && !e.value.played) _item(e.key),
+    ],
+    nextUp: [
+      if (!_jf.keys.any((k) => k.startsWith('e') && (_jf[k]!.pos > 0)))
+        _item('e5'),
+      JellyfinItem(
+        serviceId: 'jf',
+        itemId: 'cs-s3e2',
+        itemType: 'Episode',
+        title: 'Copper Sun',
+        subtitle: 'S03E02 · Ember Season',
+        seriesId: 's-copper',
+        season: 3,
+        number: 2,
+        runtimeSecs: _b(_demoRuntime),
+        positionSecs: _b(0),
+        played: false,
+        favorite: false,
       ),
     ],
+    errors: const [],
+  );
+
+  @override
+  Future<JellyfinItem?> nextEpisode(
+    String serviceId,
+    String seriesId,
+    String itemId,
+  ) async {
+    if (!itemId.startsWith('e')) return null;
+    final n = int.tryParse(itemId.substring(1)) ?? 99;
+    return _harbor.containsKey(n + 1) ? _item('e${n + 1}') : null;
+  }
+
+  @override
+  Future<JellyfinItem?> jellyfinTitle(
+    String title,
+    int? year, {
+    required bool series,
+  }) async {
+    if (series) {
+      final id = title == 'Harbor Lights' ? 'harbor' : 's-${_slug(title)}';
+      _titles.putIfAbsent(id, () => title);
+      return _item(id);
+    }
+    final id = 'm-${_slug(title)}';
+    _titles.putIfAbsent(id, () => title);
+    return _item(id);
+  }
+
+  @override
+  Future<void> setPlayed(String serviceId, String itemId, bool played) async {
+    final st = _jf[itemId] ?? (pos: 0, played: false, fav: false);
+    _jf[itemId] = (pos: played ? 0 : st.pos, played: played, fav: st.fav);
+  }
+
+  @override
+  Future<void> setFavorite(String serviceId, String itemId, bool fav) async {
+    final st = _jf[itemId] ?? (pos: 0, played: false, fav: false);
+    _jf[itemId] = (pos: st.pos, played: st.played, fav: fav);
+  }
+
+  @override
+  Future<List<MediaTrack>> itemTracks(String serviceId, String itemId) async =>
+      (await playItem(serviceId, itemId, const PlaybackOptions())).tracks
+          .map(
+            (t) => MediaTrack(
+              index: t.index,
+              kind: t.kind,
+              label: t.label,
+              language: t.language,
+              isDefault: t.isDefault,
+              isForced: t.isForced,
+              isExternal: t.isExternal,
+              isText: t.isText,
+              codec: t.codec,
+              position: t.position,
+            ),
+          )
+          .toList();
+
+  // The other device on the Overview, which the remote page controls.
+  ({int pos, bool paused, int volume, bool muted, int audio, int sub, int ep})
+  _remote = (
+    pos: 23 * 60 + 10,
+    paused: false,
+    volume: 70,
+    muted: false,
+    audio: 1,
+    sub: -1,
+    ep: 4,
   );
 
   @override
@@ -660,7 +938,84 @@ class DemoBackend implements Backend {
     String serviceId,
     String sessionId,
     RemoteCommand command,
-  ) async {}
+  ) async {
+    final r = _remote;
+    _remote = switch (command) {
+      RemoteCommand_PlayPause() => (
+        pos: r.pos,
+        paused: !r.paused,
+        volume: r.volume,
+        muted: r.muted,
+        audio: r.audio,
+        sub: r.sub,
+        ep: r.ep,
+      ),
+      RemoteCommand_Seek(:final positionSecs) => (
+        pos: positionSecs.toInt(),
+        paused: r.paused,
+        volume: r.volume,
+        muted: r.muted,
+        audio: r.audio,
+        sub: r.sub,
+        ep: r.ep,
+      ),
+      RemoteCommand_SetVolume(:final level) => (
+        pos: r.pos,
+        paused: r.paused,
+        volume: level,
+        muted: false,
+        audio: r.audio,
+        sub: r.sub,
+        ep: r.ep,
+      ),
+      RemoteCommand_ToggleMute() => (
+        pos: r.pos,
+        paused: r.paused,
+        volume: r.volume,
+        muted: !r.muted,
+        audio: r.audio,
+        sub: r.sub,
+        ep: r.ep,
+      ),
+      RemoteCommand_SetAudio(:final index) => (
+        pos: r.pos,
+        paused: r.paused,
+        volume: r.volume,
+        muted: r.muted,
+        audio: index,
+        sub: r.sub,
+        ep: r.ep,
+      ),
+      RemoteCommand_SetSubtitle(:final index) => (
+        pos: r.pos,
+        paused: r.paused,
+        volume: r.volume,
+        muted: r.muted,
+        audio: r.audio,
+        sub: index,
+        ep: r.ep,
+      ),
+      RemoteCommand_Next() => (
+        pos: 0,
+        paused: r.paused,
+        volume: r.volume,
+        muted: r.muted,
+        audio: r.audio,
+        sub: r.sub,
+        ep: (r.ep + 1).clamp(1, 5),
+      ),
+      RemoteCommand_Previous() => (
+        pos: 0,
+        paused: r.paused,
+        volume: r.volume,
+        muted: r.muted,
+        audio: r.audio,
+        sub: r.sub,
+        ep: (r.ep - 1).clamp(1, 5),
+      ),
+      RemoteCommand_Stop() => r,
+    };
+  }
 
   // -- Prowlarr ---------------------------------------------------------------
 

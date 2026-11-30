@@ -106,6 +106,71 @@ Future<void> remoteControl({
   command: command,
 );
 
+/// Opens a Jellyfin item with a quality cap and track choices.
+Future<PlaybackInfo> playItem({
+  required String serviceId,
+  required String itemId,
+  required PlaybackOptions options,
+}) => RustLib.instance.api.crateApiArrPlayItem(
+  serviceId: serviceId,
+  itemId: itemId,
+  options: options,
+);
+
+Future<void> reportPlayback({required PlaybackReport report}) =>
+    RustLib.instance.api.crateApiArrReportPlayback(report: report);
+
+Future<ContinueWatching> continueWatching() =>
+    RustLib.instance.api.crateApiArrContinueWatching();
+
+Future<JellyfinItem?> nextEpisode({
+  required String serviceId,
+  required String seriesId,
+  required String itemId,
+}) => RustLib.instance.api.crateApiArrNextEpisode(
+  serviceId: serviceId,
+  seriesId: seriesId,
+  itemId: itemId,
+);
+
+Future<JellyfinItem?> jellyfinTitle({
+  required String title,
+  int? year,
+  required bool series,
+}) => RustLib.instance.api.crateApiArrJellyfinTitle(
+  title: title,
+  year: year,
+  series: series,
+);
+
+Future<void> setPlayed({
+  required String serviceId,
+  required String itemId,
+  required bool played,
+}) => RustLib.instance.api.crateApiArrSetPlayed(
+  serviceId: serviceId,
+  itemId: itemId,
+  played: played,
+);
+
+Future<void> setFavorite({
+  required String serviceId,
+  required String itemId,
+  required bool favorite,
+}) => RustLib.instance.api.crateApiArrSetFavorite(
+  serviceId: serviceId,
+  itemId: itemId,
+  favorite: favorite,
+);
+
+Future<List<MediaTrack>> itemTracks({
+  required String serviceId,
+  required String itemId,
+}) => RustLib.instance.api.crateApiArrItemTracks(
+  serviceId: serviceId,
+  itemId: itemId,
+);
+
 Future<IndexersResponse> indexers() =>
     RustLib.instance.api.crateApiArrIndexers();
 

@@ -76,6 +76,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Indexer dco_decode_box_autoadd_indexer(dynamic raw);
 
   @protected
+  JellyfinItem dco_decode_box_autoadd_jellyfin_item(dynamic raw);
+
+  @protected
   LibraryStats dco_decode_box_autoadd_library_stats(dynamic raw);
 
   @protected
@@ -86,6 +89,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MediaRequest dco_decode_box_autoadd_media_request(dynamic raw);
+
+  @protected
+  PlaybackOptions dco_decode_box_autoadd_playback_options(dynamic raw);
+
+  @protected
+  PlaybackReport dco_decode_box_autoadd_playback_report(dynamic raw);
 
   @protected
   QueueItem dco_decode_box_autoadd_queue_item(dynamic raw);
@@ -106,6 +115,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TransferProtocol dco_decode_box_autoadd_transfer_protocol(dynamic raw);
 
   @protected
+  Trickplay dco_decode_box_autoadd_trickplay(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -116,6 +128,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CalendarResponse dco_decode_calendar_response(dynamic raw);
+
+  @protected
+  Chapter dco_decode_chapter(dynamic raw);
+
+  @protected
+  ContinueWatching dco_decode_continue_watching(dynamic raw);
 
   @protected
   DashboardResponse dco_decode_dashboard_response(dynamic raw);
@@ -148,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IndexersResponse dco_decode_indexers_response(dynamic raw);
 
   @protected
+  JellyfinItem dco_decode_jellyfin_item(dynamic raw);
+
+  @protected
   LibraryResponse dco_decode_library_response(dynamic raw);
 
   @protected
@@ -163,6 +184,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<CalendarEntry> dco_decode_list_calendar_entry(dynamic raw);
 
   @protected
+  List<Chapter> dco_decode_list_chapter(dynamic raw);
+
+  @protected
   List<DiscoverItem> dco_decode_list_discover_item(dynamic raw);
 
   @protected
@@ -175,10 +199,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<IndexerTest> dco_decode_list_indexer_test(dynamic raw);
 
   @protected
+  List<JellyfinItem> dco_decode_list_jellyfin_item(dynamic raw);
+
+  @protected
   List<MediaItem> dco_decode_list_media_item(dynamic raw);
 
   @protected
   List<MediaRequest> dco_decode_list_media_request(dynamic raw);
+
+  @protected
+  List<MediaSegment> dco_decode_list_media_segment(dynamic raw);
 
   @protected
   List<MediaTrack> dco_decode_list_media_track(dynamic raw);
@@ -223,6 +253,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MediaRequest dco_decode_media_request(dynamic raw);
 
   @protected
+  MediaSegment dco_decode_media_segment(dynamic raw);
+
+  @protected
   MediaTrack dco_decode_media_track(dynamic raw);
 
   @protected
@@ -244,6 +277,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  JellyfinItem? dco_decode_opt_box_autoadd_jellyfin_item(dynamic raw);
+
+  @protected
   LibraryStats? dco_decode_opt_box_autoadd_library_stats(dynamic raw);
 
   @protected
@@ -253,13 +289,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TransferProtocol? dco_decode_opt_box_autoadd_transfer_protocol(dynamic raw);
 
   @protected
+  Trickplay? dco_decode_opt_box_autoadd_trickplay(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
+  PlayMethod dco_decode_play_method(dynamic raw);
+
+  @protected
   PlaybackInfo dco_decode_playback_info(dynamic raw);
+
+  @protected
+  PlaybackOptions dco_decode_playback_options(dynamic raw);
+
+  @protected
+  PlaybackReport dco_decode_playback_report(dynamic raw);
 
   @protected
   Profile dco_decode_profile(dynamic raw);
@@ -280,6 +328,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RemoteCommand dco_decode_remote_command(dynamic raw);
 
   @protected
+  ReportEvent dco_decode_report_event(dynamic raw);
+
+  @protected
   RequestStatus dco_decode_request_status(dynamic raw);
 
   @protected
@@ -290,6 +341,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchResult dco_decode_search_result(dynamic raw);
+
+  @protected
+  SegmentKind dco_decode_segment_kind(dynamic raw);
 
   @protected
   ServiceConfig dco_decode_service_config(dynamic raw);
@@ -308,6 +362,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TransferProtocol dco_decode_transfer_protocol(dynamic raw);
+
+  @protected
+  Trickplay dco_decode_trickplay(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -377,6 +434,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Indexer sse_decode_box_autoadd_indexer(SseDeserializer deserializer);
 
   @protected
+  JellyfinItem sse_decode_box_autoadd_jellyfin_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LibraryStats sse_decode_box_autoadd_library_stats(
     SseDeserializer deserializer,
   );
@@ -389,6 +451,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MediaRequest sse_decode_box_autoadd_media_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlaybackOptions sse_decode_box_autoadd_playback_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlaybackReport sse_decode_box_autoadd_playback_report(
     SseDeserializer deserializer,
   );
 
@@ -419,6 +491,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Trickplay sse_decode_box_autoadd_trickplay(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -429,6 +504,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CalendarResponse sse_decode_calendar_response(SseDeserializer deserializer);
+
+  @protected
+  Chapter sse_decode_chapter(SseDeserializer deserializer);
+
+  @protected
+  ContinueWatching sse_decode_continue_watching(SseDeserializer deserializer);
 
   @protected
   DashboardResponse sse_decode_dashboard_response(SseDeserializer deserializer);
@@ -461,6 +542,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IndexersResponse sse_decode_indexers_response(SseDeserializer deserializer);
 
   @protected
+  JellyfinItem sse_decode_jellyfin_item(SseDeserializer deserializer);
+
+  @protected
   LibraryResponse sse_decode_library_response(SseDeserializer deserializer);
 
   @protected
@@ -480,6 +564,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<Chapter> sse_decode_list_chapter(SseDeserializer deserializer);
+
+  @protected
   List<DiscoverItem> sse_decode_list_discover_item(
     SseDeserializer deserializer,
   );
@@ -494,10 +581,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<IndexerTest> sse_decode_list_indexer_test(SseDeserializer deserializer);
 
   @protected
+  List<JellyfinItem> sse_decode_list_jellyfin_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<MediaItem> sse_decode_list_media_item(SseDeserializer deserializer);
 
   @protected
   List<MediaRequest> sse_decode_list_media_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<MediaSegment> sse_decode_list_media_segment(
     SseDeserializer deserializer,
   );
 
@@ -550,6 +647,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MediaRequest sse_decode_media_request(SseDeserializer deserializer);
 
   @protected
+  MediaSegment sse_decode_media_segment(SseDeserializer deserializer);
+
+  @protected
   MediaTrack sse_decode_media_track(SseDeserializer deserializer);
 
   @protected
@@ -573,6 +673,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  JellyfinItem? sse_decode_opt_box_autoadd_jellyfin_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LibraryStats? sse_decode_opt_box_autoadd_library_stats(
     SseDeserializer deserializer,
   );
@@ -588,13 +693,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Trickplay? sse_decode_opt_box_autoadd_trickplay(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
+  PlayMethod sse_decode_play_method(SseDeserializer deserializer);
+
+  @protected
   PlaybackInfo sse_decode_playback_info(SseDeserializer deserializer);
+
+  @protected
+  PlaybackOptions sse_decode_playback_options(SseDeserializer deserializer);
+
+  @protected
+  PlaybackReport sse_decode_playback_report(SseDeserializer deserializer);
 
   @protected
   Profile sse_decode_profile(SseDeserializer deserializer);
@@ -615,6 +732,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RemoteCommand sse_decode_remote_command(SseDeserializer deserializer);
 
   @protected
+  ReportEvent sse_decode_report_event(SseDeserializer deserializer);
+
+  @protected
   RequestStatus sse_decode_request_status(SseDeserializer deserializer);
 
   @protected
@@ -625,6 +745,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchResult sse_decode_search_result(SseDeserializer deserializer);
+
+  @protected
+  SegmentKind sse_decode_segment_kind(SseDeserializer deserializer);
 
   @protected
   ServiceConfig sse_decode_service_config(SseDeserializer deserializer);
@@ -643,6 +766,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TransferProtocol sse_decode_transfer_protocol(SseDeserializer deserializer);
+
+  @protected
+  Trickplay sse_decode_trickplay(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -723,6 +849,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_indexer(Indexer self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_jellyfin_item(
+    JellyfinItem self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_library_stats(
     LibraryStats self,
     SseSerializer serializer,
@@ -743,6 +875,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_media_request(
     MediaRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_playback_options(
+    PlaybackOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_playback_report(
+    PlaybackReport self,
     SseSerializer serializer,
   );
 
@@ -780,6 +924,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_trickplay(
+    Trickplay self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -791,6 +941,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_calendar_response(
     CalendarResponse self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_chapter(Chapter self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_continue_watching(
+    ContinueWatching self,
     SseSerializer serializer,
   );
 
@@ -834,6 +993,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_jellyfin_item(JellyfinItem self, SseSerializer serializer);
+
+  @protected
   void sse_encode_library_response(
     LibraryResponse self,
     SseSerializer serializer,
@@ -858,6 +1020,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_chapter(List<Chapter> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_discover_item(
     List<DiscoverItem> self,
     SseSerializer serializer,
@@ -876,6 +1041,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_jellyfin_item(
+    List<JellyfinItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_media_item(
     List<MediaItem> self,
     SseSerializer serializer,
@@ -884,6 +1055,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_media_request(
     List<MediaRequest> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_media_segment(
+    List<MediaSegment> self,
     SseSerializer serializer,
   );
 
@@ -957,6 +1134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_media_request(MediaRequest self, SseSerializer serializer);
 
   @protected
+  void sse_encode_media_segment(MediaSegment self, SseSerializer serializer);
+
+  @protected
   void sse_encode_media_track(MediaTrack self, SseSerializer serializer);
 
   @protected
@@ -987,6 +1167,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_jellyfin_item(
+    JellyfinItem? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_library_stats(
     LibraryStats? self,
     SseSerializer serializer,
@@ -1005,13 +1191,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_trickplay(
+    Trickplay? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_play_method(PlayMethod self, SseSerializer serializer);
+
+  @protected
   void sse_encode_playback_info(PlaybackInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_playback_options(
+    PlaybackOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_playback_report(
+    PlaybackReport self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_profile(Profile self, SseSerializer serializer);
@@ -1032,6 +1239,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_remote_command(RemoteCommand self, SseSerializer serializer);
 
   @protected
+  void sse_encode_report_event(ReportEvent self, SseSerializer serializer);
+
+  @protected
   void sse_encode_request_status(RequestStatus self, SseSerializer serializer);
 
   @protected
@@ -1045,6 +1255,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_search_result(SearchResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_segment_kind(SegmentKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_service_config(ServiceConfig self, SseSerializer serializer);
@@ -1069,6 +1282,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     TransferProtocol self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_trickplay(Trickplay self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
