@@ -138,7 +138,8 @@ void main() {
     expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(4));
     expect(find.text('Find'), findsOneWidget);
     expect(find.text('Importing'), findsOneWidget);
-    expect(find.text('Season 2'), findsOneWidget);
+    expect(find.textContaining('Season 2'), findsOneWidget);
+    expect(find.textContaining('Season 1'), findsOneWidget);
     await unmount(tester);
   });
 

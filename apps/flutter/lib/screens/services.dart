@@ -26,34 +26,68 @@ class WelcomePage extends ConsumerWidget {
                 children: [
                   Text('ArrDeck', style: T.body.copyWith(color: C.accent)),
                   const SizedBox(height: 12),
-                  Text('Manage your media server from anywhere', style: T.title),
+                  Text(
+                    'Manage your media server from anywhere',
+                    style: T.title,
+                  ),
                   const SizedBox(height: 12),
-                  Text('ArrDeck works with the apps you already run. Connect one now and add the rest later.', style: T.sec.copyWith(fontSize: 16)),
+                  Text(
+                    'ArrDeck works with the apps you already run. Connect one now and add the rest later.',
+                    style: T.sec.copyWith(fontSize: 16),
+                  ),
                   const SizedBox(height: 24),
                   Flexible(
                     child: SingleChildScrollView(
-                      child: RowList(children: [
-                        for (final k in ServiceKind.values)
-                          Tappable(
-                            onTap: () => openPage(context, ConnectPage(kind: k)),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(k.label, style: T.row),
-                                Text(k.blurb, style: T.sec),
-                              ]),
+                      child: RowList(
+                        children: [
+                          for (final k in ServiceKind.values)
+                            Tappable(
+                              onTap: () =>
+                                  openPage(context, ConnectPage(kind: k)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(k.label, style: T.row),
+                                    Text(k.blurb, style: T.sec),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-                      ]),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Btn('Add a service', kind: BtnKind.primary, expand: true, onTap: () => openPage(context, const ConnectPage(kind: ServiceKind.sonarr))),
+                  Btn(
+                    'Add a service',
+                    kind: BtnKind.primary,
+                    expand: true,
+                    onTap: () => openPage(
+                      context,
+                      const ConnectPage(kind: ServiceKind.sonarr),
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  Text('API keys and passwords stay on this device.', style: T.meta, textAlign: TextAlign.center),
+                  Text(
+                    'API keys and passwords stay on this device.',
+                    style: T.meta,
+                    textAlign: TextAlign.center,
+                  ),
                   if (kDebugMode)
-                    Center(child: Btn('Explore with demo data', kind: BtnKind.text, compact: true, onTap: ref.read(demoProvider.notifier).enable)),
+                    Center(
+                      child: Btn(
+                        'Explore with demo data',
+                        kind: BtnKind.text,
+                        compact: true,
+                        onTap: ref.read(demoProvider.notifier).enable,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -78,7 +112,10 @@ class ConnectPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              Align(alignment: Alignment.centerLeft, child: BackLink(service == null ? 'Back' : 'Services')),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: BackLink(service == null ? 'Back' : 'Services'),
+              ),
               const SizedBox(height: 24),
               ConnectForm(
                 key: ValueKey(service?.id ?? 'new'),
@@ -100,7 +137,13 @@ class ConnectPage extends StatelessWidget {
 enum _Test { idle, testing, ok, failed }
 
 class ConnectForm extends ConsumerStatefulWidget {
-  const ConnectForm({super.key, required this.kind, this.service, required this.onDone, this.showTitle = true});
+  const ConnectForm({
+    super.key,
+    required this.kind,
+    this.service,
+    required this.onDone,
+    this.showTitle = true,
+  });
   final ServiceKind kind;
   final ServiceConfig? service;
   final VoidCallback onDone;
@@ -112,7 +155,9 @@ class ConnectForm extends ConsumerStatefulWidget {
 class _ConnectFormState extends ConsumerState<ConnectForm> {
   late ServiceKind kind = widget.kind;
   late final name = TextEditingController(text: widget.service?.name ?? '');
-  late final address = TextEditingController(text: widget.service?.baseUrl ?? '');
+  late final address = TextEditingController(
+    text: widget.service?.baseUrl ?? '',
+  );
   late final key = TextEditingController(text: widget.service?.apiKey ?? '');
   late final user = TextEditingController(text: widget.service?.username ?? '');
   late final pass = TextEditingController(text: widget.service?.password ?? '');
@@ -129,7 +174,9 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   }
 
   ServiceConfig get config => ServiceConfig(
-    id: widget.service?.id ?? '${kind.name}-${DateTime.now().millisecondsSinceEpoch}',
+    id:
+        widget.service?.id ??
+        '${kind.name}-${DateTime.now().millisecondsSinceEpoch}',
     kind: kind,
     name: name.text.trim().isEmpty ? kind.label : name.text.trim(),
     baseUrl: address.text.trim(),
@@ -152,7 +199,8 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
       if (!mounted) return;
       setState(() {
         test = _Test.ok;
-        message = 'Connected to ${kind.label} ${info.version}${info.summary == null ? '' : ', ${info.summary}'}';
+        message =
+            'Connected to ${kind.label} ${info.version}${info.summary == null ? '' : ', ${info.summary}'}';
       });
     } catch (e) {
       if (!mounted) return;
@@ -189,17 +237,37 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Remove ${widget.service!.name}?', style: T.section),
-              const SizedBox(height: 8),
-              Text('ArrDeck forgets the address and key. The service itself isn’t touched.', style: T.sec),
-              const SizedBox(height: 20),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Btn('Cancel', kind: BtnKind.text, compact: true, onTap: () => Navigator.pop(ctx, false)),
-                const SizedBox(width: 8),
-                Btn('Remove ${widget.service!.name}', kind: BtnKind.danger, compact: true, onTap: () => Navigator.pop(ctx, true)),
-              ]),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Remove ${widget.service!.name}?', style: T.section),
+                const SizedBox(height: 8),
+                Text(
+                  'ArrDeck forgets the address and key. The service itself isn’t touched.',
+                  style: T.sec,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Btn(
+                      'Cancel',
+                      kind: BtnKind.text,
+                      compact: true,
+                      onTap: () => Navigator.pop(ctx, false),
+                    ),
+                    const SizedBox(width: 8),
+                    Btn(
+                      'Remove ${widget.service!.name}',
+                      kind: BtnKind.danger,
+                      compact: true,
+                      onTap: () => Navigator.pop(ctx, true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -218,7 +286,10 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showTitle) ...[
-          Text(editing ? widget.service!.name : 'Add ${kind.label}', style: T.title),
+          Text(
+            editing ? widget.service!.name : 'Add ${kind.label}',
+            style: T.title,
+          ),
           const SizedBox(height: 4),
           Text(kind.description, style: T.sec.copyWith(fontSize: 16)),
           const SizedBox(height: 24),
@@ -235,7 +306,10 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           ),
           const SizedBox(height: 16),
         ],
-        if (editing) ...[Field(label: 'Name', controller: name, onChanged: _edited), const SizedBox(height: 16)],
+        if (editing) ...[
+          Field(label: 'Name', controller: name, onChanged: _edited),
+          const SizedBox(height: 16),
+        ],
         Field(
           label: 'Address',
           controller: address,
@@ -245,28 +319,73 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
         ),
         const SizedBox(height: 16),
         if (kind.usesLogin) ...[
-          Field(label: 'Username', controller: user, helper: 'Leave both empty if the web UI skips login on your network.', onChanged: _edited),
+          Field(
+            label: 'Username',
+            controller: user,
+            helper:
+                'Leave both empty if the web UI skips login on your network.',
+            onChanged: _edited,
+          ),
           const SizedBox(height: 16),
-          Field(label: 'Password', controller: pass, obscure: true, onChanged: _edited),
+          Field(
+            label: 'Password',
+            controller: pass,
+            obscure: true,
+            onChanged: _edited,
+          ),
         ] else
-          Field(label: 'API key', controller: key, obscure: true, helper: kind.keyHelp, onChanged: _edited),
+          Field(
+            label: 'API key',
+            controller: key,
+            obscure: true,
+            helper: kind.keyHelp,
+            onChanged: _edited,
+          ),
         const SizedBox(height: 16),
         SizedBox(
           height: 24,
           child: switch (test) {
-            _Test.ok => Row(children: [const Icon(Icons.check, size: 18, color: C.success), const SizedBox(width: 8), Expanded(child: Text(message!, style: T.sec.copyWith(color: C.success)))]),
-            _Test.failed => Text(message!, style: T.sec.copyWith(color: C.error), maxLines: 2, overflow: TextOverflow.ellipsis),
+            _Test.ok => Row(
+              children: [
+                const Icon(Icons.check, size: 18, color: C.success),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    message!,
+                    style: T.sec.copyWith(color: C.success),
+                  ),
+                ),
+              ],
+            ),
+            _Test.failed => Text(
+              message!,
+              style: T.sec.copyWith(color: C.error),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             _Test.testing => Text('Testing…', style: T.sec),
             _Test.idle => null,
           },
         ),
         const SizedBox(height: 24),
         if (test == _Test.ok) ...[
-          Btn('Save', kind: BtnKind.primary, expand: true, loading: saving, onTap: _save),
+          Btn(
+            'Save',
+            kind: BtnKind.primary,
+            expand: true,
+            loading: saving,
+            onTap: _save,
+          ),
           const SizedBox(height: 12),
           Btn('Test again', expand: true, onTap: _test),
         ] else ...[
-          Btn(test == _Test.failed ? 'Test again' : 'Test connection', kind: BtnKind.primary, expand: true, loading: test == _Test.testing, onTap: canTest ? _test : null),
+          Btn(
+            test == _Test.failed ? 'Test again' : 'Test connection',
+            kind: BtnKind.primary,
+            expand: true,
+            loading: test == _Test.testing,
+            onTap: canTest ? _test : null,
+          ),
           if (test == _Test.failed) ...[
             const SizedBox(height: 12),
             Btn('Save anyway', expand: true, loading: saving, onTap: _save),
@@ -274,7 +393,12 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
         ],
         if (editing) ...[
           const SizedBox(height: 32),
-          Btn('Remove service', kind: BtnKind.danger, expand: true, onTap: _remove),
+          Btn(
+            'Remove service',
+            kind: BtnKind.danger,
+            expand: true,
+            onTap: _remove,
+          ),
         ],
       ],
     );
@@ -301,7 +425,8 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final services = ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
     final status = ref.watch(serviceStatusProvider).value;
     final sel = selected ?? (wide && !adding ? services.firstOrNull?.id : null);
 
@@ -310,8 +435,13 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
       final (text, color) = st == null
           ? ('Checking…', C.meta)
           : st.error != null
-              ? (st.error!.contains('credentials') ? 'Wrong API key. Open to fix it.' : st.error!, C.error)
-              : ('Connected, version ${st.info!.version}', C.success);
+          ? (
+              st.error!.contains('credentials')
+                  ? 'Wrong API key. Open to fix it.'
+                  : st.error!,
+              C.error,
+            )
+          : ('Connected, version ${st.info!.version}', C.success);
       return Container(
         color: wide && s.id == sel && !adding ? C.raised : null,
         child: Tappable(
@@ -326,75 +456,122 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
             }
           },
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.name, style: T.row),
-                Text(s.host, style: T.sec),
-                StatusText(text, color),
-              ]),
-            ),
-            if (!wide) const Icon(Icons.chevron_right, size: 20, color: C.secondary),
-          ]),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.name, style: T.row),
+                    Text(s.host, style: T.sec),
+                    StatusText(text, color),
+                  ],
+                ),
+              ),
+              if (!wide)
+                const Icon(Icons.chevron_right, size: 20, color: C.secondary),
+            ],
+          ),
         ),
       );
     }
 
-    final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (services.isNotEmpty) RowList(children: [for (final s in services) row(s)]),
-      const SizedBox(height: 16),
-      GestureDetector(
-        onTap: () => wide ? setState(() => adding = true) : openPage(context, const ConnectPage(kind: ServiceKind.sonarr)),
-        child: Container(
-          height: 48,
-          decoration: BoxDecoration(color: C.raised, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.line)),
-          alignment: Alignment.center,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.add, size: 18, color: C.text),
-            const SizedBox(width: 8),
-            Text('Add a service', style: T.label.copyWith(fontSize: 16)),
-          ]),
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (services.isNotEmpty)
+          RowList(children: [for (final s in services) row(s)]),
+        const SizedBox(height: 16),
+        GestureDetector(
+          onTap: () => wide
+              ? setState(() => adding = true)
+              : openPage(context, const ConnectPage(kind: ServiceKind.sonarr)),
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: C.raised,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: C.line),
+            ),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add, size: 18, color: C.text),
+                const SizedBox(width: 8),
+                Text('Add a service', style: T.label.copyWith(fontSize: 16)),
+              ],
+            ),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
 
     if (!wide) {
       return Scaffold(
         body: SafeArea(
-          child: PageBody(children: [
-            Align(alignment: Alignment.centerLeft, child: BackLink(ref.watch(tabProvider) == 0 ? 'Overview' : 'Back')),
-            const SizedBox(height: 24),
-            const PageTitle('Services'),
-            const SizedBox(height: 16),
-            list,
-          ]),
+          child: PageBody(
+            onRefresh: () async {
+              ref.invalidate(serviceStatusProvider);
+              await ref.read(serviceStatusProvider.future);
+            },
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: BackLink(
+                  ref.watch(tabProvider) == 0 ? 'Overview' : 'Back',
+                ),
+              ),
+              const SizedBox(height: 24),
+              const PageTitle('Services'),
+              const SizedBox(height: 16),
+              list,
+            ],
+          ),
         ),
       );
     }
 
     final current = services.where((s) => s.id == sel).firstOrNull;
     return Scaffold(
-      body: PageBody(wide: true, children: [
-        const PageTitle('Services'),
-        const SizedBox(height: 24),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 300, child: list),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Panel(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: adding || current == null
-                      ? ConnectForm(key: const ValueKey('new'), kind: ServiceKind.sonarr, onDone: () => setState(() => adding = false), showTitle: false)
-                      : ConnectForm(key: ValueKey(current.id), kind: current.kind, service: current, onDone: () => setState(() => selected = null), showTitle: false),
+      body: PageBody(
+        wide: true,
+        children: [
+          const PageTitle('Services'),
+          const SizedBox(height: 24),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 300, child: list),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Panel(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: adding || current == null
+                          ? ConnectForm(
+                              key: const ValueKey('new'),
+                              kind: ServiceKind.sonarr,
+                              onDone: () => setState(() => adding = false),
+                              showTitle: false,
+                            )
+                          : ConnectForm(
+                              key: ValueKey(current.id),
+                              kind: current.kind,
+                              service: current,
+                              onDone: () => setState(() => selected = null),
+                              showTitle: false,
+                            ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ]),
-      ]),
+        ],
+      ),
     );
   }
 }

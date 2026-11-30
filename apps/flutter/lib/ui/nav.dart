@@ -9,19 +9,28 @@ bool isWide(BuildContext c) => MediaQuery.sizeOf(c).width >= kBreakpoint;
 
 /// Pushes inside the shell on wide layouts (sidebar stays), full screen on phones.
 Future<R?> openPage<R>(BuildContext c, Widget page) {
-  final nav = isWide(c) ? (shellNavKey.currentState ?? Navigator.of(c)) : Navigator.of(c);
+  final nav = isWide(c)
+      ? (shellNavKey.currentState ?? Navigator.of(c))
+      : Navigator.of(c);
   return nav.push<R>(MaterialPageRoute(builder: (_) => page));
 }
 
 /// Dialog on wide layouts, bottom sheet on phones.
-Future<R?> openOverlay<R>(BuildContext c, Widget Function(BuildContext) builder, {double width = 480}) {
+Future<R?> openOverlay<R>(
+  BuildContext c,
+  Widget Function(BuildContext) builder, {
+  double width = 480,
+}) {
   if (isWide(c)) {
     return showDialog<R>(
       context: c,
       barrierColor: Colors.black54,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width), child: builder(ctx)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width),
+          child: builder(ctx),
+        ),
       ),
     );
   }
@@ -45,10 +54,12 @@ String prettySub(MediaKind? kind, String? sub) {
     return m[3] == null ? base : '$base, ${m[3]}';
   }
   return switch (kind) {
-    MediaKind.movie => 'Movie, ${RegExp(r'^\d').hasMatch(sub) ? sub : sub[0].toLowerCase() + sub.substring(1)}',
+    MediaKind.movie =>
+      'Movie, ${RegExp(r'^\d').hasMatch(sub) ? sub : sub[0].toLowerCase() + sub.substring(1)}',
     MediaKind.artist => '$sub, album',
     _ => sub,
   };
 }
 
-String pluralize(int n, String one, [String? many]) => '$n ${n == 1 ? one : (many ?? '${one}s')}';
+String pluralize(int n, String one, [String? many]) =>
+    '$n ${n == 1 ? one : (many ?? '${one}s')}';

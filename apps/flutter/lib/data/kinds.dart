@@ -25,7 +25,8 @@ extension ServiceKindX on ServiceKind {
     ServiceKind.lidarr => 'Lidarr finds and downloads music.',
     ServiceKind.qbittorrent => 'qBittorrent downloads torrents.',
     ServiceKind.sabnzbd => 'SABnzbd downloads from Usenet.',
-    ServiceKind.jellyfin => 'Jellyfin plays your library and shows who is watching.',
+    ServiceKind.jellyfin =>
+      'Jellyfin plays your library and shows who is watching.',
   };
 
   String get defaultPort => switch (this) {
@@ -40,18 +41,23 @@ extension ServiceKindX on ServiceKind {
   bool get usesLogin => this == ServiceKind.qbittorrent;
 
   String get keyHelp => switch (this) {
-    ServiceKind.sonarr || ServiceKind.radarr || ServiceKind.lidarr =>
-      'In $label, open Settings, then General.',
+    ServiceKind.sonarr ||
+    ServiceKind.radarr ||
+    ServiceKind.lidarr => 'In $label, open Settings, then General.',
     ServiceKind.sabnzbd => 'In SABnzbd, open Config, General, Security.',
     ServiceKind.jellyfin => 'In Jellyfin, open Dashboard, then API Keys.',
     ServiceKind.qbittorrent => '',
   };
 
   bool get isArr =>
-      this == ServiceKind.sonarr || this == ServiceKind.radarr || this == ServiceKind.lidarr;
+      this == ServiceKind.sonarr ||
+      this == ServiceKind.radarr ||
+      this == ServiceKind.lidarr;
 }
 
 extension ServiceConfigX on ServiceConfig {
   /// "192.168.1.10:8989" for list rows.
-  String get host => baseUrl.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'/$'), '');
+  String get host => baseUrl
+      .replaceFirst(RegExp(r'^https?://'), '')
+      .replaceFirst(RegExp(r'/$'), '');
 }

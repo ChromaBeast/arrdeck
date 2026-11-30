@@ -5,6 +5,7 @@ import '../src/rust/api/models.dart';
 import '../data/providers.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/rows.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'search.dart';
@@ -15,7 +16,9 @@ class KindNotifier extends Notifier<MediaKind> {
   void set(MediaKind k) => state = k;
 }
 
-final libKindProvider = NotifierProvider<KindNotifier, MediaKind>(KindNotifier.new);
+final libKindProvider = NotifierProvider<KindNotifier, MediaKind>(
+  KindNotifier.new,
+);
 
 enum LibSort { title, added, completion }
 
@@ -42,6 +45,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final mv = ref.watch(libraryProvider(MediaKind.movie)).value?.items.length;
     final mu = ref.watch(libraryProvider(MediaKind.artist)).value?.items.length;
     final lib = ref.watch(libraryProvider(kind));
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
     final items = [...?lib.value?.items];
     switch (sort) {
       case LibSort.title:
@@ -59,12 +64,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         height: 44,
         width: wide ? 320 : double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(6), border: Border.all(color: C.line)),
-        child: Row(children: [
-          const Icon(Icons.search, size: 18, color: C.meta),
-          const SizedBox(width: 8),
-          Expanded(child: Text('Search the library or add something new', style: T.sec.copyWith(color: C.meta), maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ]),
+        decoration: BoxDecoration(
+          color: C.surface,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: C.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.search, size: 18, color: C.meta),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Search the library or add something new',
+                style: T.sec.copyWith(color: C.meta),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -87,66 +105,142 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       child: Text('Sort', style: T.sec.copyWith(color: C.accent)),
     );
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: wide ? const EdgeInsets.fromLTRB(32, 28, 32, 0) : const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          sliver: SliverList.list(children: [
-            PageTitle(
-              'Library',
-              trailing: wide
-                  ? Row(children: [
-                      searchBox,
-                    ])
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            if (!wide) ...[searchBox, const SizedBox(height: 16)],
-            if (wide)
-              Row(children: [
-                SizedBox(width: 360, child: seg),
-                const Spacer(),
-                Text(sortLabel, style: T.sec),
-                const SizedBox(width: 16),
-                Btn('Add ${kindNoun(kind)}', kind: BtnKind.primary, compact: true, onTap: search),
-              ])
-            else
-              seg,
-            const SizedBox(height: 16),
-            if (!wide)
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(sortLabel, style: T.meta), sortLink]),
-            const SizedBox(height: 12),
-            if (lib.hasError) CenterMessage('Couldn’t load the library', body: errorText(lib.error!)),
-            if (lib.hasValue && items.isEmpty)
-              CenterMessage('Nothing here yet', body: 'Search above to add your first ${kindNoun(kind)}.'),
-            for (final f in lib.value?.errors ?? const <ServiceFailure>[])
-              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${f.serviceName}: ${f.message}', style: T.sec.copyWith(color: C.error))),
-          ]),
-        ),
-        SliverPadding(
-          padding: wide ? const EdgeInsets.fromLTRB(32, 0, 32, 32) : const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          sliver: SliverLayoutBuilder(
-            builder: (context, c) {
-              final maxExtent = wide ? 168.0 : 128.0;
-              final cols = (c.crossAxisExtent / (maxExtent + 12)).ceil().clamp(1, 12);
-              final tileW = (c.crossAxisExtent - 12 * (cols - 1)) / cols;
-              return SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 12,
-                  mainAxisExtent: tileW * 1.5 + 48,
+    Future<void> refresh() async {
+      ref.invalidate(libraryProvider(kind));
+      await ref.read(libraryProvider(kind).future);
+    }
+
+    return Refreshable(
+      onRefresh: refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: wide
+                ? const EdgeInsets.fromLTRB(32, 28, 32, 0)
+                : const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            sliver: SliverList.list(
+              children: [
+                PageTitle(
+                  'Library',
+                  trailing: wide
+                      ? Row(
+                          children: [
+                            RefreshIcon(onTap: refresh),
+                            const SizedBox(width: 8),
+                            searchBox,
+                          ],
+                        )
+                      : null,
                 ),
-                itemCount: items.length,
-                itemBuilder: (_, i) => _Tile(items[i]),
-              );
-            },
+                const SizedBox(height: 16),
+                if (!wide) ...[searchBox, const SizedBox(height: 16)],
+                if (wide)
+                  Row(
+                    children: [
+                      SizedBox(width: 360, child: seg),
+                      const Spacer(),
+                      Text(sortLabel, style: T.sec),
+                      const SizedBox(width: 16),
+                      Btn(
+                        'Add ${kindNoun(kind)}',
+                        kind: BtnKind.primary,
+                        compact: true,
+                        onTap: search,
+                      ),
+                    ],
+                  )
+                else
+                  seg,
+                const SizedBox(height: 16),
+                if (!wide)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(sortLabel, style: T.meta),
+                      sortLink,
+                    ],
+                  ),
+                const SizedBox(height: 12),
+                if (lib.hasError)
+                  CenterMessage(
+                    'Couldn’t load the library',
+                    body: errorText(lib.error!),
+                    action: Btn('Try again', compact: true, onTap: refresh),
+                  ),
+                if (lib.isLoading && items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: C.secondary,
+                      ),
+                    ),
+                  ),
+                if (lib.hasValue &&
+                    items.isEmpty &&
+                    (lib.value?.errors.isEmpty ?? true))
+                  CenterMessage(
+                    services.any((s) => s.kind == _svc(kind))
+                        ? 'Nothing here yet'
+                        : 'No ${_svcName(kind)} connected',
+                    body: services.any((s) => s.kind == _svc(kind))
+                        ? 'Search above to add your first ${kindNoun(kind)}.'
+                        : 'Add ${_svcName(kind)} in Services to see your ${kind == MediaKind.artist
+                              ? 'music'
+                              : kind == MediaKind.movie
+                              ? 'movies'
+                              : 'shows'} here.',
+                  ),
+                for (final f in lib.value?.errors ?? const <ServiceFailure>[])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ProblemPanel(failure: f, onFix: refresh),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+          SliverPadding(
+            padding: wide
+                ? const EdgeInsets.fromLTRB(32, 0, 32, 32)
+                : const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            sliver: SliverLayoutBuilder(
+              builder: (context, c) {
+                final maxExtent = wide ? 168.0 : 128.0;
+                final cols = (c.crossAxisExtent / (maxExtent + 12))
+                    .ceil()
+                    .clamp(1, 12);
+                final tileW = (c.crossAxisExtent - 12 * (cols - 1)) / cols;
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 12,
+                    mainAxisExtent: tileW * 1.5 + 48,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (_, i) => _Tile(items[i]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
+
+ServiceKind _svc(MediaKind k) => switch (k) {
+  MediaKind.series => ServiceKind.sonarr,
+  MediaKind.movie => ServiceKind.radarr,
+  MediaKind.artist => ServiceKind.lidarr,
+};
+String _svcName(MediaKind k) => switch (k) {
+  MediaKind.series => 'Sonarr',
+  MediaKind.movie => 'Radarr',
+  MediaKind.artist => 'Lidarr',
+};
 
 class _Tile extends StatelessWidget {
   const _Tile(this.item);
@@ -157,7 +251,9 @@ class _Tile extends StatelessWidget {
     final complete = item.totalCount > 0 && item.haveCount >= item.totalCount;
     final status = item.kind == MediaKind.movie
         ? (item.haveCount > 0 ? ('On disk', C.success) : ('Missing', C.warning))
-        : (complete ? ('Complete', C.success) : ('${item.haveCount} of ${item.totalCount}', C.meta));
+        : (complete
+              ? ('Complete', C.success)
+              : ('${item.haveCount} of ${item.totalCount}', C.meta));
     return GestureDetector(
       onTap: () => openPage(context, DetailPage(item: item)),
       child: Column(
@@ -165,11 +261,21 @@ class _Tile extends StatelessWidget {
         children: [
           Expanded(
             child: LayoutBuilder(
-              builder: (_, c) => Poster(url: item.posterUrl, seed: item.title, width: c.maxWidth, height: c.maxHeight),
+              builder: (_, c) => Poster(
+                url: item.posterUrl,
+                seed: item.title,
+                width: c.maxWidth,
+                height: c.maxHeight,
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          Text(item.title, style: T.secText, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            item.title,
+            style: T.secText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           StatusText(status.$1, status.$2),
         ],
       ),

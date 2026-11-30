@@ -41,15 +41,26 @@ class OverviewPage extends ConsumerWidget {
           'Downloads',
           trailing: wide
               ? 'Open queue'
-              : (d != null && d.totalSpeedBps > BigInt.zero ? fmtSpeed(d.totalSpeedBps.toInt()) : null),
+              : (d != null && d.totalSpeedBps > BigInt.zero
+                    ? fmtSpeed(d.totalSpeedBps.toInt())
+                    : null),
           onTrailing: wide ? () => ref.read(tabProvider.notifier).set(1) : null,
         ),
         if (queue.isLoading && items.isEmpty)
           const SizedBox(height: 80)
         else if (items.isEmpty)
-          Panel(child: Padding(padding: const EdgeInsets.all(16), child: Text('Nothing downloading.', style: T.sec)))
+          Panel(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Nothing downloading.', style: T.sec),
+            ),
+          )
         else
-          RowList(children: [for (final i in items.take(wide ? 5 : 3)) QueueRow(item: i)]),
+          RowList(
+            children: [
+              for (final i in items.take(wide ? 5 : 3)) QueueRow(item: i),
+            ],
+          ),
       ],
     );
 
@@ -58,7 +69,12 @@ class OverviewPage extends ConsumerWidget {
       children: [
         const SectionHeader('Now playing'),
         if (d == null || d.nowPlaying.isEmpty)
-          Panel(child: Padding(padding: const EdgeInsets.all(16), child: Text('Nobody is watching.', style: T.sec)))
+          Panel(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Nobody is watching.', style: T.sec),
+            ),
+          )
         else
           RowList(children: [for (final n in d.nowPlaying) _NowPlayingRow(n)]),
       ],
@@ -67,18 +83,49 @@ class OverviewPage extends ConsumerWidget {
     Widget upcoming() => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader('Upcoming', trailing: 'Calendar', onTrailing: () => ref.read(tabProvider.notifier).set(3)),
+        SectionHeader(
+          'Upcoming',
+          trailing: 'Calendar',
+          onTrailing: () => ref.read(tabProvider.notifier).set(3),
+        ),
         if (d == null || d.upcoming.isEmpty)
-          Panel(child: Padding(padding: const EdgeInsets.all(16), child: Text('Nothing scheduled in the next two weeks.', style: T.sec)))
+          Panel(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Nothing scheduled in the next two weeks.',
+                style: T.sec,
+              ),
+            ),
+          )
         else
-          RowList(children: [for (final e in d.upcoming.take(wide ? 4 : 5)) UpcomingRow(entry: e, showDay: wide)]),
+          RowList(
+            children: [
+              for (final e in d.upcoming.take(wide ? 4 : 5))
+                UpcomingRow(entry: e, showDay: wide),
+            ],
+          ),
       ],
     );
+
+    Future<void> refresh() async {
+      await Future.wait([
+        ref.refresh(dashboardProvider.future),
+        ref.refresh(queueProvider.future),
+      ]);
+    }
 
     final header = PageTitle(
       'Overview',
       trailing: wide
-          ? Text(longDayFull(now), style: T.sec)
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(longDayFull(now), style: T.sec),
+                const SizedBox(width: 8),
+                RefreshIcon(onTap: refresh),
+              ],
+            )
           : GestureDetector(
               onTap: () => openPage(context, const ServicesPage()),
               child: const Padding(
@@ -89,13 +136,25 @@ class OverviewPage extends ConsumerWidget {
     );
 
     if (dash.hasError && d == null) {
-      return PageBody(wide: wide, children: [header, const SizedBox(height: 24), CenterMessage('Couldn’t load the overview', body: errorText(dash.error!))]);
+      return PageBody(
+        wide: wide,
+        onRefresh: refresh,
+        children: [
+          header,
+          const SizedBox(height: 24),
+          CenterMessage(
+            'Couldn’t load the overview',
+            body: errorText(dash.error!),
+          ),
+        ],
+      );
     }
     if (services.isEmpty && !wide) {
-      return PageBody(children: [header]);
+      return PageBody(onRefresh: refresh, children: [header]);
     }
     return PageBody(
       wide: wide,
+      onRefresh: refresh,
       children: [
         header,
         const SizedBox(height: 16),
@@ -106,16 +165,27 @@ class OverviewPage extends ConsumerWidget {
             children: [
               Expanded(flex: 3, child: downloads()),
               const SizedBox(width: 32),
-              Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [nowPlaying(), upcoming()])),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [nowPlaying(), upcoming()],
+                ),
+              ),
             ],
           )
-        else ...[downloads(), nowPlaying(), upcoming()],
+        else ...[
+          downloads(),
+          nowPlaying(),
+          upcoming(),
+        ],
       ],
     );
   }
 }
 
-String longDayFull(DateTime d) => '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+String longDayFull(DateTime d) =>
+    '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 
 class _NowPlayingRow extends StatelessWidget {
   const _NowPlayingRow(this.n);
@@ -126,7 +196,10 @@ class _NowPlayingRow extends StatelessWidget {
     final pos = n.positionSecs.toInt();
     final run = n.runtimeSecs?.toInt();
     return Tappable(
-      onTap: () => openPage(context, RemotePage(sessionId: n.sessionId, serviceId: n.serviceId)),
+      onTap: () => openPage(
+        context,
+        RemotePage(sessionId: n.sessionId, serviceId: n.serviceId),
+      ),
       padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,19 +213,39 @@ class _NowPlayingRow extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(n.title, style: T.row, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Expanded(
+                      child: Text(
+                        n.title,
+                        style: T.row,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     Text(fmtClock(pos), style: T.secText),
                   ],
                 ),
                 Row(
                   children: [
-                    Expanded(child: Text(prettySub(null, n.subtitle), style: T.sec, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Expanded(
+                      child: Text(
+                        prettySub(null, n.subtitle),
+                        style: T.sec,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (run != null) Text('of ${fmtClock(run)}', style: T.meta),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('${n.user} on ${n.device}${n.paused ? ', paused' : ''}', style: T.meta),
-                if (run != null && run > 0) ...[const SizedBox(height: 6), Bar2(pos / run)],
+                Text(
+                  '${n.user} on ${n.device}${n.paused ? ', paused' : ''}',
+                  style: T.meta,
+                ),
+                if (run != null && run > 0) ...[
+                  const SizedBox(height: 6),
+                  Bar2(pos / run),
+                ],
               ],
             ),
           ),

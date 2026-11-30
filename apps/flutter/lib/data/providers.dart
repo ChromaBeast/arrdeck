@@ -14,10 +14,14 @@ const _demoDefine = bool.fromEnvironment('ARRDECK_DEMO');
 const _screenDefine = String.fromEnvironment('ARRDECK_SCREEN');
 
 /// Debug builds can also take these from the environment (handy for desktop screenshots).
-bool get kDemoDefine => _demoDefine || (kDebugMode && !kIsWeb && Platform.environment['ARRDECK_DEMO'] == '1');
+bool get kDemoDefine =>
+    _demoDefine ||
+    (kDebugMode && !kIsWeb && Platform.environment['ARRDECK_DEMO'] == '1');
 String get kScreenDefine => _screenDefine.isNotEmpty
     ? _screenDefine
-    : (kDebugMode && !kIsWeb ? Platform.environment['ARRDECK_SCREEN'] ?? '' : '');
+    : (kDebugMode && !kIsWeb
+          ? Platform.environment['ARRDECK_SCREEN'] ?? ''
+          : '');
 
 class DemoMode extends Notifier<bool> {
   @override
@@ -62,7 +66,9 @@ class ServicesNotifier extends AsyncNotifier<List<ServiceConfig>> {
 }
 
 final servicesProvider =
-    AsyncNotifierProvider<ServicesNotifier, List<ServiceConfig>>(ServicesNotifier.new);
+    AsyncNotifierProvider<ServicesNotifier, List<ServiceConfig>>(
+      ServicesNotifier.new,
+    );
 
 /// Result of checking one saved service.
 class ServiceStatus {
@@ -74,21 +80,28 @@ class ServiceStatus {
 
 final serviceStatusProvider =
     FutureProvider.autoDispose<Map<String, ServiceStatus>>((ref) async {
-  final backend = ref.watch(backendProvider);
-  final services = await ref.watch(servicesProvider.future);
-  final out = <String, ServiceStatus>{};
-  await Future.wait([
-    for (final s in services)
-      backend.testConnection(s).then(
-        (i) => out[s.id] = ServiceStatus.ok(i),
-        onError: (Object e) => out[s.id] = ServiceStatus.failed(errorText(e)),
-      ),
-  ]);
-  return out;
-});
+      final backend = ref.watch(backendProvider);
+      final services = await ref.watch(servicesProvider.future);
+      final out = <String, ServiceStatus>{};
+      await Future.wait([
+        for (final s in services)
+          backend
+              .testConnection(s)
+              .then(
+                (i) => out[s.id] = ServiceStatus.ok(i),
+                onError: (Object e) =>
+                    out[s.id] = ServiceStatus.failed(errorText(e)),
+              ),
+      ]);
+      return out;
+    });
 
 /// Polls [fetch] every [every] while something is listening (screen visible).
-Stream<T> _poll<T>(Ref ref, Future<T> Function() fetch, {Duration every = const Duration(seconds: 4)}) {
+Stream<T> _poll<T>(
+  Ref ref,
+  Future<T> Function() fetch, {
+  Duration every = const Duration(seconds: 4),
+}) {
   final out = StreamController<T>();
   Timer? timer;
   var alive = true;
@@ -123,19 +136,19 @@ final dashboardProvider = StreamProvider.autoDispose<DashboardResponse>((ref) {
   return _poll(ref, b.dashboard, every: const Duration(seconds: 5));
 });
 
-final libraryProvider =
-    FutureProvider.autoDispose.family<LibraryResponse, MediaKind>((ref, kind) {
-  ref.watch(servicesProvider);
-  return ref.watch(backendProvider).library(kind);
-});
+final libraryProvider = FutureProvider.autoDispose
+    .family<LibraryResponse, MediaKind>((ref, kind) {
+      ref.watch(servicesProvider);
+      return ref.watch(backendProvider).library(kind);
+    });
 
-final calendarProvider =
-    FutureProvider.autoDispose.family<CalendarResponse, DateTime>((ref, start) {
-  ref.watch(servicesProvider);
-  return ref
-      .watch(backendProvider)
-      .calendar(start, start.add(const Duration(days: 7)));
-});
+final calendarProvider = FutureProvider.autoDispose
+    .family<CalendarResponse, DateTime>((ref, start) {
+      ref.watch(servicesProvider);
+      return ref
+          .watch(backendProvider)
+          .calendar(start, start.add(const Duration(days: 7)));
+    });
 
 /// Number of problems across services and the queue, for the sidebar.
 final problemCountProvider = Provider.autoDispose<int>((ref) {
