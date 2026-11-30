@@ -334,12 +334,32 @@ async fn releases_grab_and_episodes() {
     assert!(eps[0].has_file && eps[0].air_date.is_some());
 }
 
+/// A Jellyfin server whose token is an API key: `/Users/Me` fails, so ArrDeck picks the admin.
+async fn jellyfin() -> MockServer {
+    let jf = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/Users/Me"))
+        .respond_with(ResponseTemplate::new(400))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Users"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"Id": "kid", "Name": "kid", "Policy": {"IsAdministrator": false}},
+            {"Id": "u1", "Name": "sam", "Policy": {"IsAdministrator": true}}
+        ])))
+        .mount(&jf)
+        .await;
+    jf
+}
+
 #[tokio::test]
 async fn jellyfin_playback_and_remote_control() {
-    let jf = MockServer::start().await;
+    let jf = jellyfin().await;
     Mock::given(method("GET"))
         .and(path("/Items"))
         .and(query_param("IncludeItemTypes", "Series"))
+        .and(query_param("userId", "u1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(
             json!({"Items": [{"Id": "ser1", "Name": "Severance", "ProductionYear": 2022}]}),
         ))
@@ -350,11 +370,61 @@ async fn jellyfin_playback_and_remote_control() {
         .and(query_param("ParentId", "ser1"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
             {"Id": "e1", "Name": "Hello", "ParentIndexNumber": 2, "IndexNumber": 1},
-            {"Id": "e2", "Name": "Goodbye", "ParentIndexNumber": 2, "IndexNumber": 2, "RunTimeTicks": 36_000_000_000u64,
-             "UserData": {"PlaybackPositionTicks": 6_000_000_000u64},
-             "MediaStreams": [{"Index": 1, "Type": "Audio", "DisplayTitle": "English 5.1", "Language": "eng", "IsDefault": true},
-                              {"Index": 2, "Type": "Subtitle", "DisplayTitle": "English", "Language": "eng"},
-                              {"Index": 0, "Type": "Video"}]}
+            {"Id": "e2", "Name": "Goodbye", "ParentIndexNumber": 2, "IndexNumber": 2}
+        ]})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Items/e2"))
+        .and(query_param("userId", "u1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "Id": "e2", "Type": "Episode", "Name": "Goodbye", "SeriesName": "Severance", "SeriesId": "ser1",
+            "ParentIndexNumber": 2, "IndexNumber": 2, "RunTimeTicks": 36_000_000_000u64,
+            "UserData": {"PlaybackPositionTicks": 6_000_000_000u64},
+            "Chapters": [{"Name": "Start", "StartPositionTicks": 0}, {"Name": "Act 2", "StartPositionTicks": 12_000_000_000u64}],
+            "Trickplay": {"ms1": {"320": {"Width": 320, "Height": 180, "TileWidth": 10, "TileHeight": 10, "ThumbnailCount": 360, "Interval": 10000}}}
+        })))
+        .mount(&jf)
+        .await;
+    let streams = json!([
+        {"Index": 0, "Type": "Video", "Codec": "hevc", "Width": 1920, "Height": 1080},
+        {"Index": 1, "Type": "Audio", "DisplayTitle": "English 5.1", "Language": "eng", "IsDefault": true},
+        {"Index": 2, "Type": "Audio", "DisplayTitle": "Commentary"},
+        {"Index": 3, "Type": "Subtitle", "Codec": "pgssub", "DisplayTitle": "English PGS", "IsTextSubtitleStream": false},
+        {"Index": 4, "Type": "Subtitle", "Codec": "srt", "DisplayTitle": "English SDH", "IsTextSubtitleStream": true, "IsExternal": true}
+    ]);
+    // Original quality: direct play.
+    Mock::given(method("POST"))
+        .and(path("/Items/e2/PlaybackInfo"))
+        .and(body_string_contains("\"MaxStreamingBitrate\":400000000"))
+        .and(body_string_contains("\"SubtitleStreamIndex\":-1"))
+        .and(body_string_contains("\"UserId\":\"u1\""))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "PlaySessionId": "ps1",
+            "MediaSources": [{"Id": "ms1", "SupportsDirectPlay": true, "SupportsDirectStream": true,
+                              "Bitrate": 12_000_000, "DefaultAudioStreamIndex": 1, "MediaStreams": streams}]
+        })))
+        .mount(&jf)
+        .await;
+    // 4 Mbps with the PGS track burned in: a transcode.
+    Mock::given(method("POST"))
+        .and(path("/Items/e2/PlaybackInfo"))
+        .and(body_string_contains("\"MaxStreamingBitrate\":4000000"))
+        .and(body_string_contains("\"SubtitleStreamIndex\":3"))
+        .and(body_string_contains("\"AudioStreamIndex\":2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "PlaySessionId": "ps2",
+            "MediaSources": [{"Id": "ms1", "SupportsDirectPlay": false, "SupportsDirectStream": false,
+                              "TranscodingUrl": "/videos/e2/master.m3u8?MediaSourceId=ms1&SubtitleMethod=Encode",
+                              "MediaStreams": streams}]
+        })))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/MediaSegments/e2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
+            {"Type": "Outro", "StartTicks": 34_000_000_000u64, "EndTicks": 36_000_000_000u64},
+            {"Type": "Intro", "StartTicks": 300_000_000, "EndTicks": 900_000_000}
         ]})))
         .mount(&jf)
         .await;
@@ -371,6 +441,34 @@ async fn jellyfin_playback_and_remote_control() {
         .expect(1)
         .mount(&jf)
         .await;
+    Mock::given(method("POST"))
+        .and(path("/Sessions/s1/Playing/NextTrack"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/Sessions/s1/Command"))
+        .and(body_string_contains("\"Name\":\"SetVolume\""))
+        .and(body_string_contains("\"Volume\":\"40\""))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/Sessions/s1/Command"))
+        .and(body_string_contains("\"Name\":\"SetSubtitleStreamIndex\""))
+        .and(body_string_contains("\"Index\":\"-1\""))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/Sessions/s1/Command/ToggleMute"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
 
     let deck = ArrDeck::new();
     deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
@@ -380,24 +478,281 @@ async fn jellyfin_playback_and_remote_control() {
         .await
         .unwrap();
     assert_eq!(p.item_id, "e2");
+    assert_eq!(p.title, "Severance");
     assert_eq!(p.resume_secs, 600);
     assert_eq!(p.runtime_secs, Some(3600));
     assert_eq!(p.subtitle.as_deref(), Some("S02E02 · Goodbye"));
-    assert!(p
+    assert_eq!(p.play_method, PlayMethod::DirectPlay);
+    assert_eq!(p.series_id.as_deref(), Some("ser1"));
+    assert_eq!(p.play_session_id.as_deref(), Some("ps1"));
+    assert_eq!(p.audio_index, Some(1));
+    assert_eq!(p.video_label.as_deref(), Some("1080p HEVC"));
+    assert!(p.stream_url.ends_with(
+        "/Videos/e2/stream?static=true&MediaSourceId=ms1&PlaySessionId=ps1&api_key=key"
+    ));
+    assert_eq!(p.tracks.len(), 4);
+    // The external SRT is loaded by URL; the embedded PGS plays inside the file.
+    assert!(p.tracks[3].url.as_deref().unwrap().contains("/Videos/e2/ms1/Subtitles/4/0/Stream.srt"));
+    assert_eq!(p.tracks[2].position, Some(0));
+    assert_eq!(p.chapters.len(), 2);
+    assert_eq!(p.chapters[1].start_secs, 1200.0);
+    assert_eq!(p.segments[0].kind, SegmentKind::Intro);
+    assert_eq!(p.segments[0].end_secs, 90.0);
+    assert_eq!(p.trickplay.as_ref().map(|t| t.thumbnail_count), Some(360));
+
+    let t = deck
+        .play_item(
+            "jf",
+            "e2",
+            &PlaybackOptions {
+                max_bitrate: Some(4_000_000),
+                audio_index: Some(2),
+                burn_subtitle: Some(3),
+                media_source_id: Some("ms1".into()),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(t.play_method, PlayMethod::Transcode);
+    assert_eq!(t.burned_subtitle, Some(3));
+    assert_eq!(t.audio_index, Some(2));
+    assert!(t
         .stream_url
-        .ends_with("/Videos/e2/stream?static=true&api_key=key"));
-    assert_eq!(p.tracks.len(), 2);
+        .ends_with("/videos/e2/master.m3u8?MediaSourceId=ms1&SubtitleMethod=Encode&api_key=key"));
+
     assert!(deck
         .playback("Severance", None, Some((9, 9)))
         .await
         .is_err());
 
-    deck.remote_control("jf", "s1", RemoteCommand::PlayPause)
-        .await
+    for c in [
+        RemoteCommand::PlayPause,
+        RemoteCommand::Seek { position_secs: 90 },
+        RemoteCommand::Next,
+        RemoteCommand::SetVolume { level: 40 },
+        RemoteCommand::SetSubtitle { index: -1 },
+        RemoteCommand::ToggleMute,
+    ] {
+        deck.remote_control("jf", "s1", c).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn jellyfin_reports_progress_and_writes_resume_for_api_keys() {
+    let jf = jellyfin().await;
+    for p in ["/Sessions/Playing", "/Sessions/Playing/Progress", "/Sessions/Playing/Stopped"] {
+        Mock::given(method("POST"))
+            .and(path(p))
+            .and(body_string_contains("\"PlaySessionId\":\"ps1\""))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&jf)
+            .await;
+    }
+    Mock::given(method("POST"))
+        .and(path("/UserItems/e2/UserData"))
+        .and(query_param("userId", "u1"))
+        .and(body_string_contains("\"PlaybackPositionTicks\":12000000000"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/UserItems/e2/UserData"))
+        .and(body_string_contains("\"Played\":true"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&jf)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
         .unwrap();
-    deck.remote_control("jf", "s1", RemoteCommand::Seek { position_secs: 90 })
-        .await
+    let report = |event, position_secs| PlaybackReport {
+        event,
+        service_id: "jf".into(),
+        item_id: "e2".into(),
+        media_source_id: Some("ms1".into()),
+        play_session_id: Some("ps1".into()),
+        play_method: PlayMethod::DirectPlay,
+        position_secs,
+        runtime_secs: Some(3600),
+        paused: false,
+        audio_index: Some(1),
+        subtitle_index: None,
+    };
+    deck.report_playback(&report(ReportEvent::Start, 0.0)).await.unwrap();
+    deck.report_playback(&report(ReportEvent::Progress, 1200.0)).await.unwrap();
+    deck.report_playback(&report(ReportEvent::Stopped, 3500.0)).await.unwrap();
+}
+
+#[tokio::test]
+async fn jellyfin_user_token_lists_continue_watching_and_toggles_state() {
+    let jf = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/Users/Me"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Id": "me", "Name": "sam"})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/UserItems/Resume"))
+        .and(query_param("userId", "me"))
+        .and(query_param("mediaTypes", "Video"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
+            {"Id": "e4", "Type": "Episode", "Name": "The Fog Bell", "SeriesName": "Harbor Lights", "SeriesId": "hl",
+             "ParentIndexNumber": 1, "IndexNumber": 4, "RunTimeTicks": 28_800_000_000u64, "ImageTags": {"Primary": "t"},
+             "UserData": {"PlaybackPositionTicks": 13_900_000_000u64, "Played": false}},
+            {"Id": "m1", "Type": "Movie", "Name": "Quiet Orbit", "ProductionYear": 2021, "BackdropImageTags": ["b"],
+             "UserData": {"PlaybackPositionTicks": 600_000_000u64, "IsFavorite": true}}
+        ]})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Shows/NextUp"))
+        .and(query_param("enableResumable", "false"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
+            {"Id": "e5", "Type": "Episode", "Name": "Breakwater", "SeriesName": "Harbor Lights", "SeriesId": "hl",
+             "ParentIndexNumber": 1, "IndexNumber": 5},
+            {"Id": "x2", "Type": "Episode", "Name": "Tide", "SeriesName": "Saltmarsh", "SeriesId": "sm",
+             "ParentIndexNumber": 2, "IndexNumber": 4, "ParentThumbItemId": "sm"}
+        ]})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Shows/hl/Episodes"))
+        .and(query_param("startItemId", "e4"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
+            {"Id": "e4", "Type": "Episode", "Name": "The Fog Bell", "SeriesId": "hl", "ParentIndexNumber": 1, "IndexNumber": 4},
+            {"Id": "e5", "Type": "Episode", "Name": "Breakwater", "SeriesName": "Harbor Lights", "SeriesId": "hl", "ParentIndexNumber": 1, "IndexNumber": 5}
+        ]})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Items"))
+        .and(query_param("IncludeItemTypes", "Movie"))
+        .and(query_param("userId", "me"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": [
+            {"Id": "m1", "Type": "Movie", "Name": "Quiet Orbit", "ProductionYear": 2021,
+             "UserData": {"Played": true, "IsFavorite": false}}
+        ]})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/UserPlayedItems/m1"))
+        .and(query_param("userId", "me"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/UserFavoriteItems/m1"))
+        .and(query_param("userId", "me"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    // A user token's session reports carry the resume point; no extra user-data write.
+    Mock::given(method("POST"))
+        .and(path("/Sessions/Playing/Stopped"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&jf)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/UserItems/m1/UserData"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&jf)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
         .unwrap();
+    let cw = deck.continue_watching().await;
+    assert!(cw.errors.is_empty(), "{:?}", cw.errors);
+    assert_eq!(cw.resume.len(), 2);
+    let ep = &cw.resume[0];
+    assert_eq!(ep.title, "Harbor Lights");
+    assert_eq!(ep.subtitle.as_deref(), Some("S01E04 · The Fog Bell"));
+    assert_eq!((ep.position_secs, ep.runtime_secs), (1390, Some(2880)));
+    assert!(ep.image_url.as_deref().unwrap().contains("/Items/e4/Images/Primary"));
+    assert!(ep.poster_url.as_deref().unwrap().contains("/Items/hl/Images/Primary"));
+    assert!(cw.resume[1].favorite);
+    assert!(cw.resume[1].image_url.as_deref().unwrap().contains("/Items/m1/Images/Backdrop"));
+    // Harbor Lights is already in the resume row.
+    assert_eq!(cw.next_up.len(), 1);
+    assert_eq!(cw.next_up[0].item_id, "x2");
+    assert!(cw.next_up[0].image_url.as_deref().unwrap().contains("/Items/sm/Images/Thumb"));
+
+    let next = deck.next_episode("jf", "hl", "e4").await.unwrap().unwrap();
+    assert_eq!((next.item_id.as_str(), next.number), ("e5", Some(5)));
+
+    let movie = deck
+        .jellyfin_title("Quiet Orbit", Some(2021), false)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(movie.played && !movie.favorite);
+    deck.set_played("jf", "m1", false).await.unwrap();
+    deck.set_favorite("jf", "m1", true).await.unwrap();
+    deck.report_playback(&PlaybackReport {
+        event: ReportEvent::Stopped,
+        service_id: "jf".into(),
+        item_id: "m1".into(),
+        media_source_id: None,
+        play_session_id: None,
+        play_method: PlayMethod::Transcode,
+        position_secs: 3000.0,
+        runtime_secs: Some(6000),
+        paused: true,
+        audio_index: None,
+        subtitle_index: None,
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn jellyfin_sessions_expose_remote_state() {
+    let jf = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/Sessions"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"Id": "s1", "UserName": "sam", "DeviceName": "TV", "Client": "Jellyfin Web",
+             "Capabilities": {"SupportedCommands": ["SetVolume", "SetAudioStreamIndex"]},
+             "NowPlayingItem": {"Id": "m1", "Type": "Movie", "Name": "Quiet Orbit", "RunTimeTicks": 60_000_000_000u64},
+             "PlayState": {"PositionTicks": 10_000_000, "VolumeLevel": 65, "IsMuted": true,
+                           "AudioStreamIndex": 2, "SubtitleStreamIndex": -1, "PlayMethod": "Transcode"}}
+        ])))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Items/Counts"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .mount(&jf)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/Items/m1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"MediaStreams": [
+            {"Index": 1, "Type": "Audio", "DisplayTitle": "English"},
+            {"Index": 2, "Type": "Audio", "DisplayTitle": "Commentary"},
+            {"Index": 3, "Type": "Subtitle", "Codec": "srt", "DisplayTitle": "English"}
+        ]})))
+        .mount(&jf)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
+        .unwrap();
+    let d = deck.dashboard().await;
+    let n = &d.now_playing[0];
+    assert_eq!(n.item_id.as_deref(), Some("m1"));
+    assert_eq!((n.volume, n.muted), (Some(65), true));
+    assert_eq!((n.audio_index, n.subtitle_index), (Some(2), Some(-1)));
+    assert_eq!(n.play_method.as_deref(), Some("Transcode"));
+    assert_eq!(n.supported_commands, vec!["SetVolume", "SetAudioStreamIndex"]);
+    let tracks = deck.item_tracks("jf", "m1").await.unwrap();
+    assert_eq!(tracks.len(), 3);
+    assert!(tracks.iter().all(|t| t.url.is_none()));
 }
 
 #[tokio::test]
