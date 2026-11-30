@@ -1,0 +1,154 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../src/rust/api/models.dart';
+import 'backend.dart';
+export 'backend.dart' show errorText;
+import 'demo.dart';
+import 'store.dart';
+
+const _demoDefine = bool.fromEnvironment('ARRDECK_DEMO');
+const _screenDefine = String.fromEnvironment('ARRDECK_SCREEN');
+
+/// Debug builds can also take these from the environment (handy for desktop screenshots).
+bool get kDemoDefine => _demoDefine || (kDebugMode && !kIsWeb && Platform.environment['ARRDECK_DEMO'] == '1');
+String get kScreenDefine => _screenDefine.isNotEmpty
+    ? _screenDefine
+    : (kDebugMode && !kIsWeb ? Platform.environment['ARRDECK_SCREEN'] ?? '' : '');
+
+class DemoMode extends Notifier<bool> {
+  @override
+  bool build() => kDemoDefine;
+  void enable() => state = true;
+}
+
+final demoProvider = NotifierProvider<DemoMode, bool>(DemoMode.new);
+
+final storeProvider = Provider<ServiceStore>((ref) => SecureServiceStore());
+
+final backendProvider = Provider<Backend>((ref) {
+  final demo = ref.watch(demoProvider);
+  return demo ? DemoBackend() : RustBackend();
+});
+
+class ServicesNotifier extends AsyncNotifier<List<ServiceConfig>> {
+  @override
+  Future<List<ServiceConfig>> build() async {
+    final demo = ref.watch(demoProvider);
+    final backend = ref.watch(backendProvider);
+    final list = demo ? demoServices : await ref.watch(storeProvider).load();
+    await backend.setServices(list).catchError((_) {});
+    return list;
+  }
+
+  Future<void> _commit(List<ServiceConfig> next) async {
+    await ref.read(backendProvider).setServices(next);
+    if (!ref.read(demoProvider)) await ref.read(storeProvider).save(next);
+    state = AsyncData(next);
+  }
+
+  Future<void> upsert(ServiceConfig c) async {
+    final cur = [...?state.value];
+    final i = cur.indexWhere((s) => s.id == c.id);
+    i >= 0 ? cur[i] = c : cur.add(c);
+    await _commit(cur);
+  }
+
+  Future<void> delete(String id) async =>
+      _commit([...?state.value]..removeWhere((s) => s.id == id));
+}
+
+final servicesProvider =
+    AsyncNotifierProvider<ServicesNotifier, List<ServiceConfig>>(ServicesNotifier.new);
+
+/// Result of checking one saved service.
+class ServiceStatus {
+  const ServiceStatus.ok(this.info) : error = null;
+  const ServiceStatus.failed(this.error) : info = null;
+  final ServiceInfo? info;
+  final String? error;
+}
+
+final serviceStatusProvider =
+    FutureProvider.autoDispose<Map<String, ServiceStatus>>((ref) async {
+  final backend = ref.watch(backendProvider);
+  final services = await ref.watch(servicesProvider.future);
+  final out = <String, ServiceStatus>{};
+  await Future.wait([
+    for (final s in services)
+      backend.testConnection(s).then(
+        (i) => out[s.id] = ServiceStatus.ok(i),
+        onError: (Object e) => out[s.id] = ServiceStatus.failed(errorText(e)),
+      ),
+  ]);
+  return out;
+});
+
+/// Polls [fetch] every [every] while something is listening (screen visible).
+Stream<T> _poll<T>(Ref ref, Future<T> Function() fetch, {Duration every = const Duration(seconds: 4)}) {
+  final out = StreamController<T>();
+  Timer? timer;
+  var alive = true;
+  Future<void> tick() async {
+    try {
+      final v = await fetch();
+      if (alive) out.add(v);
+    } catch (e, st) {
+      if (alive) out.addError(e, st);
+    }
+    if (alive) timer = Timer(every, tick);
+  }
+
+  ref.onDispose(() {
+    alive = false;
+    timer?.cancel();
+    out.close();
+  });
+  tick();
+  return out.stream;
+}
+
+final queueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
+  final b = ref.watch(backendProvider);
+  ref.watch(servicesProvider);
+  return _poll(ref, b.queue);
+});
+
+final dashboardProvider = StreamProvider.autoDispose<DashboardResponse>((ref) {
+  final b = ref.watch(backendProvider);
+  ref.watch(servicesProvider);
+  return _poll(ref, b.dashboard, every: const Duration(seconds: 5));
+});
+
+final libraryProvider =
+    FutureProvider.autoDispose.family<LibraryResponse, MediaKind>((ref, kind) {
+  ref.watch(servicesProvider);
+  return ref.watch(backendProvider).library(kind);
+});
+
+final calendarProvider =
+    FutureProvider.autoDispose.family<CalendarResponse, DateTime>((ref, start) {
+  ref.watch(servicesProvider);
+  return ref
+      .watch(backendProvider)
+      .calendar(start, start.add(const Duration(days: 7)));
+});
+
+/// Number of problems across services and the queue, for the sidebar.
+final problemCountProvider = Provider.autoDispose<int>((ref) {
+  final d = ref.watch(dashboardProvider).value;
+  return d?.errors.length ?? 0;
+});
+
+class TabIndex extends Notifier<int> {
+  @override
+  int build() => 0;
+  void set(int i) => state = i;
+}
+
+final tabProvider = NotifierProvider<TabIndex, int>(TabIndex.new);
+
+bool get isDebug => kDebugMode;
