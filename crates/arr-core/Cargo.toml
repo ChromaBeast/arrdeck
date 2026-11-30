@@ -1,0 +1,32 @@
+[package]
+name = "arr-core"
+description = "ArrDeck shared core: Sonarr/Radarr/Lidarr, qBittorrent/SABnzbd and Jellyfin clients with a unified library, queue and calendar."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "arr_core"
+# lib: used directly by the CLI and the Windows (Rust-native) app.
+# staticlib/cdylib: linked by the Swift (iOS/macOS) and Kotlin (Android) apps through UniFFI.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[features]
+default = []
+# Generates the UniFFI scaffolding used by the Swift and Kotlin apps.
+ffi = ["dep:uniffi"]
+
+[dependencies]
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+futures.workspace = true
+chrono.workspace = true
+url.workspace = true
+uniffi = { workspace = true, optional = true, features = ["tokio"] }
+
+[dev-dependencies]
+wiremock = "0.6"
+tokio = { version = "1", features = ["full"] }

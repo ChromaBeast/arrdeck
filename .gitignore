@@ -1,0 +1,16 @@
+/target
+/build
+.DS_Store
+
+# Real server URLs and API keys: never commit.
+arrdeck.json
+
+# Generated bindings / native libraries
+apps/apple/Generated/
+apps/apple/**/*.xcframework
+apps/android/**/jniLibs/
+apps/android/**/generated/
+*.xcuserstate
+xcuserdata/
+.gradle/
+local.properties

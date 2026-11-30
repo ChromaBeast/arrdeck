@@ -1,0 +1,500 @@
+//! Sonarr (v3 API), Radarr (v3 API) and Lidarr (v1 API) share one client:
+//! the endpoints line up and only field names differ.
+
+use crate::{error::ArrError, http::Http, json::*, model::*};
+use reqwest::{Method, RequestBuilder};
+use serde_json::{json, Value};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Flavor {
+    Sonarr,
+    Radarr,
+    Lidarr,
+}
+
+impl Flavor {
+    fn api(self) -> &'static str {
+        match self {
+            Self::Sonarr | Self::Radarr => "/api/v3",
+            Self::Lidarr => "/api/v1",
+        }
+    }
+
+    fn resource(self) -> &'static str {
+        match self {
+            Self::Sonarr => "series",
+            Self::Radarr => "movie",
+            Self::Lidarr => "artist",
+        }
+    }
+
+    pub fn media_kind(self) -> MediaKind {
+        match self {
+            Self::Sonarr => MediaKind::Series,
+            Self::Radarr => MediaKind::Movie,
+            Self::Lidarr => MediaKind::Artist,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct ArrClient {
+    pub id: String,
+    pub name: String,
+    pub flavor: Flavor,
+    http: Http,
+    api_key: String,
+}
+
+/// A queue row plus the download-client id used to match it to qBittorrent / SABnzbd.
+pub(crate) struct ArrQueueRecord {
+    pub item: QueueItem,
+    pub download_id: Option<String>,
+}
+
+impl ArrClient {
+    pub fn new(cfg: &ServiceConfig, flavor: Flavor) -> Result<Self, ArrError> {
+        let api_key = cfg
+            .api_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .ok_or_else(|| ArrError::config(format!("{} needs an API key", cfg.name)))?
+            .to_string();
+        Ok(Self {
+            id: cfg.id.clone(),
+            name: cfg.name.clone(),
+            flavor,
+            http: Http::new(&cfg.base_url, &cfg.name, false)?,
+            api_key,
+        })
+    }
+
+    fn req(&self, method: Method, path: &str) -> RequestBuilder {
+        self.http
+            .request(method, &format!("{}{}", self.flavor.api(), path))
+            .header("X-Api-Key", self.api_key.as_str())
+    }
+
+    pub async fn version(&self) -> Result<String, ArrError> {
+        let v = self.http.json(self.req(Method::GET, "/system/status")).await?;
+        Ok(str_of(&v, "version").unwrap_or_else(|| "unknown".into()))
+    }
+
+    // -- Library ------------------------------------------------------------
+
+    pub async fn library(&self) -> Result<Vec<MediaItem>, ArrError> {
+        let path = format!("/{}", self.flavor.resource());
+        let v = self.http.json(self.req(Method::GET, &path)).await?;
+        let list = v.as_array().ok_or_else(|| self.http.parse_err("expected a list"))?;
+        Ok(list.iter().filter_map(|x| self.media_item(x)).collect())
+    }
+
+    fn media_item(&self, v: &Value) -> Option<MediaItem> {
+        let native_id = int(v, "id")?;
+        let stats = v.get("statistics").cloned().unwrap_or(Value::Null);
+        let title = match self.flavor {
+            Flavor::Lidarr => str_of(v, "artistName"),
+            _ => str_of(v, "title"),
+        }?;
+        let (have, total, size) = match self.flavor {
+            Flavor::Sonarr => (
+                uint(&stats, "episodeFileCount").unwrap_or(0),
+                uint(&stats, "episodeCount").unwrap_or(0),
+                uint(&stats, "sizeOnDisk").unwrap_or(0),
+            ),
+            Flavor::Radarr => {
+                let has = boolean(v, "hasFile").unwrap_or(false);
+                let size = uint(v, "sizeOnDisk").or_else(|| uint(&stats, "sizeOnDisk")).unwrap_or(0);
+                (u64::from(has), 1, size)
+            }
+            Flavor::Lidarr => (
+                uint(&stats, "trackFileCount").unwrap_or(0),
+                uint(&stats, "trackCount").unwrap_or(0),
+                uint(&stats, "sizeOnDisk").unwrap_or(0),
+            ),
+        };
+        let completion = if total > 0 { (have as f64 / total as f64).clamp(0.0, 1.0) } else { 0.0 };
+        Some(MediaItem {
+            id: format!("{}:{}", self.id, native_id),
+            service_id: self.id.clone(),
+            native_id,
+            kind: self.flavor.media_kind(),
+            sort_title: str_of(v, "sortTitle")
+                .or_else(|| str_of(v, "sortName"))
+                .unwrap_or_else(|| title.to_lowercase()),
+            title,
+            year: int(v, "year").filter(|y| *y > 0).map(|y| y as i32),
+            overview: str_of(v, "overview"),
+            poster_url: self.image(v, &["poster"]),
+            fanart_url: self.image(v, &["fanart", "banner"]),
+            monitored: boolean(v, "monitored").unwrap_or(false),
+            status: str_of(v, "status").unwrap_or_default(),
+            size_on_disk: size,
+            completion,
+            have_count: have as u32,
+            total_count: total as u32,
+            network: str_of(v, "network").or_else(|| str_of(v, "studio")),
+            added_at: timestamp(v, "added"),
+        })
+    }
+
+    /// Picks the first image of the given cover types. Prefers the public remote URL
+    /// (TMDB/TVDB/etc.) so phones can load it without the API key.
+    fn image(&self, v: &Value, types: &[&str]) -> Option<String> {
+        let images = array(v, "images");
+        types.iter().find_map(|t| {
+            images
+                .iter()
+                .find(|img| str_of(img, "coverType").as_deref() == Some(*t))
+                .and_then(|img| {
+                    str_of(img, "remoteUrl").or_else(|| str_of(img, "url").map(|u| self.local_url(&u)))
+                })
+        })
+    }
+
+    fn local_url(&self, path: &str) -> String {
+        if path.starts_with("http://") || path.starts_with("https://") {
+            return path.to_string();
+        }
+        // The *arr returns paths that already include its URL base, so join to the origin.
+        let sep = if path.contains('?') { '&' } else { '?' };
+        format!("{}{}{}apikey={}", self.http.origin, path, sep, self.api_key)
+    }
+
+    // -- Queue --------------------------------------------------------------
+
+    pub async fn queue(&self) -> Result<Vec<ArrQueueRecord>, ArrError> {
+        let includes: &[(&str, &str)] = match self.flavor {
+            Flavor::Sonarr => &[("includeSeries", "true"), ("includeEpisode", "true")],
+            Flavor::Radarr => &[("includeMovie", "true")],
+            Flavor::Lidarr => &[("includeArtist", "true"), ("includeAlbum", "true")],
+        };
+        let rb = self
+            .req(Method::GET, "/queue")
+            .query(&[("page", "1"), ("pageSize", "250")])
+            .query(includes);
+        let v = self.http.json(rb).await?;
+        // v3+ returns a paged object; very old versions return a bare array.
+        let records = v.get("records").map(array_of).unwrap_or_else(|| array_of(&v));
+        Ok(records.iter().filter_map(|r| self.queue_record(r)).collect())
+    }
+
+    fn queue_record(&self, r: &Value) -> Option<ArrQueueRecord> {
+        let id = int(r, "id")?;
+        let release = str_of(r, "title").unwrap_or_default();
+        let (title, detail, media) = match self.flavor {
+            Flavor::Sonarr => {
+                let series = r.get("series");
+                let ep = r.get("episode").map(|e| {
+                    format!(
+                        "S{:02}E{:02}{}",
+                        int(e, "seasonNumber").unwrap_or(0),
+                        int(e, "episodeNumber").unwrap_or(0),
+                        str_of(e, "title").map(|t| format!(" · {t}")).unwrap_or_default()
+                    )
+                });
+                (series.and_then(|s| str_of(s, "title")), ep, series)
+            }
+            Flavor::Radarr => {
+                let movie = r.get("movie");
+                (
+                    movie.and_then(|m| str_of(m, "title")),
+                    movie.and_then(|m| int(m, "year")).filter(|y| *y > 0).map(|y| y.to_string()),
+                    movie,
+                )
+            }
+            Flavor::Lidarr => {
+                let artist = r.get("artist");
+                (
+                    artist.and_then(|a| str_of(a, "artistName")),
+                    r.get("album").and_then(|al| str_of(al, "title")),
+                    artist,
+                )
+            }
+        };
+
+        let size = uint(r, "size").unwrap_or(0);
+        let left = uint(r, "sizeleft").unwrap_or(0);
+        let progress = (if size > 0 { 1.0 - left as f64 / size as f64 } else { 0.0 }).clamp(0.0, 1.0);
+        let eta = str_of(r, "timeleft")
+            .and_then(|t| parse_timespan(&t))
+            .or_else(|| timestamp(r, "estimatedCompletionTime").map(|t| (t - now()).max(0) as u64));
+        let status = arr_status(
+            &str_of(r, "status").unwrap_or_default(),
+            &str_of(r, "trackedDownloadState").unwrap_or_default(),
+            &str_of(r, "trackedDownloadStatus").unwrap_or_default(),
+        );
+        let message = str_of(r, "errorMessage").or_else(|| {
+            let msgs: Vec<String> = array(r, "statusMessages")
+                .iter()
+                .flat_map(|m| array(m, "messages").iter().filter_map(|x| x.as_str().map(str::to_owned)))
+                .collect();
+            (!msgs.is_empty()).then(|| msgs.join(" · "))
+        });
+        let subtitle = detail.or_else(|| title.as_ref().map(|_| release.clone()));
+
+        Some(ArrQueueRecord {
+            download_id: str_of(r, "downloadId"),
+            item: QueueItem {
+                id: format!("{}:q{}", self.id, id),
+                service_id: self.id.clone(),
+                title: title.unwrap_or_else(|| release.clone()),
+                subtitle,
+                release_name: Some(release).filter(|s| !s.is_empty()),
+                media_kind: Some(self.flavor.media_kind()),
+                poster_url: media.and_then(|m| self.image(m, &["poster", "cover"])),
+                status,
+                progress,
+                size_bytes: size,
+                remaining_bytes: left,
+                eta_seconds: eta,
+                speed_bps: None,
+                transfer_protocol: match str_of(r, "protocol").as_deref() {
+                    Some("torrent") => Some(TransferProtocol::Torrent),
+                    Some("usenet") => Some(TransferProtocol::Usenet),
+                    _ => None,
+                },
+                client_name: str_of(r, "downloadClient"),
+                message,
+                arr_link: Some(ArrLink { service_id: self.id.clone(), queue_id: id }),
+                downloader_link: None,
+            },
+        })
+    }
+
+    pub async fn remove_queue(&self, queue_id: i64, blocklist: bool) -> Result<(), ArrError> {
+        let rb = self.req(Method::DELETE, &format!("/queue/{queue_id}")).query(&[
+            ("removeFromClient", "true"),
+            ("blocklist", if blocklist { "true" } else { "false" }),
+        ]);
+        self.http.send(rb).await.map(|_| ())
+    }
+
+    // -- Calendar -----------------------------------------------------------
+
+    pub async fn calendar(&self, start: i64, end: i64) -> Result<Vec<CalendarEntry>, ArrError> {
+        let mut q = vec![("start", iso(start)), ("end", iso(end)), ("unmonitored", "false".to_string())];
+        match self.flavor {
+            Flavor::Sonarr => q.push(("includeSeries", "true".to_string())),
+            Flavor::Lidarr => q.push(("includeArtist", "true".to_string())),
+            Flavor::Radarr => {}
+        }
+        let v = self.http.json(self.req(Method::GET, "/calendar").query(&q)).await?;
+        let list = v.as_array().ok_or_else(|| self.http.parse_err("expected a list"))?;
+        let mut out = Vec::new();
+        for x in list {
+            self.calendar_entries(x, start, end, &mut out);
+        }
+        Ok(out)
+    }
+
+    fn calendar_entries(&self, v: &Value, start: i64, end: i64, out: &mut Vec<CalendarEntry>) {
+        let Some(native) = int(v, "id") else { return };
+        match self.flavor {
+            Flavor::Sonarr => {
+                let Some(air) = timestamp(v, "airDateUtc") else { return };
+                let series = v.get("series");
+                out.push(CalendarEntry {
+                    id: format!("{}:e{}", self.id, native),
+                    service_id: self.id.clone(),
+                    kind: MediaKind::Series,
+                    title: series
+                        .and_then(|s| str_of(s, "title"))
+                        .unwrap_or_else(|| "Unknown series".into()),
+                    subtitle: format!(
+                        "S{:02}E{:02}{}",
+                        int(v, "seasonNumber").unwrap_or(0),
+                        int(v, "episodeNumber").unwrap_or(0),
+                        str_of(v, "title").map(|t| format!(" · {t}")).unwrap_or_default()
+                    ),
+                    air_date: air,
+                    has_file: boolean(v, "hasFile").unwrap_or(false),
+                    poster_url: series.and_then(|s| self.image(s, &["poster"])),
+                    media_id: int(v, "seriesId"),
+                });
+            }
+            Flavor::Radarr => {
+                let title = str_of(v, "title").unwrap_or_else(|| "Unknown movie".into());
+                for (key, label) in [
+                    ("inCinemas", "In cinemas"),
+                    ("digitalRelease", "Digital release"),
+                    ("physicalRelease", "Physical release"),
+                ] {
+                    let Some(t) = timestamp(v, key) else { continue };
+                    if t < start || t > end {
+                        continue;
+                    }
+                    out.push(CalendarEntry {
+                        id: format!("{}:m{}:{}", self.id, native, key),
+                        service_id: self.id.clone(),
+                        kind: MediaKind::Movie,
+                        title: title.clone(),
+                        subtitle: label.to_string(),
+                        air_date: t,
+                        has_file: boolean(v, "hasFile").unwrap_or(false),
+                        poster_url: self.image(v, &["poster"]),
+                        media_id: Some(native),
+                    });
+                }
+            }
+            Flavor::Lidarr => {
+                let Some(t) = timestamp(v, "releaseDate") else { return };
+                let artist = v.get("artist");
+                let stats = v.get("statistics");
+                out.push(CalendarEntry {
+                    id: format!("{}:a{}", self.id, native),
+                    service_id: self.id.clone(),
+                    kind: MediaKind::Artist,
+                    title: artist
+                        .and_then(|a| str_of(a, "artistName"))
+                        .unwrap_or_else(|| "Unknown artist".into()),
+                    subtitle: str_of(v, "title").unwrap_or_default(),
+                    air_date: t,
+                    has_file: stats.and_then(|s| num(s, "percentOfTracks")).is_some_and(|p| p >= 100.0),
+                    poster_url: self
+                        .image(v, &["cover"])
+                        .or_else(|| artist.and_then(|a| self.image(a, &["poster"]))),
+                    media_id: int(v, "artistId"),
+                });
+            }
+        }
+    }
+
+    // -- Search & add -------------------------------------------------------
+
+    pub async fn lookup(&self, term: &str) -> Result<Vec<SearchResult>, ArrError> {
+        let path = format!("/{}/lookup", self.flavor.resource());
+        let v = self.http.json(self.req(Method::GET, &path).query(&[("term", term)])).await?;
+        Ok(array_of(&v)
+            .iter()
+            .filter_map(|x| {
+                let title = match self.flavor {
+                    Flavor::Lidarr => str_of(x, "artistName"),
+                    _ => str_of(x, "title"),
+                }?;
+                let remote_id = match self.flavor {
+                    Flavor::Sonarr => int(x, "tvdbId").map(|i| i.to_string()),
+                    Flavor::Radarr => int(x, "tmdbId").map(|i| i.to_string()),
+                    Flavor::Lidarr => str_of(x, "foreignArtistId"),
+                }
+                .unwrap_or_default();
+                Some(SearchResult {
+                    service_id: self.id.clone(),
+                    kind: self.flavor.media_kind(),
+                    title,
+                    year: int(x, "year").filter(|y| *y > 0).map(|y| y as i32),
+                    overview: str_of(x, "overview"),
+                    poster_url: self.image(x, &["poster", "cover"]),
+                    remote_id,
+                    already_added: int(x, "id").is_some_and(|id| id > 0),
+                    payload: x.to_string(),
+                })
+            })
+            .collect())
+    }
+
+    pub async fn add_context(&self) -> Result<AddContext, ArrError> {
+        let (profiles, roots) = futures::try_join!(
+            self.http.json(self.req(Method::GET, "/qualityprofile")),
+            self.http.json(self.req(Method::GET, "/rootfolder")),
+        )?;
+        let metadata_profiles = if self.flavor == Flavor::Lidarr {
+            profiles_of(&self.http.json(self.req(Method::GET, "/metadataprofile")).await?)
+        } else {
+            Vec::new()
+        };
+        Ok(AddContext {
+            quality_profiles: profiles_of(&profiles),
+            metadata_profiles,
+            root_folders: array_of(&roots)
+                .iter()
+                .filter_map(|x| {
+                    Some(RootFolder {
+                        id: int(x, "id")?,
+                        path: str_of(x, "path")?,
+                        free_space: uint(x, "freeSpace"),
+                    })
+                })
+                .collect(),
+        })
+    }
+
+    pub async fn add(&self, payload: &str, req: &AddRequest) -> Result<MediaItem, ArrError> {
+        let mut body: Value = serde_json::from_str(payload)
+            .map_err(|e| ArrError::config(format!("invalid search result payload: {e}")))?;
+        let obj = body
+            .as_object_mut()
+            .ok_or_else(|| ArrError::config("search result payload is not an object"))?;
+        let monitor = if req.monitored { "all" } else { "none" };
+        obj.insert("qualityProfileId".into(), json!(req.quality_profile_id));
+        obj.insert("rootFolderPath".into(), json!(req.root_folder_path));
+        obj.insert("monitored".into(), json!(req.monitored));
+        match self.flavor {
+            Flavor::Sonarr => {
+                obj.insert("seasonFolder".into(), json!(true));
+                obj.insert(
+                    "addOptions".into(),
+                    json!({ "monitor": monitor, "searchForMissingEpisodes": req.search_now }),
+                );
+            }
+            Flavor::Radarr => {
+                obj.entry("minimumAvailability").or_insert(json!("released"));
+                obj.insert("addOptions".into(), json!({ "searchForMovie": req.search_now }));
+            }
+            Flavor::Lidarr => {
+                let mp = req
+                    .metadata_profile_id
+                    .ok_or_else(|| ArrError::config("Lidarr needs a metadata profile"))?;
+                obj.insert("metadataProfileId".into(), json!(mp));
+                obj.insert(
+                    "addOptions".into(),
+                    json!({ "monitor": monitor, "searchForMissingAlbums": req.search_now }),
+                );
+            }
+        }
+        let path = format!("/{}", self.flavor.resource());
+        let created = self.http.json(self.req(Method::POST, &path).json(&body)).await?;
+        self.media_item(&created).ok_or_else(|| self.http.parse_err("unexpected response after adding"))
+    }
+
+    /// Asks the *arr to search indexers for everything missing on this item.
+    pub async fn search_item(&self, native_id: i64) -> Result<(), ArrError> {
+        let body = match self.flavor {
+            Flavor::Sonarr => json!({ "name": "SeriesSearch", "seriesId": native_id }),
+            Flavor::Radarr => json!({ "name": "MoviesSearch", "movieIds": [native_id] }),
+            Flavor::Lidarr => json!({ "name": "ArtistSearch", "artistId": native_id }),
+        };
+        self.http.send(self.req(Method::POST, "/command").json(&body)).await.map(|_| ())
+    }
+}
+
+fn profiles_of(v: &Value) -> Vec<Profile> {
+    array_of(v)
+        .iter()
+        .filter_map(|x| Some(Profile { id: int(x, "id")?, name: str_of(x, "name")? }))
+        .collect()
+}
+
+fn arr_status(status: &str, state: &str, tracked: &str) -> QueueStatus {
+    match state {
+        "importPending" | "importing" | "importBlocked" => return QueueStatus::Importing,
+        "imported" => return QueueStatus::Completed,
+        "failedPending" | "failed" => return QueueStatus::Failed,
+        _ => {}
+    }
+    match tracked {
+        "error" => return QueueStatus::Failed,
+        "warning" => return QueueStatus::Warning,
+        _ => {}
+    }
+    match status.to_ascii_lowercase().as_str() {
+        "downloading" => QueueStatus::Downloading,
+        "paused" => QueueStatus::Paused,
+        "queued" | "delay" | "downloadclientunavailable" => QueueStatus::Queued,
+        "completed" => QueueStatus::Completed,
+        "failed" => QueueStatus::Failed,
+        "warning" => QueueStatus::Warning,
+        _ => QueueStatus::Unknown,
+    }
+}

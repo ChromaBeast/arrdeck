@@ -1,0 +1,457 @@
+//! [`ArrDeck`]: the one object every app talks to.
+
+use crate::{
+    arr::{ArrClient, ArrQueueRecord, Flavor},
+    error::ArrError,
+    jellyfin::JellyfinClient,
+    json::now,
+    model::*,
+    qbit::QbitClient,
+    sab::SabClient,
+};
+use futures::future::join_all;
+use std::{cmp::Ordering, collections::HashSet, sync::RwLock};
+
+#[derive(Clone)]
+enum Service {
+    Arr(ArrClient),
+    Qbit(QbitClient),
+    Sab(SabClient),
+    Jellyfin(JellyfinClient),
+}
+
+impl Service {
+    fn build(cfg: &ServiceConfig) -> Result<Self, ArrError> {
+        Ok(match cfg.kind {
+            ServiceKind::Sonarr => Self::Arr(ArrClient::new(cfg, Flavor::Sonarr)?),
+            ServiceKind::Radarr => Self::Arr(ArrClient::new(cfg, Flavor::Radarr)?),
+            ServiceKind::Lidarr => Self::Arr(ArrClient::new(cfg, Flavor::Lidarr)?),
+            ServiceKind::Qbittorrent => Self::Qbit(QbitClient::new(cfg)?),
+            ServiceKind::Sabnzbd => Self::Sab(SabClient::new(cfg)?),
+            ServiceKind::Jellyfin => Self::Jellyfin(JellyfinClient::new(cfg)?),
+        })
+    }
+
+    fn id(&self) -> &str {
+        match self {
+            Self::Arr(c) => &c.id,
+            Self::Qbit(c) => &c.id,
+            Self::Sab(c) => &c.id,
+            Self::Jellyfin(c) => &c.id,
+        }
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Self::Arr(c) => &c.name,
+            Self::Qbit(c) => &c.name,
+            Self::Sab(c) => &c.name,
+            Self::Jellyfin(c) => &c.name,
+        }
+    }
+
+    async fn version(&self) -> Result<String, ArrError> {
+        match self {
+            Self::Arr(c) => c.version().await,
+            Self::Qbit(c) => c.version().await,
+            Self::Sab(c) => c.version().await,
+            Self::Jellyfin(c) => c.version().await,
+        }
+    }
+
+    async fn downloader_items(&self) -> Result<Vec<QueueItem>, ArrError> {
+        match self {
+            Self::Qbit(c) => c.items().await,
+            Self::Sab(c) => c.items().await,
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    fn failure(&self, e: ArrError) -> ServiceFailure {
+        failure(self.id(), self.name(), e)
+    }
+}
+
+fn failure(id: &str, name: &str, e: ArrError) -> ServiceFailure {
+    ServiceFailure { service_id: id.to_string(), service_name: name.to_string(), message: e.to_string() }
+}
+
+#[derive(Default)]
+struct State {
+    configs: Vec<ServiceConfig>,
+    services: Vec<Service>,
+}
+
+/// Holds the configured services and answers every screen's data needs.
+/// Cheap to share; all methods take `&self`.
+#[derive(Default)]
+pub struct ArrDeck {
+    state: RwLock<State>,
+}
+
+impl ArrDeck {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Replaces the whole service list. Fails (and keeps the old list) if any config is invalid.
+    pub fn set_services(&self, configs: Vec<ServiceConfig>) -> Result<(), ArrError> {
+        let mut seen = HashSet::new();
+        for c in &configs {
+            if c.id.trim().is_empty() || !seen.insert(c.id.clone()) {
+                return Err(ArrError::config(format!("service id '{}' is empty or used twice", c.id)));
+            }
+        }
+        let services = configs.iter().map(Service::build).collect::<Result<Vec<_>, _>>()?;
+        *self.state.write().unwrap_or_else(|e| e.into_inner()) = State { configs, services };
+        Ok(())
+    }
+
+    pub fn services(&self) -> Vec<ServiceConfig> {
+        self.state.read().unwrap_or_else(|e| e.into_inner()).configs.clone()
+    }
+
+    /// Checks a config before saving it (URL, credentials, reachability) and returns the server version.
+    pub async fn test_connection(config: ServiceConfig) -> Result<ServiceInfo, ArrError> {
+        let svc = Service::build(&config)?;
+        let version = svc.version().await?;
+        Ok(ServiceInfo { service_id: config.id, kind: config.kind, version })
+    }
+
+    fn snapshot(&self) -> Vec<Service> {
+        self.state.read().unwrap_or_else(|e| e.into_inner()).services.clone()
+    }
+
+    fn find(&self, id: &str) -> Result<Service, ArrError> {
+        self.snapshot()
+            .into_iter()
+            .find(|s| s.id() == id)
+            .ok_or_else(|| ArrError::NotFound { message: format!("No service with id '{id}' is configured") })
+    }
+
+    fn find_arr(&self, id: &str) -> Result<ArrClient, ArrError> {
+        match self.find(id)? {
+            Service::Arr(a) => Ok(a),
+            other => Err(ArrError::unsupported(format!("{} isn't Sonarr, Radarr or Lidarr", other.name()))),
+        }
+    }
+
+    fn arrs(&self, kind: Option<MediaKind>) -> Vec<ArrClient> {
+        self.snapshot()
+            .into_iter()
+            .filter_map(|s| match s {
+                Service::Arr(a) if kind.is_none_or(|k| a.flavor.media_kind() == k) => Some(a),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn jellyfins(&self) -> Vec<JellyfinClient> {
+        self.snapshot()
+            .into_iter()
+            .filter_map(|s| match s {
+                Service::Jellyfin(j) => Some(j),
+                _ => None,
+            })
+            .collect()
+    }
+
+    // -- Library ------------------------------------------------------------
+
+    /// Everything in Sonarr / Radarr / Lidarr, optionally limited to one kind, sorted by title.
+    pub async fn library(&self, kind: Option<MediaKind>) -> LibraryResponse {
+        let arrs = self.arrs(kind);
+        let results = join_all(arrs.iter().map(|a| a.library())).await;
+        let mut items = Vec::new();
+        let mut errors = Vec::new();
+        for (a, r) in arrs.iter().zip(results) {
+            match r {
+                Ok(mut v) => items.append(&mut v),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        items.sort_by(|a, b| a.sort_title.cmp(&b.sort_title));
+        LibraryResponse { items, errors }
+    }
+
+    pub async fn search_missing(&self, item: &MediaItem) -> Result<(), ArrError> {
+        self.find_arr(&item.service_id)?.search_item(item.native_id).await
+    }
+
+    // -- Queue --------------------------------------------------------------
+
+    /// One queue across every *arr and download client.
+    ///
+    /// Download-client jobs are matched to the *arr record that grabbed them (by
+    /// torrent hash / nzo_id), so rows get real titles and posters and can be
+    /// removed + blocklisted through the *arr. Seeding torrents nobody is tracking
+    /// are hidden unless `include_completed` is set.
+    pub async fn queue(&self, include_completed: bool) -> QueueResponse {
+        let services = self.snapshot();
+        let arrs: Vec<&ArrClient> = services
+            .iter()
+            .filter_map(|s| match s {
+                Service::Arr(a) => Some(a),
+                _ => None,
+            })
+            .collect();
+        let downloaders: Vec<&Service> =
+            services.iter().filter(|s| matches!(s, Service::Qbit(_) | Service::Sab(_))).collect();
+
+        let (arr_results, dl_results) = futures::join!(
+            join_all(arrs.iter().map(|a| a.queue())),
+            join_all(downloaders.iter().map(|d| d.downloader_items())),
+        );
+
+        let mut errors = Vec::new();
+        let mut records = Vec::new();
+        let mut dl_items = Vec::new();
+        for (a, r) in arrs.iter().zip(arr_results) {
+            match r {
+                Ok(mut v) => records.append(&mut v),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        for (d, r) in downloaders.iter().zip(dl_results) {
+            match r {
+                Ok(mut v) => dl_items.append(&mut v),
+                Err(e) => errors.push(d.failure(e)),
+            }
+        }
+
+        let mut items = merge_queue(records, dl_items);
+        if !include_completed {
+            items.retain(|i| i.status != QueueStatus::Completed || i.arr_link.is_some());
+        }
+        items.sort_by(|a, b| {
+            a.status
+                .rank()
+                .cmp(&b.status.rank())
+                .then(b.progress.partial_cmp(&a.progress).unwrap_or(Ordering::Equal))
+                .then(a.title.cmp(&b.title))
+        });
+        let total_speed_bps = items.iter().filter_map(|i| i.speed_bps).sum();
+        QueueResponse { items, errors, total_speed_bps }
+    }
+
+    pub async fn pause(&self, item: &QueueItem) -> Result<(), ArrError> {
+        let link = downloader_link(item)?;
+        match self.find(&link.service_id)? {
+            Service::Qbit(q) => q.pause(&link.native_id).await,
+            Service::Sab(s) => s.pause(&link.native_id).await,
+            other => Err(ArrError::unsupported(format!("{} can't pause downloads", other.name()))),
+        }
+    }
+
+    pub async fn resume(&self, item: &QueueItem) -> Result<(), ArrError> {
+        let link = downloader_link(item)?;
+        match self.find(&link.service_id)? {
+            Service::Qbit(q) => q.resume(&link.native_id).await,
+            Service::Sab(s) => s.resume(&link.native_id).await,
+            other => Err(ArrError::unsupported(format!("{} can't resume downloads", other.name()))),
+        }
+    }
+
+    /// Removes a download. If an *arr tracks it, removal goes through the *arr
+    /// (which also removes it from the client and can blocklist the release so it
+    /// isn't grabbed again). Otherwise it is deleted from the download client.
+    pub async fn remove(&self, item: &QueueItem, delete_files: bool, blocklist: bool) -> Result<(), ArrError> {
+        if let Some(link) = &item.arr_link {
+            return self.find_arr(&link.service_id)?.remove_queue(link.queue_id, blocklist).await;
+        }
+        let link = downloader_link(item)?;
+        match self.find(&link.service_id)? {
+            Service::Qbit(q) => q.remove(&link.native_id, delete_files).await,
+            Service::Sab(s) => s.remove(&link.native_id, delete_files).await,
+            other => Err(ArrError::unsupported(format!("{} can't remove downloads", other.name()))),
+        }
+    }
+
+    // -- Calendar -----------------------------------------------------------
+
+    pub async fn calendar(&self, start: i64, end: i64) -> CalendarResponse {
+        let arrs = self.arrs(None);
+        let results = join_all(arrs.iter().map(|a| a.calendar(start, end))).await;
+        let mut entries = Vec::new();
+        let mut errors = Vec::new();
+        for (a, r) in arrs.iter().zip(results) {
+            match r {
+                Ok(mut v) => entries.append(&mut v),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        entries.sort_by(|a, b| a.air_date.cmp(&b.air_date).then(a.title.cmp(&b.title)));
+        CalendarResponse { entries, errors }
+    }
+
+    // -- Search & add -------------------------------------------------------
+
+    pub async fn search(&self, service_id: &str, term: &str) -> Result<Vec<SearchResult>, ArrError> {
+        let term = term.trim();
+        if term.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.find_arr(service_id)?.lookup(term).await
+    }
+
+    pub async fn add_context(&self, service_id: &str) -> Result<AddContext, ArrError> {
+        self.find_arr(service_id)?.add_context().await
+    }
+
+    pub async fn add(&self, result: &SearchResult, request: &AddRequest) -> Result<MediaItem, ArrError> {
+        self.find_arr(&result.service_id)?.add(&result.payload, request).await
+    }
+
+    // -- Dashboard ----------------------------------------------------------
+
+    pub async fn dashboard(&self) -> DashboardResponse {
+        let now = now();
+        let jellyfins = self.jellyfins();
+        let (queue, calendar, jf_results) = futures::join!(
+            self.queue(false),
+            self.calendar(now - 6 * 3600, now + 14 * 86_400),
+            join_all(jellyfins.iter().map(|j| async move { futures::join!(j.now_playing(), j.stats()) })),
+        );
+
+        let mut errors = queue.errors;
+        errors.extend(calendar.errors);
+        let mut now_playing = Vec::new();
+        let mut stats = None;
+        for (j, (np, st)) in jellyfins.iter().zip(jf_results) {
+            match np {
+                Ok(v) => now_playing.extend(v),
+                Err(e) => errors.push(failure(&j.id, &j.name, e)),
+            }
+            match st {
+                Ok(s) if stats.is_none() => stats = Some(s),
+                Ok(_) => {}
+                Err(e) => errors.push(failure(&j.id, &j.name, e)),
+            }
+        }
+        // A dead service usually fails every call; report it once.
+        let mut seen = HashSet::new();
+        errors.retain(|e| seen.insert(e.service_id.clone()));
+
+        DashboardResponse {
+            active_downloads: queue.items.iter().filter(|i| i.status.is_active()).count() as u32,
+            waiting_downloads: queue
+                .items
+                .iter()
+                .filter(|i| matches!(i.status, QueueStatus::Queued | QueueStatus::Paused))
+                .count() as u32,
+            total_speed_bps: queue.total_speed_bps,
+            upcoming: calendar.entries.into_iter().take(20).collect(),
+            now_playing,
+            stats,
+            errors,
+        }
+    }
+}
+
+fn downloader_link(item: &QueueItem) -> Result<&DownloaderLink, ArrError> {
+    item.downloader_link.as_ref().ok_or_else(|| {
+        ArrError::unsupported("This download isn't in a connected download client, so it can't be paused or resumed here")
+    })
+}
+
+/// Attaches each *arr queue record to the download-client job it refers to.
+/// Unmatched *arr records (client not configured, or importing) are kept as their own rows.
+fn merge_queue(records: Vec<ArrQueueRecord>, mut dl_items: Vec<QueueItem>) -> Vec<QueueItem> {
+    let mut used = vec![false; records.len()];
+    for item in dl_items.iter_mut() {
+        let Some(native) = item.downloader_link.as_ref().map(|l| l.native_id.clone()) else { continue };
+        let found = records.iter().enumerate().find(|(i, r)| {
+            !used[*i] && r.download_id.as_deref().is_some_and(|d| d.eq_ignore_ascii_case(&native))
+        });
+        let Some((idx, rec)) = found else { continue };
+        used[idx] = true;
+        let arr = &rec.item;
+        item.title = arr.title.clone();
+        item.subtitle = arr.subtitle.clone();
+        item.media_kind = arr.media_kind;
+        item.poster_url = arr.poster_url.clone().or(item.poster_url.take());
+        item.arr_link = arr.arr_link.clone();
+        // Once the client is done, the *arr knows better (importing, import failed, ...).
+        if item.status == QueueStatus::Completed
+            || matches!(arr.status, QueueStatus::Importing | QueueStatus::Failed | QueueStatus::Warning)
+        {
+            item.status = arr.status;
+        }
+        if arr.message.is_some() {
+            item.message = arr.message.clone();
+        }
+    }
+    dl_items.extend(
+        records.into_iter().zip(used).filter(|(_, used)| !used).map(|(r, _)| r.item),
+    );
+    dl_items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dl(hash: &str, status: QueueStatus) -> QueueItem {
+        QueueItem {
+            id: format!("qb:{hash}"),
+            service_id: "qb".into(),
+            title: format!("Release.{hash}"),
+            subtitle: None,
+            release_name: Some(format!("Release.{hash}")),
+            media_kind: None,
+            poster_url: None,
+            status,
+            progress: 0.5,
+            size_bytes: 100,
+            remaining_bytes: 50,
+            eta_seconds: Some(60),
+            speed_bps: Some(1000),
+            transfer_protocol: Some(TransferProtocol::Torrent),
+            client_name: Some("qBittorrent".into()),
+            message: None,
+            arr_link: None,
+            downloader_link: Some(DownloaderLink { service_id: "qb".into(), native_id: hash.into() }),
+        }
+    }
+
+    fn rec(id: i64, download_id: &str, title: &str, status: QueueStatus) -> ArrQueueRecord {
+        let mut item = dl("unused", status);
+        item.id = format!("sonarr:q{id}");
+        item.service_id = "sonarr".into();
+        item.title = title.into();
+        item.subtitle = Some("S01E01".into());
+        item.media_kind = Some(MediaKind::Series);
+        item.downloader_link = None;
+        item.arr_link = Some(ArrLink { service_id: "sonarr".into(), queue_id: id });
+        ArrQueueRecord { item, download_id: Some(download_id.into()) }
+    }
+
+    #[test]
+    fn merges_by_hash_case_insensitively() {
+        let out = merge_queue(
+            vec![rec(7, "ABCDEF", "Severance", QueueStatus::Downloading)],
+            vec![dl("abcdef", QueueStatus::Downloading)],
+        );
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].title, "Severance");
+        assert_eq!(out[0].subtitle.as_deref(), Some("S01E01"));
+        assert_eq!(out[0].release_name.as_deref(), Some("Release.abcdef"));
+        assert_eq!(out[0].speed_bps, Some(1000));
+        assert!(out[0].arr_link.is_some() && out[0].downloader_link.is_some());
+    }
+
+    #[test]
+    fn keeps_unmatched_rows_and_prefers_arr_status_after_completion() {
+        let out = merge_queue(
+            vec![
+                rec(1, "AAA", "Matched", QueueStatus::Importing),
+                rec(2, "ZZZ", "Only in Sonarr", QueueStatus::Queued),
+            ],
+            vec![dl("aaa", QueueStatus::Completed), dl("bbb", QueueStatus::Downloading)],
+        );
+        assert_eq!(out.len(), 3);
+        assert_eq!(out[0].status, QueueStatus::Importing);
+        assert_eq!(out[1].title, "Release.bbb");
+        assert_eq!(out[2].title, "Only in Sonarr");
+    }
+}
