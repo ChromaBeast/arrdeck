@@ -3,6 +3,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
+class ArrDeckBrand extends StatelessWidget {
+  const ArrDeckBrand({super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Image.asset(
+        'assets/brand/arrdeck-icon.png',
+        width: 28,
+        height: 28,
+        excludeFromSemantics: true,
+      ),
+      const SizedBox(width: 8),
+      Text('ArrDeck', style: T.label),
+    ],
+  );
+}
+
 /// Bordered surface panel, 8 px radius, no shadow.
 class Panel extends StatelessWidget {
   const Panel({super.key, required this.child, this.color = C.surface});

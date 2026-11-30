@@ -1,4 +1,4 @@
-package com.chromabeast.arrdeck
+package com.sheersh.arrdeck
 
 import android.appwidget.AppWidgetManager
 import android.content.Context

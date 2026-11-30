@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Written by the Flutter app (lib/data/surfaces.dart) through the App Group.
-let appGroup = "group.com.chromabeast.arrdeck"
+let appGroup = "group.com.sheersh.arrdeck"
 let shared = UserDefaults(suiteName: appGroup)
 
 enum Palette {

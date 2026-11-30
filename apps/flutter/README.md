@@ -22,12 +22,12 @@ SHOTS_DIR=/tmp/shots flutter test test/shots_test.dart  # render every screen to
 - `lib/data/background.dart` runs one refresh pass: new activity becomes notifications (`lib/data/notify.dart`),
   then the home-screen widget and Live Activity are updated (`lib/data/surfaces.dart`). It runs every minute while
   the app is open, and about every 15 minutes in the background on Android (WorkManager) and iOS (BGTaskScheduler,
-  identifier `com.chromabeast.arrdeck.refresh`).
+  identifier `com.sheersh.arrdeck.refresh`).
 - Notifications come from each *arr's `/history/since`. The last-seen time and recent event ids are kept in
   SharedPreferences, so nothing is posted twice and turning notifications on never replays old history.
 - Android widget: `android/app/src/main/kotlin/.../DownloadsWidgetProvider.kt` and `res/layout/downloads_widget.xml`.
 - iOS widget and Live Activity: the `ArrDeckWidget` extension in `ios/ArrDeckWidget`. The app and the extension
-  share data through the App Group `group.com.chromabeast.arrdeck`. Both targets need the App Groups capability
+  share data through the App Group `group.com.sheersh.arrdeck`. Both targets need the App Groups capability
   enabled for that group in your Apple Developer account (Xcode's automatic signing adds it on the first device build).
 
 ## Android release signing

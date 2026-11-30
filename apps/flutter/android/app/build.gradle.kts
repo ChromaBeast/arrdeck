@@ -19,7 +19,7 @@ val keystoreProperties = Properties().apply {
 val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
 android {
-    namespace = "com.chromabeast.arrdeck"
+    namespace = "com.sheersh.arrdeck"
     // flutter_local_notifications and permission_handler need API 37 to compile against.
     // targetSdk (runtime behaviour) is unchanged.
     compileSdk = 37
@@ -32,7 +32,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.chromabeast.arrdeck"
+        applicationId = "com.sheersh.arrdeck"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

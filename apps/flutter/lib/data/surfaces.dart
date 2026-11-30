@@ -9,9 +9,9 @@ import '../src/rust/api/models.dart';
 import '../ui/nav.dart' show prettySub;
 
 /// Shared with the iOS widget extension (App Groups capability on both targets).
-const kAppGroup = 'group.com.chromabeast.arrdeck';
+const kAppGroup = 'group.com.sheersh.arrdeck';
 const _iosWidget = 'ArrDeckWidget';
-const _androidWidget = 'com.chromabeast.arrdeck.DownloadsWidgetProvider';
+const _androidWidget = 'com.sheersh.arrdeck.DownloadsWidgetProvider';
 const _activityId = 'downloads';
 const _liveKey = 'surfaces.live_activity';
 

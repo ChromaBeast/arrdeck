@@ -160,9 +160,9 @@ class _Sidebar extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-              child: Text('ArrDeck', style: T.label),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 20),
+              child: ArrDeckBrand(),
             ),
             for (var i = 0; i < _tabs.length; i++)
               item(

@@ -13,7 +13,7 @@ import 'store.dart';
 import 'surfaces.dart';
 
 /// Also the BGTaskScheduler identifier (Info.plist and AppDelegate.swift).
-const kRefreshTask = 'com.chromabeast.arrdeck.refresh';
+const kRefreshTask = 'com.sheersh.arrdeck.refresh';
 
 /// One refresh pass: post notifications for new activity, then update the
 /// home-screen widget and Live Activity. Every step is best-effort.

@@ -1,4 +1,4 @@
-package com.chromabeast.arrdeck
+package com.sheersh.arrdeck
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -26,7 +26,7 @@ class WelcomePage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('ArrDeck', style: T.body.copyWith(color: C.accent)),
+                  const ArrDeckBrand(),
                   const SizedBox(height: 12),
                   Text(
                     'Manage your media server from anywhere',
