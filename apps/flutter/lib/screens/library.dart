@@ -126,6 +126,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   trailing: wide
                       ? Row(
                           children: [
+                            const AddTitleButton(),
                             RefreshIcon(onTap: refresh),
                             const SizedBox(width: 8),
                             searchBox,

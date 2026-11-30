@@ -10,12 +10,70 @@ import '../ui/nav.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'library.dart';
+import 'services.dart';
 
 ServiceKind _serviceFor(MediaKind k) => switch (k) {
   MediaKind.series => ServiceKind.sonarr,
   MediaKind.movie => ServiceKind.radarr,
   MediaKind.artist => ServiceKind.lidarr,
 };
+
+/// Media kinds the user can add to, in display order.
+const _kindOrder = [MediaKind.series, MediaKind.movie, MediaKind.artist];
+
+String _kindLabel(MediaKind k) => switch (k) {
+  MediaKind.series => 'TV',
+  MediaKind.movie => 'Movies',
+  MediaKind.artist => 'Music',
+};
+
+/// Opens the search-and-add screen, starting on [kind] when it's configured.
+void openAddTitle(BuildContext context, MediaKind kind) =>
+    openPage(context, SearchPage(kind: kind));
+
+/// The "+" entry point: a square icon button for top bars.
+class AddTitleButton extends ConsumerWidget {
+  const AddTitleButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Tooltip(
+    message: 'Add a title',
+    child: Semantics(
+      button: true,
+      label: 'Add a title',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openAddTitle(context, ref.read(libKindProvider)),
+        child: const Padding(
+          key: Key('add-title'),
+          padding: EdgeInsets.all(8),
+          child: Icon(Icons.add, size: 24, color: C.accent),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The phone floating "+" button.
+class AddTitleFab extends ConsumerWidget {
+  const AddTitleFab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => FloatingActionButton(
+    key: const Key('add-title'),
+    tooltip: 'Add a title',
+    backgroundColor: C.accent,
+    foregroundColor: C.onAccent,
+    elevation: 0,
+    focusElevation: 0,
+    hoverElevation: 0,
+    highlightElevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    onPressed: () => openAddTitle(context, ref.read(libKindProvider)),
+    child: const Icon(Icons.add, size: 28),
+  );
+}
 
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key, required this.kind});
@@ -32,6 +90,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   List<SearchResult>? remote;
   String? error;
   bool loading = false;
+  MediaKind? picked;
 
   @override
   void dispose() {
@@ -39,6 +98,30 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     ctrl.dispose();
     focus.dispose();
     super.dispose();
+  }
+
+  List<MediaKind> get _kinds {
+    final services = ref.read(servicesProvider).value ?? const [];
+    return [
+      for (final k in _kindOrder)
+        if (services.any((s) => s.kind == _serviceFor(k))) k,
+    ];
+  }
+
+  MediaKind get kind {
+    final ks = _kinds;
+    final want = picked ?? widget.kind;
+    return ks.contains(want) || ks.isEmpty ? want : ks.first;
+  }
+
+  void _pick(MediaKind k) {
+    if (k == kind) return;
+    setState(() {
+      picked = k;
+      remote = null;
+      error = null;
+    });
+    if (term.isNotEmpty) _run();
   }
 
   void _changed(String v) {
@@ -53,13 +136,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _run() async {
     final services = ref.read(servicesProvider).value ?? const [];
-    final svc = services
-        .where((s) => s.kind == _serviceFor(widget.kind))
-        .firstOrNull;
+    final svc = services.where((s) => s.kind == _serviceFor(kind)).firstOrNull;
     if (svc == null) {
       setState(
         () => error =
-            'Add ${_serviceFor(widget.kind).name[0].toUpperCase()}${_serviceFor(widget.kind).name.substring(1)} in Services to search for new ${kindNoun(widget.kind)}s.',
+            'Add ${_serviceFor(kind).name[0].toUpperCase()}${_serviceFor(kind).name.substring(1)} in Services to search for new ${kindNoun(kind)}s.',
       );
       return;
     }
@@ -84,7 +165,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       (_) => AddSheet(result: r),
     );
     if (added != null && mounted) {
-      ref.invalidate(libraryProvider(widget.kind));
+      ref.invalidate(libraryProvider(kind));
       toast(context, 'Added ${added.title}');
       Navigator.of(context).pop();
     }
@@ -94,19 +175,27 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final svcName =
-        _serviceFor(widget.kind).name[0].toUpperCase() +
-        _serviceFor(widget.kind).name.substring(1);
+        _serviceFor(kind).name[0].toUpperCase() +
+        _serviceFor(kind).name.substring(1);
     final lib =
-        ref.watch(libraryProvider(widget.kind)).value?.items ??
-        const <MediaItem>[];
+        ref.watch(libraryProvider(kind)).value?.items ?? const <MediaItem>[];
     final mine = term.isEmpty
         ? const <MediaItem>[]
         : lib
               .where((i) => i.title.toLowerCase().contains(term.toLowerCase()))
               .toList();
-    final results = (remote ?? const <SearchResult>[])
-        .where((r) => !r.alreadyAdded)
-        .toList();
+    final results = remote ?? const <SearchResult>[];
+    final kinds = _kinds;
+    final noServices = (ref.watch(servicesProvider).value ?? const []).every(
+      (s) => !_kindOrder.any((k) => _serviceFor(k) == s.kind),
+    );
+    final switcher = kinds.length > 1
+        ? Segmented<MediaKind>(
+            value: kind,
+            onChanged: _pick,
+            options: [for (final k in kinds) (k, _kindLabel(k), null)],
+          )
+        : null;
 
     final field = Container(
       height: 48,
@@ -131,7 +220,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               decoration: InputDecoration(
                 border: InputBorder.none,
                 isCollapsed: true,
-                hintText: 'Search the library or add something new',
+                hintText: 'Search or add a title',
                 hintStyle: T.body.copyWith(color: C.meta),
               ),
             ),
@@ -178,7 +267,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ),
           ),
           const SizedBox(width: 8),
-          Btn('Add', compact: true, onTap: () => _add(r)),
+          if (r.alreadyAdded)
+            const StatusText('In library', C.success)
+          else
+            Btn('Add', compact: true, onTap: () => _add(r)),
         ],
       ),
     );
@@ -190,7 +282,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           children: [
             if (wide) ...[
               Text(
-                'Add ${kindNoun(widget.kind)}',
+                'Add ${kindNoun(kind)}',
                 style: T.title.copyWith(color: C.secondary),
               ),
               const SizedBox(height: 16),
@@ -215,6 +307,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: BackLink('Library'),
+                ),
+              ),
+            if (switcher != null) ...[const SizedBox(height: 12), switcher],
+            if (noServices)
+              CenterMessage(
+                'No services to add to',
+                body: 'Connect Sonarr, Radarr or Lidarr to search for shows, movies and music.',
+                action: Btn(
+                  'Add a service',
+                  kind: BtnKind.primary,
+                  compact: true,
+                  onTap: () => openPage(context, const ServicesPage()),
                 ),
               ),
             if (mine.isNotEmpty) ...[
