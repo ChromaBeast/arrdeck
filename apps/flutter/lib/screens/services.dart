@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/kinds.dart';
 import '../data/providers.dart';
@@ -9,6 +10,15 @@ import '../ui/nav.dart';
 import '../ui/notify_panel.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
+
+final _privacyPolicyUrl = Uri.parse(
+  'https://arrdeck.sheershjaiswal.in/privacy',
+);
+
+/// Opens the privacy policy in the external browser.
+Future<void> openPrivacyPolicy() async {
+  await launchUrl(_privacyPolicyUrl, mode: LaunchMode.externalApplication);
+}
 
 class WelcomePage extends ConsumerWidget {
   const WelcomePage({super.key});
@@ -79,6 +89,14 @@ class WelcomePage extends ConsumerWidget {
                     'API keys and passwords stay on this device.',
                     style: T.meta,
                     textAlign: TextAlign.center,
+                  ),
+                  Center(
+                    child: Btn(
+                      'Privacy policy',
+                      kind: BtnKind.text,
+                      compact: true,
+                      onTap: openPrivacyPolicy,
+                    ),
                   ),
                   Center(
                     child: Btn(
@@ -481,6 +499,21 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
       children: [
         if (services.isNotEmpty)
           RowList(children: [for (final s in services) row(s)]),
+        const SizedBox(height: 16),
+        RowList(
+          children: [
+            Tappable(
+              onTap: openPrivacyPolicy,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Privacy policy', style: T.row)),
+                  const Icon(Icons.open_in_new, size: 18, color: C.secondary),
+                ],
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 16),
         GestureDetector(
           onTap: () => wide
