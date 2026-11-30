@@ -12,9 +12,14 @@ abstract class ServiceStore {
 
 class SecureServiceStore implements ServiceStore {
   static const _key = 'services.v1';
+  static const _migratedKey = 'services.v1.first_unlock';
+
   // Unsigned macOS debug builds have no keychain access group, so use the file-based keychain.
+  // On iOS the background refresh (notifications, widgets) runs while the phone may be
+  // locked, so items stay readable after the first unlock.
   final _storage = const FlutterSecureStorage(
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
   );
 
   @override
@@ -22,10 +27,18 @@ class SecureServiceStore implements ServiceStore {
     try {
       final raw = await _storage.read(key: _key);
       if (raw == null) return [];
-      return [
+      final list = [
         for (final j in jsonDecode(raw) as List)
           _fromJson(j as Map<String, dynamic>),
       ];
+      // Items saved by older builds used "when unlocked"; rewrite once to move them over.
+      try {
+        if (await _storage.read(key: _migratedKey) == null) {
+          await save(list);
+          await _storage.write(key: _migratedKey, value: '1');
+        }
+      } catch (_) {}
+      return list;
     } catch (_) {
       return [];
     }

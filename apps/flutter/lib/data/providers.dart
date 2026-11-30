@@ -150,6 +150,27 @@ final calendarProvider = FutureProvider.autoDispose
           .calendar(start, start.add(const Duration(days: 7)));
     });
 
+/// Whether at least one service of [kind] is configured.
+final hasKindProvider = Provider.autoDispose.family<bool, ServiceKind>((
+  ref,
+  kind,
+) {
+  final list = ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+  return list.any((s) => s.kind == kind);
+});
+
+final indexersProvider = FutureProvider.autoDispose<IndexersResponse>((ref) {
+  ref.watch(servicesProvider);
+  return ref.watch(backendProvider).indexers();
+});
+
+/// Requests refresh every 30 s while visible (they change when other people ask for things).
+final requestsProvider = StreamProvider.autoDispose<RequestsResponse>((ref) {
+  final b = ref.watch(backendProvider);
+  ref.watch(servicesProvider);
+  return _poll(ref, b.requests, every: const Duration(seconds: 30));
+});
+
 /// Number of problems across services and the queue, for the sidebar.
 final problemCountProvider = Provider.autoDispose<int>((ref) {
   final d = ref.watch(dashboardProvider).value;

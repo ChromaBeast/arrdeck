@@ -16,6 +16,8 @@ pub enum ServiceKind {
     Qbittorrent,
     Sabnzbd,
     Jellyfin,
+    Prowlarr,
+    Jellyseerr,
 }
 
 impl ServiceKind {
@@ -27,6 +29,8 @@ impl ServiceKind {
             Self::Qbittorrent => "qBittorrent",
             Self::Sabnzbd => "SABnzbd",
             Self::Jellyfin => "Jellyfin",
+            Self::Prowlarr => "Prowlarr",
+            Self::Jellyseerr => "Jellyseerr",
         }
     }
 
@@ -51,7 +55,7 @@ pub struct ServiceConfig {
     pub name: String,
     /// e.g. `http://192.168.1.10:8989` or `https://home.example.com/sonarr`.
     pub base_url: String,
-    /// *arr, SABnzbd: API key. Jellyfin: API key or access token.
+    /// *arr, Prowlarr, Jellyseerr, SABnzbd: API key. Jellyfin: API key or access token.
     #[serde(default)]
     pub api_key: Option<String>,
     /// qBittorrent only. Leave empty if the WebUI bypasses auth for your network.
@@ -448,4 +452,158 @@ pub enum RemoteCommand {
     PlayPause,
     Stop,
     Seek { position_secs: u64 },
+}
+
+// ---------------------------------------------------------------------------
+// Indexers (Prowlarr)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct Indexer {
+    /// `<service_id>:<native_id>`.
+    pub id: String,
+    pub service_id: String,
+    pub native_id: i64,
+    pub name: String,
+    pub protocol: Option<TransferProtocol>,
+    pub enabled: bool,
+    /// "public", "semiPrivate" or "private".
+    pub privacy: String,
+    pub priority: i32,
+    /// Set while Prowlarr has paused the indexer after repeated failures.
+    pub disabled_until: Option<i64>,
+    pub last_failure: Option<i64>,
+    pub queries: u32,
+    pub grabs: u32,
+    pub failed_queries: u32,
+    pub avg_response_ms: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct IndexersResponse {
+    pub indexers: Vec<Indexer>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+/// Result of testing one indexer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct IndexerTest {
+    /// Same as [`Indexer::id`].
+    pub indexer_id: String,
+    pub ok: bool,
+    pub message: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Requests (Jellyseerr / Overseerr)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum RequestStatus {
+    Pending,
+    Approved,
+    Declined,
+    Failed,
+    Completed,
+}
+
+/// Where a title stands in the media server, as Jellyseerr sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum Availability {
+    Unknown,
+    /// Requested, waiting for approval.
+    Pending,
+    /// Approved and being downloaded.
+    Processing,
+    Partial,
+    Available,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct MediaRequest {
+    /// `<service_id>:<native_id>`.
+    pub id: String,
+    pub service_id: String,
+    pub native_id: i64,
+    /// Series or Movie.
+    pub kind: MediaKind,
+    pub tmdb_id: i64,
+    pub title: String,
+    pub year: Option<i32>,
+    pub poster_url: Option<String>,
+    pub status: RequestStatus,
+    pub availability: Availability,
+    pub requested_by: String,
+    pub requested_at: Option<i64>,
+    /// Requested seasons (TV only; empty for movies).
+    pub seasons: Vec<i32>,
+    pub is_4k: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct RequestsResponse {
+    pub requests: Vec<MediaRequest>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+/// A movie or show found through Jellyseerr's search, ready to request.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct DiscoverItem {
+    pub service_id: String,
+    /// Series or Movie.
+    pub kind: MediaKind,
+    pub tmdb_id: i64,
+    pub title: String,
+    pub year: Option<i32>,
+    pub overview: Option<String>,
+    pub poster_url: Option<String>,
+    pub availability: Availability,
+}
+
+// ---------------------------------------------------------------------------
+// Activity (for grab / import notifications)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum ActivityKind {
+    Grabbed,
+    Imported,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ActivityEvent {
+    /// `<service_id>:h<history id>`, stable across calls.
+    pub id: String,
+    pub service_id: String,
+    pub kind: ActivityKind,
+    pub media_kind: MediaKind,
+    /// Series, movie or artist name (or the release name if unknown).
+    pub title: String,
+    /// "S02E03 · Who Is Alive?", year, or album title.
+    pub subtitle: Option<String>,
+    pub quality: Option<String>,
+    pub at: i64,
+    pub poster_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ActivityResponse {
+    /// Oldest first.
+    pub events: Vec<ActivityEvent>,
+    pub errors: Vec<ServiceFailure>,
 }

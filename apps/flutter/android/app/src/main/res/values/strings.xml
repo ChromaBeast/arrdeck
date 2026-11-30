@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ArrDeck</string>
+    <string name="widget_loading">Loading downloads…</string>
+    <string name="widget_description">Active downloads, speed and the next release</string>
+</resources>

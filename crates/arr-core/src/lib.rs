@@ -1,6 +1,6 @@
 //! ArrDeck core.
 //!
-//! One async API over Sonarr, Radarr, Lidarr, qBittorrent, SABnzbd and Jellyfin:
+//! One async API over Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, SABnzbd, Jellyfin and Jellyseerr:
 //!
 //! * [`ArrDeck::library`]: TV, movies and music from every *arr service, merged.
 //! * [`ArrDeck::queue`]: every download, with download-client rows matched to the
@@ -20,8 +20,10 @@ mod http;
 mod jellyfin;
 mod json;
 mod model;
+mod prowlarr;
 mod qbit;
 mod sab;
+mod seerr;
 
 #[cfg(feature = "ffi")]
 mod ffi;

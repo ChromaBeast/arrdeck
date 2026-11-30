@@ -5,11 +5,12 @@
 use flutter_rust_bridge::frb;
 
 pub use arr_core::{
-    AddContext, AddRequest, ArrLink, CalendarEntry, CalendarResponse, DashboardResponse,
-    DownloaderLink, Episode, LibraryResponse, LibraryStats, MediaItem, MediaKind, MediaTrack,
-    NowPlaying, PlaybackInfo, Profile, QueueItem, QueueResponse, QueueStatus, Release,
-    RemoteCommand, RootFolder, SearchResult, ServiceConfig, ServiceFailure, ServiceInfo,
-    ServiceKind, TrackKind, TransferProtocol,
+    ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest, ArrLink, Availability,
+    CalendarEntry, CalendarResponse, DashboardResponse, DiscoverItem, DownloaderLink, Episode,
+    Indexer, IndexerTest, IndexersResponse, LibraryResponse, LibraryStats, MediaItem, MediaKind,
+    MediaRequest, MediaTrack, NowPlaying, PlaybackInfo, Profile, QueueItem, QueueResponse,
+    QueueStatus, Release, RemoteCommand, RequestStatus, RequestsResponse, RootFolder, SearchResult,
+    ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind, TransferProtocol,
 };
 
 #[frb(mirror(ServiceKind))]
@@ -20,6 +21,8 @@ pub enum _ServiceKind {
     Qbittorrent,
     Sabnzbd,
     Jellyfin,
+    Prowlarr,
+    Jellyseerr,
 }
 
 #[frb(mirror(ServiceConfig))]
@@ -304,4 +307,115 @@ pub enum _RemoteCommand {
     PlayPause,
     Stop,
     Seek { position_secs: u64 },
+}
+
+#[frb(mirror(Indexer))]
+pub struct _Indexer {
+    pub id: String,
+    pub service_id: String,
+    pub native_id: i64,
+    pub name: String,
+    pub protocol: Option<TransferProtocol>,
+    pub enabled: bool,
+    pub privacy: String,
+    pub priority: i32,
+    pub disabled_until: Option<i64>,
+    pub last_failure: Option<i64>,
+    pub queries: u32,
+    pub grabs: u32,
+    pub failed_queries: u32,
+    pub avg_response_ms: Option<u32>,
+}
+
+#[frb(mirror(IndexersResponse))]
+pub struct _IndexersResponse {
+    pub indexers: Vec<Indexer>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+#[frb(mirror(IndexerTest))]
+pub struct _IndexerTest {
+    pub indexer_id: String,
+    pub ok: bool,
+    pub message: Option<String>,
+}
+
+#[frb(mirror(RequestStatus))]
+pub enum _RequestStatus {
+    Pending,
+    Approved,
+    Declined,
+    Failed,
+    Completed,
+}
+
+#[frb(mirror(Availability))]
+pub enum _Availability {
+    Unknown,
+    Pending,
+    Processing,
+    Partial,
+    Available,
+}
+
+#[frb(mirror(MediaRequest))]
+pub struct _MediaRequest {
+    pub id: String,
+    pub service_id: String,
+    pub native_id: i64,
+    pub kind: MediaKind,
+    pub tmdb_id: i64,
+    pub title: String,
+    pub year: Option<i32>,
+    pub poster_url: Option<String>,
+    pub status: RequestStatus,
+    pub availability: Availability,
+    pub requested_by: String,
+    pub requested_at: Option<i64>,
+    pub seasons: Vec<i32>,
+    pub is_4k: bool,
+}
+
+#[frb(mirror(RequestsResponse))]
+pub struct _RequestsResponse {
+    pub requests: Vec<MediaRequest>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+#[frb(mirror(DiscoverItem))]
+pub struct _DiscoverItem {
+    pub service_id: String,
+    pub kind: MediaKind,
+    pub tmdb_id: i64,
+    pub title: String,
+    pub year: Option<i32>,
+    pub overview: Option<String>,
+    pub poster_url: Option<String>,
+    pub availability: Availability,
+}
+
+#[frb(mirror(ActivityKind))]
+pub enum _ActivityKind {
+    Grabbed,
+    Imported,
+    Failed,
+}
+
+#[frb(mirror(ActivityEvent))]
+pub struct _ActivityEvent {
+    pub id: String,
+    pub service_id: String,
+    pub kind: ActivityKind,
+    pub media_kind: MediaKind,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub quality: Option<String>,
+    pub at: i64,
+    pub poster_url: Option<String>,
+}
+
+#[frb(mirror(ActivityResponse))]
+pub struct _ActivityResponse {
+    pub events: Vec<ActivityEvent>,
+    pub errors: Vec<ServiceFailure>,
 }

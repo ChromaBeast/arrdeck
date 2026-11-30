@@ -7,6 +7,7 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/notify_panel.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
 
@@ -527,6 +528,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
               const PageTitle('Services'),
               const SizedBox(height: 16),
               list,
+              const NotifyPanel(),
               const VersionRow(),
             ],
           ),
@@ -546,7 +548,9 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
             children: [
               SizedBox(
                 width: 300,
-                child: Column(children: [list, const VersionRow()]),
+                child: Column(
+                  children: [list, const NotifyPanel(), const VersionRow()],
+                ),
               ),
               const SizedBox(width: 24),
               Expanded(

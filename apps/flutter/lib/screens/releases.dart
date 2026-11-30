@@ -157,7 +157,7 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
             RowList(
               children: [
                 for (var i = 0; i < shown.length; i++)
-                  _ReleaseRow(
+                  ReleaseRow(
                     r: shown[i],
                     primary: i == firstGood,
                     busy: grabbing.contains(shown[i].guid),
@@ -172,8 +172,10 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
   }
 }
 
-class _ReleaseRow extends StatelessWidget {
-  const _ReleaseRow({
+/// One release with its quality, size, source and a Grab button.
+class ReleaseRow extends StatelessWidget {
+  const ReleaseRow({
+    super.key,
     required this.r,
     required this.primary,
     required this.busy,
@@ -209,7 +211,10 @@ class _ReleaseRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${r.quality}, ${fmtSize(r.sizeBytes.toInt())}',
+                  [
+                    r.quality,
+                    fmtSize(r.sizeBytes.toInt()),
+                  ].where((s) => s.isNotEmpty).join(', '),
                   style: T.sec.copyWith(fontSize: 13),
                 ),
                 Text(bits, style: T.meta),

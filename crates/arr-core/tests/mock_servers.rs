@@ -414,3 +414,262 @@ async fn test_connection_reports_a_summary() {
     assert_eq!(info.version, "4.0.11");
     assert_eq!(info.summary.as_deref(), Some("1 series"));
 }
+
+#[tokio::test]
+async fn prowlarr_indexers_toggle_test_and_search() {
+    let s = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/indexer"))
+        .and(header("X-Api-Key", "key"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"id": 2, "name": "Zeta", "enable": true, "protocol": "usenet", "privacy": "private", "priority": 25},
+            {"id": 1, "name": "Alpha", "enable": false, "protocol": "torrent", "privacy": "public", "priority": 10}
+        ])))
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/indexerstatus"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"indexerId": 2, "disabledTill": "2999-01-01T00:00:00Z", "mostRecentFailure": "2024-01-02T03:04:05Z"}
+        ])))
+        .mount(&s)
+        .await;
+    // Stats failing must not break the list.
+    Mock::given(method("GET"))
+        .and(path("/api/v1/indexerstats"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/indexer/1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"id": 1, "name": "Alpha", "enable": false, "fields": [{"name": "baseUrl"}]}),
+        ))
+        .mount(&s)
+        .await;
+    Mock::given(method("PUT"))
+        .and(path("/api/v1/indexer/1"))
+        .and(body_string_contains("\"enable\":true"))
+        .and(body_string_contains("baseUrl"))
+        .respond_with(ResponseTemplate::new(202).set_body_json(json!({"id": 1})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/indexer/testall"))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!([
+            {"id": 1, "isValid": true, "validationFailures": []},
+            {"id": 2, "isValid": false, "validationFailures": [{"errorMessage": "Unable to connect"}]}
+        ])))
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/search"))
+        .and(query_param("query", "night owl"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"guid": "old", "indexerId": 2, "title": "Night.Owl.2019", "size": 100, "protocol": "usenet",
+             "indexer": "Zeta", "ageHours": 900.5, "categories": [{"id": 2000, "name": "Movies"}]},
+            {"guid": "new", "indexerId": 1, "title": "Night.Owl.2024", "size": 200, "protocol": "torrent",
+             "indexer": "Alpha", "age": 1, "seeders": 12, "categories": [{"id": 5000, "name": "TV/HD"}]}
+        ])))
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/search"))
+        .and(body_string_contains("\"guid\":\"new\""))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&s)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("prowlarr", ServiceKind::Prowlarr, &s.uri())])
+        .unwrap();
+
+    let res = deck.indexers().await;
+    assert!(res.errors.is_empty(), "{:?}", res.errors);
+    let names: Vec<_> = res.indexers.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, ["Alpha", "Zeta"], "sorted by priority");
+    let zeta = &res.indexers[1];
+    assert_eq!(zeta.protocol, Some(TransferProtocol::Usenet));
+    assert!(zeta.disabled_until.is_some());
+    assert_eq!(zeta.last_failure, Some(1_704_164_645));
+    assert_eq!(zeta.queries, 0);
+
+    deck.set_indexer_enabled(&res.indexers[0], true)
+        .await
+        .unwrap();
+
+    let tests = deck.test_indexers("prowlarr").await.unwrap();
+    assert_eq!(tests.len(), 2);
+    assert!(tests[0].ok);
+    assert_eq!(tests[1].indexer_id, "prowlarr:2");
+    assert_eq!(tests[1].message.as_deref(), Some("Unable to connect"));
+
+    let found = deck
+        .indexer_search("prowlarr", " night owl ")
+        .await
+        .unwrap();
+    assert_eq!(found[0].guid, "new", "newest first");
+    assert_eq!(found[0].quality, "TV/HD");
+    assert_eq!(found[0].age_hours, 24);
+    assert_eq!(found[0].seeders, Some(12));
+    assert_eq!(found[1].age_hours, 900);
+    deck.grab(&found[0]).await.unwrap();
+}
+
+#[tokio::test]
+async fn jellyseerr_requests_discover_and_actions() {
+    let s = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/request"))
+        .and(header("X-Api-Key", "key"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "pageInfo": {"results": 3},
+            "results": [
+                {"id": 10, "status": 2, "type": "movie", "createdAt": "2024-01-03T00:00:00.000Z",
+                 "media": {"tmdbId": 550, "mediaType": "movie", "status": 3},
+                 "requestedBy": {"displayName": "Riley"}, "is4k": false},
+                {"id": 11, "status": 1, "type": "tv", "createdAt": "2024-01-01T00:00:00.000Z",
+                 "media": {"tmdbId": 1399, "mediaType": "tv", "status": 2},
+                 "seasons": [{"seasonNumber": 1}, {"seasonNumber": 2}],
+                 "requestedBy": {"username": "sam"}, "is4k": true},
+                {"id": 12, "status": 5, "type": "movie", "createdAt": "2023-12-01T00:00:00.000Z",
+                 "media": {"tmdbId": 999, "mediaType": "movie", "status": 5},
+                 "requestedBy": {}}
+            ]
+        })))
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/movie/550"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"id": 550, "title": "Night Owl", "releaseDate": "1999-10-15", "posterPath": "/p.jpg"}),
+        ))
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/tv/1399"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"id": 1399, "name": "Harbor Lights", "firstAirDate": "2011-04-17"}),
+        ))
+        .mount(&s)
+        .await;
+    // Movie 999 has no details mock: the request still shows, with a fallback title.
+    Mock::given(method("POST"))
+        .and(path("/api/v1/request/11/approve"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/request/10/decline"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/api/v1/request/12"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/search"))
+        .and(query_param("query", "night owl"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "results": [
+                {"id": 550, "mediaType": "movie", "title": "Night Owl", "releaseDate": "1999-10-15",
+                 "mediaInfo": {"status": 5}},
+                {"id": 7, "mediaType": "person", "name": "Someone"},
+                {"id": 8, "mediaType": "tv", "name": "Night Owls", "firstAirDate": "", "posterPath": "/x.jpg"}
+            ]
+        })))
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/request"))
+        .and(body_string_contains("\"mediaType\":\"tv\""))
+        .and(body_string_contains("\"seasons\":\"all\""))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": 13})))
+        .expect(1)
+        .mount(&s)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &s.uri())])
+        .unwrap();
+
+    let res = deck.requests().await;
+    assert!(res.errors.is_empty(), "{:?}", res.errors);
+    let ids: Vec<_> = res.requests.iter().map(|r| r.native_id).collect();
+    assert_eq!(ids, [11, 10, 12], "pending first, then newest");
+    let tv = &res.requests[0];
+    assert_eq!(tv.title, "Harbor Lights");
+    assert_eq!(tv.kind, MediaKind::Series);
+    assert_eq!(tv.status, RequestStatus::Pending);
+    assert_eq!(tv.availability, Availability::Pending);
+    assert_eq!(tv.seasons, [1, 2]);
+    assert_eq!(tv.requested_by, "sam");
+    assert!(tv.is_4k);
+    let movie = &res.requests[1];
+    assert_eq!(movie.title, "Night Owl");
+    assert_eq!(movie.year, Some(1999));
+    assert_eq!(
+        movie.poster_url.as_deref(),
+        Some("https://image.tmdb.org/t/p/w342/p.jpg")
+    );
+    assert_eq!(movie.availability, Availability::Processing);
+    assert_eq!(res.requests[2].title, "TMDB 999");
+    assert_eq!(res.requests[2].status, RequestStatus::Completed);
+
+    deck.approve_request(tv).await.unwrap();
+    deck.decline_request(movie).await.unwrap();
+    deck.delete_request(&res.requests[2]).await.unwrap();
+
+    let found = deck.discover("seerr", "night owl").await.unwrap();
+    assert_eq!(found.len(), 2, "people are skipped");
+    assert_eq!(found[0].availability, Availability::Available);
+    assert_eq!(found[1].year, None);
+    deck.request_media(&found[1]).await.unwrap();
+}
+
+#[tokio::test]
+async fn activity_reports_grabs_imports_and_failures_after_since() {
+    let s = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/history/since"))
+        .and(query_param("date", "2024-01-01T00:00:00Z"))
+        .and(query_param("includeSeries", "true"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"id": 3, "eventType": "downloadFolderImported", "date": "2024-01-01T02:00:00Z",
+             "sourceTitle": "Severance.S02E03", "quality": {"quality": {"name": "WEBDL-1080p"}},
+             "series": {"title": "Severance", "images": [{"coverType": "poster", "remoteUrl": "https://img/p.jpg"}]},
+             "episode": {"seasonNumber": 2, "episodeNumber": 3, "title": "Who Is Alive?"}},
+            {"id": 2, "eventType": "grabbed", "date": "2024-01-01T01:00:00Z", "sourceTitle": "Unknown.Release"},
+            {"id": 4, "eventType": "episodeFileRenamed", "date": "2024-01-01T03:00:00Z"},
+            {"id": 5, "eventType": "downloadFailed", "date": "2024-01-01T00:00:00Z", "sourceTitle": "At.Since"}
+        ])))
+        .mount(&s)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("sonarr", ServiceKind::Sonarr, &s.uri())])
+        .unwrap();
+    let res = deck.activity(1_704_067_200).await;
+    assert!(res.errors.is_empty(), "{:?}", res.errors);
+    assert_eq!(
+        res.events.len(),
+        2,
+        "renames and events at `since` are dropped"
+    );
+    assert_eq!(res.events[0].kind, ActivityKind::Grabbed);
+    assert_eq!(res.events[0].title, "Unknown.Release");
+    let imp = &res.events[1];
+    assert_eq!(imp.id, "sonarr:h3");
+    assert_eq!(imp.kind, ActivityKind::Imported);
+    assert_eq!(imp.title, "Severance");
+    assert_eq!(imp.subtitle.as_deref(), Some("S02E03 · Who Is Alive?"));
+    assert_eq!(imp.quality.as_deref(), Some("WEBDL-1080p"));
+    assert_eq!(imp.poster_url.as_deref(), Some("https://img/p.jpg"));
+}

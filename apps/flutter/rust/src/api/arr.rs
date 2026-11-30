@@ -126,3 +126,55 @@ pub async fn remote_control(
 ) -> Result<(), ApiError> {
     Ok(run(async move { DECK.remote_control(&service_id, &session_id, command).await }).await?)
 }
+
+// -- Prowlarr ---------------------------------------------------------------
+
+pub async fn indexers() -> IndexersResponse {
+    run(DECK.indexers()).await
+}
+
+pub async fn set_indexer_enabled(indexer: Indexer, enabled: bool) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.set_indexer_enabled(&indexer, enabled).await }).await?)
+}
+
+pub async fn test_indexers(service_id: String) -> Result<Vec<IndexerTest>, ApiError> {
+    Ok(run(async move { DECK.test_indexers(&service_id).await }).await?)
+}
+
+/// Manual search across a Prowlarr's indexers; grab results with [`grab`].
+pub async fn indexer_search(service_id: String, term: String) -> Result<Vec<Release>, ApiError> {
+    Ok(run(async move { DECK.indexer_search(&service_id, &term).await }).await?)
+}
+
+// -- Jellyseerr -------------------------------------------------------------
+
+pub async fn requests() -> RequestsResponse {
+    run(DECK.requests()).await
+}
+
+pub async fn approve_request(request: MediaRequest) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.approve_request(&request).await }).await?)
+}
+
+pub async fn decline_request(request: MediaRequest) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.decline_request(&request).await }).await?)
+}
+
+pub async fn delete_request(request: MediaRequest) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.delete_request(&request).await }).await?)
+}
+
+pub async fn discover(service_id: String, term: String) -> Result<Vec<DiscoverItem>, ApiError> {
+    Ok(run(async move { DECK.discover(&service_id, &term).await }).await?)
+}
+
+pub async fn request_media(item: DiscoverItem) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.request_media(&item).await }).await?)
+}
+
+// -- Activity ---------------------------------------------------------------
+
+/// Grabs, imports and failures after `since` (Unix seconds), oldest first.
+pub async fn activity(since: i64) -> ActivityResponse {
+    run(DECK.activity(since)).await
+}

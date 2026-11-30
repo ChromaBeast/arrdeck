@@ -13,6 +13,7 @@ import 'dart:ui' show ImageByteFormat;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 final _shotKey = GlobalKey();
@@ -24,6 +25,7 @@ class DemoOn extends DemoMode {
 
 Future<void> loadFont() async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   final bytes = File('assets/fonts/SchibstedGrotesk.ttf').readAsBytesSync();
   final loader = FontLoader(kFont)
     ..addFont(Future.value(ByteData.sublistView(bytes)));

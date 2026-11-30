@@ -8,7 +8,9 @@ import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
+import 'indexers.dart';
 import 'remote.dart';
+import 'requests.dart';
 import 'services.dart';
 
 class OverviewPage extends ConsumerWidget {
@@ -109,7 +111,100 @@ class OverviewPage extends ConsumerWidget {
       ],
     );
 
+    final hasSeerr = ref.watch(hasKindProvider(ServiceKind.jellyseerr));
+    final hasProwlarr = ref.watch(hasKindProvider(ServiceKind.prowlarr));
+
+    Widget requests() {
+      final res = ref.watch(requestsProvider);
+      final pending = (res.value?.requests ?? const <MediaRequest>[])
+          .where((r) => r.status == RequestStatus.pending)
+          .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            'Requests',
+            trailing: 'All requests',
+            onTrailing: () => openPage(context, const RequestsPage()),
+          ),
+          if (res.isLoading && !res.hasValue)
+            const SizedBox(height: 40)
+          else if (pending.isEmpty)
+            Panel(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Nothing waiting for approval.', style: T.sec),
+              ),
+            )
+          else
+            RowList(
+              children: [
+                for (final r in pending.take(3))
+                  RequestRow(
+                    request: r,
+                    onApprove: () =>
+                        actOnRequest(context, ref, r, approve: true),
+                    onDecline: () =>
+                        actOnRequest(context, ref, r, approve: false),
+                  ),
+              ],
+            ),
+        ],
+      );
+    }
+
+    Widget indexers() {
+      final list = ref.watch(indexersProvider).value?.indexers;
+      final on = list?.where((i) => i.enabled).length ?? 0;
+      final failing = list?.where((i) => i.disabledUntil != null).length ?? 0;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader('Indexers'),
+          RowList(
+            children: [
+              Tappable(
+                onTap: () => openPage(context, const IndexersPage()),
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            list == null
+                                ? 'Prowlarr'
+                                : '$on of ${list.length} indexers enabled',
+                            style: T.row,
+                          ),
+                          if (list != null)
+                            failing > 0
+                                ? StatusText(
+                                    '${pluralize(failing, 'indexer')} paused after failures',
+                                    C.warning,
+                                  )
+                                : const StatusText('All working', C.success),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: C.secondary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     Future<void> refresh() async {
+      if (hasSeerr) ref.invalidate(requestsProvider);
+      if (hasProwlarr) ref.invalidate(indexersProvider);
       await Future.wait([
         ref.refresh(dashboardProvider.future),
         ref.refresh(queueProvider.future),
@@ -165,13 +260,23 @@ class OverviewPage extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 3, child: downloads()),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [downloads(), if (hasSeerr) requests()],
+                ),
+              ),
               const SizedBox(width: 32),
               Expanded(
                 flex: 2,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [nowPlaying(), upcoming()],
+                  children: [
+                    nowPlaying(),
+                    upcoming(),
+                    if (hasProwlarr) indexers(),
+                  ],
                 ),
               ),
             ],
@@ -179,7 +284,9 @@ class OverviewPage extends ConsumerWidget {
         else ...[
           downloads(),
           nowPlaying(),
+          if (hasSeerr) requests(),
           upcoming(),
+          if (hasProwlarr) indexers(),
         ],
       ],
     );

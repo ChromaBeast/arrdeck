@@ -5,10 +5,13 @@ import '../data/providers.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/widgets.dart';
+import '../src/rust/api/models.dart';
 import 'calendar.dart';
+import 'indexers.dart';
 import 'library.dart';
 import 'overview.dart';
 import 'queue.dart';
+import 'requests.dart';
 import 'services.dart';
 
 const _tabs = [
@@ -173,6 +176,30 @@ class _Sidebar extends ConsumerWidget {
                 trailing: i == 1 && (active ?? 0) > 0
                     ? Text('$active', style: T.meta)
                     : null,
+              ),
+            if (ref.watch(hasKindProvider(ServiceKind.jellyseerr)))
+              item(
+                'Requests',
+                Icons.inbox_outlined,
+                false,
+                () => openPage(context, const RequestsPage()),
+                trailing: Consumer(
+                  builder: (_, ref, _) {
+                    final n =
+                        (ref.watch(requestsProvider).value?.requests ??
+                                const <MediaRequest>[])
+                            .where((r) => r.status == RequestStatus.pending)
+                            .length;
+                    return n > 0 ? Text('$n', style: T.meta) : const SizedBox();
+                  },
+                ),
+              ),
+            if (ref.watch(hasKindProvider(ServiceKind.prowlarr)))
+              item(
+                'Indexers',
+                Icons.travel_explore_outlined,
+                false,
+                () => openPage(context, const IndexersPage()),
               ),
             const Spacer(),
             item(

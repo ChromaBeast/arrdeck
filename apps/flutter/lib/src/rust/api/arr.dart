@@ -106,6 +106,54 @@ Future<void> remoteControl({
   command: command,
 );
 
+Future<IndexersResponse> indexers() =>
+    RustLib.instance.api.crateApiArrIndexers();
+
+Future<void> setIndexerEnabled({
+  required Indexer indexer,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiArrSetIndexerEnabled(
+  indexer: indexer,
+  enabled: enabled,
+);
+
+Future<List<IndexerTest>> testIndexers({required String serviceId}) =>
+    RustLib.instance.api.crateApiArrTestIndexers(serviceId: serviceId);
+
+/// Manual search across a Prowlarr's indexers; grab results with [`grab`].
+Future<List<Release>> indexerSearch({
+  required String serviceId,
+  required String term,
+}) => RustLib.instance.api.crateApiArrIndexerSearch(
+  serviceId: serviceId,
+  term: term,
+);
+
+Future<RequestsResponse> requests() =>
+    RustLib.instance.api.crateApiArrRequests();
+
+Future<void> approveRequest({required MediaRequest request}) =>
+    RustLib.instance.api.crateApiArrApproveRequest(request: request);
+
+Future<void> declineRequest({required MediaRequest request}) =>
+    RustLib.instance.api.crateApiArrDeclineRequest(request: request);
+
+Future<void> deleteRequest({required MediaRequest request}) =>
+    RustLib.instance.api.crateApiArrDeleteRequest(request: request);
+
+Future<List<DiscoverItem>> discover({
+  required String serviceId,
+  required String term,
+}) =>
+    RustLib.instance.api.crateApiArrDiscover(serviceId: serviceId, term: term);
+
+Future<void> requestMedia({required DiscoverItem item}) =>
+    RustLib.instance.api.crateApiArrRequestMedia(item: item);
+
+/// Grabs, imports and failures after `since` (Unix seconds), oldest first.
+Future<ActivityResponse> activity({required PlatformInt64 since}) =>
+    RustLib.instance.api.crateApiArrActivity(since: since);
+
 /// Thrown in Dart; `message` is written to be shown to the user as-is.
 class ApiError implements FrbException {
   final String message;
