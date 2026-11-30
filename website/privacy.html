@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · ArrDeck</title>
+  <meta name="description" content="ArrDeck collects no data. It talks only to the media servers you configure.">
+  <meta name="theme-color" content="#17181a">
+  <link rel="canonical" href="https://arrdeck.sheershjaiswal.in/privacy">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk.woff" as="font" type="font/woff" crossorigin>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ArrDeck: one remote for your media servers">
+  <meta property="og:description" content="A native app for Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr, Jellyfin, qBittorrent and SABnzbd.">
+  <meta property="og:url" content="https://arrdeck.sheershjaiswal.in/">
+  <meta property="og:image" content="https://arrdeck.sheershjaiswal.in/assets/icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="ArrDeck home"><img src="/assets/logo.svg" alt="" width="28" height="28">ArrDeck</a>
+      <div class="nav-right">
+        <nav class="links" id="links" aria-label="Main">
+          <a href="/#features">Features</a>
+          <a href="/#screens">Screens</a>
+          <a href="/privacy">Privacy</a>
+          <a href="https://github.com/ChromaBeast/arrdeck">GitHub</a>
+          <a class="btn primary small" href="/#download">Download</a>
+        </nav>
+        <a class="btn primary small nav-dl" href="/#download">Download</a>
+        <button class="menu" type="button" aria-controls="links" aria-expanded="false" aria-label="Open menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="wrap doc">
+        <h1>ArrDeck Privacy Policy</h1>
+        <p><em>Last updated: 30 November 2026</em></p>
+        <p>ArrDeck is a remote control for media servers that you run yourself, such as Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr, Jellyfin, qBittorrent and SABnzbd. This policy explains what happens to your data when you use the app.</p>
+        <h2>What we collect</h2>
+        <p>Nothing. ArrDeck has no account system, no analytics, no advertising and no crash reporting. The developer does not run a server for ArrDeck and does not receive any data from the app.</p>
+        <h2>What stays on your device</h2>
+        <ul>
+        <li><strong>Server details.</strong> The addresses, API keys, usernames and passwords you enter for your services are stored on your device in the platform's secure storage (Android Keystore-backed encrypted storage, iOS Keychain).</li>
+        <li><strong>App settings and cached data.</strong> Preferences, notification history and the data shown in widgets are stored locally on the device.</li>
+        </ul>
+        <p>Uninstalling the app deletes all of this. You can also remove a service at any time from the Services screen.</p>
+        <h2>Where the app connects</h2>
+        <ul>
+        <li><strong>Your own servers.</strong> ArrDeck sends requests only to the server addresses you enter, to show and manage your libraries, downloads, indexers and requests.</li>
+        <li><strong>Artwork hosts.</strong> Posters and backgrounds may load directly from the image hosts your servers point to, such as TheTVDB, The Movie Database (image.tmdb.org) or fanart.tv. Those hosts see an ordinary image request from your device, including its IP address. Their own privacy policies apply.</li>
+        </ul>
+        <p>Notifications and the home-screen widget are produced on your device by checking your servers in the background. No push service is involved.</p>
+        <h2>Sharing</h2>
+        <p>We do not sell or share any data, because we do not have any.</p>
+        <h2>Children</h2>
+        <p>ArrDeck is not directed at children under 13.</p>
+        <h2>Changes</h2>
+        <p>If this policy changes, the updated version will be posted at this address with a new date.</p>
+        <h2>Contact</h2>
+        <p>Questions about this policy: open an issue at <a href="https://github.com/ChromaBeast/arrdeck/issues">https://github.com/ChromaBeast/arrdeck/issues</a>.</p>
+    </article>
+  </main>
+
+  <footer class="band footer">
+    <div class="wrap">
+      <p class="fine">ArrDeck is an independent project and is not affiliated with Sonarr, Radarr, Jellyfin or any other service it supports.</p>
+      <nav aria-label="Footer">
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/ChromaBeast/arrdeck">GitHub</a>
+        <a href="https://github.com/ChromaBeast/arrdeck/releases">Releases</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    const menu = document.querySelector('.menu');
+    const links = document.getElementById('links');
+    menu.addEventListener('click', () => {
+      const open = links.classList.toggle('open');
+      menu.setAttribute('aria-expanded', String(open));
+      menu.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    });
+    links.addEventListener('click', (e) => {
+      if (e.target.closest('a')) { links.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); }
+    });
+  </script>
+</body>
+</html>
