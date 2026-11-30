@@ -1,0 +1,128 @@
+//! Async API over one global `ArrDeck`. Futures run on a dedicated tokio runtime
+//! because reqwest needs one and flutter_rust_bridge's executor isn't tokio.
+
+use super::models::*;
+use arr_core::{ArrDeck, ArrError};
+use flutter_rust_bridge::frb;
+use std::{future::Future, sync::LazyLock};
+use tokio::runtime::Runtime;
+
+static RT: LazyLock<Runtime> = LazyLock::new(|| {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .expect("tokio runtime")
+});
+static DECK: LazyLock<ArrDeck> = LazyLock::new(ArrDeck::new);
+
+/// Thrown in Dart; `message` is written to be shown to the user as-is.
+#[derive(Debug, Clone)]
+pub struct ApiError {
+    pub message: String,
+}
+
+impl From<ArrError> for ApiError {
+    fn from(e: ArrError) -> Self {
+        Self {
+            message: e.to_string(),
+        }
+    }
+}
+
+async fn run<T, F>(fut: F) -> T
+where
+    T: Send + 'static,
+    F: Future<Output = T> + Send + 'static,
+{
+    RT.spawn(fut).await.expect("task panicked")
+}
+
+#[frb(init)]
+pub fn init_app() {
+    flutter_rust_bridge::setup_default_user_utils();
+}
+
+pub fn set_services(services: Vec<ServiceConfig>) -> Result<(), ApiError> {
+    Ok(DECK.set_services(services)?)
+}
+
+pub async fn test_connection(config: ServiceConfig) -> Result<ServiceInfo, ApiError> {
+    Ok(run(ArrDeck::test_connection(config)).await?)
+}
+
+pub async fn dashboard() -> DashboardResponse {
+    run(DECK.dashboard()).await
+}
+
+pub async fn library(kind: Option<MediaKind>) -> LibraryResponse {
+    run(DECK.library(kind)).await
+}
+
+pub async fn search_missing(item: MediaItem) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.search_missing(&item).await }).await?)
+}
+
+pub async fn queue(include_completed: bool) -> QueueResponse {
+    run(DECK.queue(include_completed)).await
+}
+
+pub async fn pause(item: QueueItem) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.pause(&item).await }).await?)
+}
+
+pub async fn resume(item: QueueItem) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.resume(&item).await }).await?)
+}
+
+pub async fn remove(item: QueueItem, delete_files: bool, blocklist: bool) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.remove(&item, delete_files, blocklist).await }).await?)
+}
+
+pub async fn calendar(start: i64, end: i64) -> CalendarResponse {
+    run(DECK.calendar(start, end)).await
+}
+
+pub async fn search(service_id: String, term: String) -> Result<Vec<SearchResult>, ApiError> {
+    Ok(run(async move { DECK.search(&service_id, &term).await }).await?)
+}
+
+pub async fn add_context(service_id: String) -> Result<AddContext, ApiError> {
+    Ok(run(async move { DECK.add_context(&service_id).await }).await?)
+}
+
+pub async fn add(result: SearchResult, request: AddRequest) -> Result<MediaItem, ApiError> {
+    Ok(run(async move { DECK.add(&result, &request).await }).await?)
+}
+
+/// Interactive search for an episode (Sonarr), movie (Radarr) or album (Lidarr) id.
+pub async fn releases(service_id: String, target_id: i64) -> Result<Vec<Release>, ApiError> {
+    Ok(run(async move { DECK.releases(&service_id, target_id).await }).await?)
+}
+
+pub async fn grab(release: Release) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.grab(&release).await }).await?)
+}
+
+pub async fn episodes(service_id: String, series_id: i64) -> Result<Vec<Episode>, ApiError> {
+    Ok(run(async move { DECK.episodes(&service_id, series_id).await }).await?)
+}
+
+/// Direct-play URL for a movie, or an episode when `season` and `number` are given.
+pub async fn playback(
+    title: String,
+    year: Option<i32>,
+    season: Option<i32>,
+    number: Option<i32>,
+) -> Result<PlaybackInfo, ApiError> {
+    let episode = season.zip(number);
+    Ok(run(async move { DECK.playback(&title, year, episode).await }).await?)
+}
+
+pub async fn remote_control(
+    service_id: String,
+    session_id: String,
+    command: RemoteCommand,
+) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.remote_control(&service_id, &session_id, command).await }).await?)
+}
