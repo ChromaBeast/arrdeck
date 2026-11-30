@@ -18,6 +18,11 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
+// Distribution channel: "github" (default; ships the in-app APK updater) or "play".
+// The Play build removes the updater's install/storage permissions and file provider,
+// since Play policy forbids self-updates. Build it with tool/build_play.sh.
+val channel = (project.findProperty("channel") as String?) ?: "github"
+
 android {
     namespace = "com.sheersh.arrdeck"
     // flutter_local_notifications and permission_handler need API 37 to compile against.
@@ -43,6 +48,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Ship native symbol tables so Play Console can symbolicate native crashes.
+        ndk { debugSymbolLevel = "SYMBOL_TABLE" }
+    }
+
+    if (channel == "play") {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     }
 
     signingConfigs {
@@ -61,6 +72,12 @@ android {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
+}
+
+// live_activities is used on iOS only; its Android side drags in Firebase Cloud Messaging
+// for remote pushes ArrDeck never sends. Keep Firebase out of the Android app entirely.
+configurations.all {
+    exclude(group = "com.google.firebase", module = "firebase-messaging")
 }
 
 dependencies {

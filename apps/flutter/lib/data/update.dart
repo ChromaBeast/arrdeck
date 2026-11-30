@@ -66,7 +66,11 @@ Future<UpdateInfo?> fetchUpdate({String? currentVersion}) async {
   }
 }
 
-bool get updatesSupported => Platform.isAndroid;
+/// Set by tool/build_play.sh (`--dart-define=PLAY=true`). Play delivers updates itself,
+/// so the Play build never contacts GitHub or offers to install an APK.
+const kPlayBuild = bool.fromEnvironment('PLAY');
+
+bool get updatesSupported => !kPlayBuild && Platform.isAndroid;
 
 /// Checked once per launch; invalidate to check again. Errors count as "no update" here.
 final updateProvider = FutureProvider<UpdateInfo?>((ref) async {

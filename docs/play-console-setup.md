@@ -1,0 +1,31 @@
+# Play Console setup
+
+Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is done; the items under "In Play Console" need you, signed in to Play Console.
+
+## Done in the repo
+
+- **Upload key.** `~/.keystores/arrdeck-release.jks` (alias `arrdeck`, CN=ArrDeck), referenced by `apps/flutter/android/key.properties`. Both are git-ignored. Back them up outside this machine.
+- **Play build.** `tool/build_play.sh` builds `apps/flutter/build/app/outputs/bundle/release/app-release.aab` and audits it. It fails if the bundle is debug-signed or still contains the updater, storage permissions or Firebase.
+  - The Play channel (`ORG_GRADLE_PROJECT_channel=play`, `--dart-define=PLAY=true`) removes the GitHub APK updater: no `REQUEST_INSTALL_PACKAGES`, `INSTALL_PACKAGES` or storage permissions, no update file provider, no GitHub update check.
+  - Firebase Cloud Messaging (pulled in by `live_activities`, an iOS-only feature) is excluded from every Android build.
+  - Native debug symbols are bundled for Play crash reports. All 64-bit native libraries are 16 KB-aligned.
+- **Version code.** Play uses the pubspec build number (`0.2.0+4` gives version code 4). Raise it for every upload.
+
+## In Play Console
+
+1. **App signing.** Setup → App signing: use Google-generated app signing key. The key in `key.properties` becomes your upload key when you upload the first bundle.
+2. **Internal testing.** Testing → Internal testing → Create release, upload `app-release.aab`, add yourself as a tester, roll out. Install from the Play link and check that it opens, connects, and that demo mode works.
+3. **Privacy policy.** Policy → App content → Privacy policy:
+   `https://github.com/ChromaBeast/arrdeck/blob/main/docs/privacy-policy.md`
+4. **App access.** "All or some functionality is restricted" → add instructions:
+   > ArrDeck connects to media servers the user runs themselves. To review without a server, open the Services tab and tap "Explore with demo data". All screens then show sample data.
+5. **Ads.** No.
+6. **Content rating.** Category: Utility, Productivity, Communication, or Other. Answer No to violence, sexual content, profanity, drugs, gambling, user-to-user communication and location sharing. The app shows titles and posters from the user's own library; it does not host or provide content.
+7. **Target audience.** 18 and over only. Not designed for children.
+8. **Data safety.**
+   - Does the app collect or share user data? **No.** The developer receives nothing. Server addresses and credentials are stored on the device and sent only to servers the user configured.
+   - This is your call to confirm: Google counts data as "collected" only when it leaves the device to the developer or a third party. If you're unsure, the conservative alternative is to declare "App info and performance: none" and "Personal info: none", which still ends as no data collected.
+9. **Foreground service.** If Console asks for a foreground-service declaration, the permission comes from WorkManager (background refresh). The type is `shortService`, used for brief background work checking the user's own servers.
+10. **Government apps, financial features, health, news, COVID-19.** Not applicable.
+11. **Store listing.** Already saved. Keep screenshots to demo data or media you have rights to, and describe the app as a client for your own servers.
+12. **Closed testing (personal accounts made after Nov 13, 2023).** 12 testers opted in for 14 continuous days before you can apply for production access.
