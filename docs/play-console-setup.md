@@ -9,20 +9,22 @@ Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is 
   - The Play channel (`ORG_GRADLE_PROJECT_channel=play`, `--dart-define=PLAY=true`) removes the GitHub APK updater: no `REQUEST_INSTALL_PACKAGES`, `INSTALL_PACKAGES` or storage permissions, no update file provider, no GitHub update check.
   - Firebase Cloud Messaging (pulled in by `live_activities`, an iOS-only feature) is excluded from every Android build.
   - Native debug symbols are bundled for Play crash reports. All 64-bit native libraries are 16 KB-aligned.
-- **Version code.** Play uses the pubspec build number (`0.2.0+4` gives version code 4). Raise it for every upload.
+- **Version code.** Play uses the pubspec build number (`0.2.0+5` gives version code 5). Raise it for every upload.
 
 ## In Play Console
 
 1. **App signing.** Setup → App signing: use Google-generated app signing key. The key in `key.properties` becomes your upload key when you upload the first bundle.
 2. **Internal testing.** Testing → Internal testing → Create release, upload `app-release.aab`, add yourself as a tester, roll out. Install from the Play link and check that it opens, connects, and that demo mode works.
 3. **Privacy policy.** Policy → App content → Privacy policy:
-   `https://github.com/ChromaBeast/arrdeck/blob/main/docs/privacy-policy.md`
-4. **App access.** "All or some functionality is restricted" → add instructions:
-   > ArrDeck connects to media servers the user runs themselves. To review without a server, open the Services tab and tap "Explore with demo data". All screens then show sample data.
-5. **Ads.** No.
+   `https://arrdeck.sheershjaiswal.in/privacy` (saved)
+4. **Sign-in details (App access).** Saved as "Yes, restricted", with one set named "Demo mode (no account needed)" that gives full access:
+   > ArrDeck has no accounts or sign-in. It connects to media servers (Sonarr, Radarr, qBittorrent, Jellyfin and similar) that users run themselves, so normal use needs a server address and API key. To review without a server: on the first-launch welcome screen, tap "Explore with demo data" below "Add a service". Every screen (Overview, Queue, Library, Calendar, search, indexers, requests) then shows built-in sample data. Restart the app to leave demo mode.
+
+   The demo button ships in release builds from 0.2.0+5 on. Earlier builds only showed it in debug.
+5. **Ads.** No. **Advertising ID:** No (saved; no AD_ID permission in the merged manifest).
 6. **Content rating.** Category: Utility, Productivity, Communication, or Other. Answer No to violence, sexual content, profanity, drugs, gambling, user-to-user communication and location sharing. The app shows titles and posters from the user's own library; it does not host or provide content.
-7. **Target audience.** 18 and over only. Not designed for children.
-8. **Data safety.**
+7. **Target audience.** 18 and over only (saved).
+8. **Data safety.** Saved as no data collected or shared.
    - Does the app collect or share user data? **No.** The developer receives nothing. Server addresses and credentials are stored on the device and sent only to servers the user configured.
    - This is your call to confirm: Google counts data as "collected" only when it leaves the device to the developer or a third party. If you're unsure, the conservative alternative is to declare "App info and performance: none" and "Personal info: none", which still ends as no data collected.
 9. **Foreground service.** If Console asks for a foreground-service declaration, the permission comes from WorkManager (background refresh). The type is `shortService`, used for brief background work checking the user's own servers.

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,15 +80,14 @@ class WelcomePage extends ConsumerWidget {
                     style: T.meta,
                     textAlign: TextAlign.center,
                   ),
-                  if (kDebugMode)
-                    Center(
-                      child: Btn(
-                        'Explore with demo data',
-                        kind: BtnKind.text,
-                        compact: true,
-                        onTap: ref.read(demoProvider.notifier).enable,
-                      ),
+                  Center(
+                    child: Btn(
+                      'Explore with demo data',
+                      kind: BtnKind.text,
+                      compact: true,
+                      onTap: ref.read(demoProvider.notifier).enable,
                     ),
+                  ),
                 ],
               ),
             ),
