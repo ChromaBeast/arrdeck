@@ -40,9 +40,15 @@ impl SabClient {
         if v.get("status").and_then(Value::as_bool) == Some(false) {
             let err = str_of(&v, "error").unwrap_or_else(|| "request failed".into());
             if err.to_ascii_lowercase().contains("api key") {
-                return Err(ArrError::Auth { service: self.name.clone() });
+                return Err(ArrError::Auth {
+                    service: self.name.clone(),
+                });
             }
-            return Err(ArrError::Http { service: self.name.clone(), status: 200, message: err });
+            return Err(ArrError::Http {
+                service: self.name.clone(),
+                status: 200,
+                message: err,
+            });
         }
         Ok(v)
     }
@@ -57,13 +63,17 @@ impl SabClient {
     pub async fn items(&self) -> Result<Vec<QueueItem>, ArrError> {
         let v = self.call(&[("mode", "queue"), ("limit", "200")]).await?;
         let q = v.get("queue").cloned().unwrap_or(Value::Null);
-        let speed = num(&q, "kbpersec").map(|k| (k * 1024.0) as u64).unwrap_or(0);
+        let speed = num(&q, "kbpersec")
+            .map(|k| (k * 1024.0) as u64)
+            .unwrap_or(0);
         let globally_paused = boolean(&q, "paused").unwrap_or(false);
         let mut speed_assigned = false;
         let mut out = Vec::new();
 
         for slot in array(&q, "slots") {
-            let Some(nzo) = str_of(slot, "nzo_id") else { continue };
+            let Some(nzo) = str_of(slot, "nzo_id") else {
+                continue;
+            };
             let name = str_of(slot, "filename").unwrap_or_else(|| nzo.clone());
             let mut status = sab_status(&str_of(slot, "status").unwrap_or_default());
             if globally_paused && status == QueueStatus::Queued {
@@ -100,25 +110,37 @@ impl SabClient {
                 client_name: Some(self.name.clone()),
                 message: None,
                 arr_link: None,
-                downloader_link: Some(DownloaderLink { service_id: self.id.clone(), native_id: nzo }),
+                downloader_link: Some(DownloaderLink {
+                    service_id: self.id.clone(),
+                    native_id: nzo,
+                }),
             });
         }
         Ok(out)
     }
 
     pub async fn pause(&self, nzo_id: &str) -> Result<(), ArrError> {
-        self.call(&[("mode", "queue"), ("name", "pause"), ("value", nzo_id)]).await.map(|_| ())
+        self.call(&[("mode", "queue"), ("name", "pause"), ("value", nzo_id)])
+            .await
+            .map(|_| ())
     }
 
     pub async fn resume(&self, nzo_id: &str) -> Result<(), ArrError> {
-        self.call(&[("mode", "queue"), ("name", "resume"), ("value", nzo_id)]).await.map(|_| ())
+        self.call(&[("mode", "queue"), ("name", "resume"), ("value", nzo_id)])
+            .await
+            .map(|_| ())
     }
 
     pub async fn remove(&self, nzo_id: &str, delete_files: bool) -> Result<(), ArrError> {
         let del = if delete_files { "1" } else { "0" };
-        self.call(&[("mode", "queue"), ("name", "delete"), ("value", nzo_id), ("del_files", del)])
-            .await
-            .map(|_| ())
+        self.call(&[
+            ("mode", "queue"),
+            ("name", "delete"),
+            ("value", nzo_id),
+            ("del_files", del),
+        ])
+        .await
+        .map(|_| ())
     }
 }
 
@@ -135,8 +157,8 @@ fn sab_status(s: &str) -> QueueStatus {
         "downloading" | "fetching" | "grabbing" => QueueStatus::Downloading,
         "queued" => QueueStatus::Queued,
         "paused" => QueueStatus::Paused,
-        "checking" | "quickcheck" | "verifying" | "repairing" | "extracting" | "moving" | "running"
-        | "propagating" => QueueStatus::Checking,
+        "checking" | "quickcheck" | "verifying" | "repairing" | "extracting" | "moving"
+        | "running" | "propagating" => QueueStatus::Checking,
         "completed" => QueueStatus::Completed,
         "failed" => QueueStatus::Failed,
         _ => QueueStatus::Unknown,

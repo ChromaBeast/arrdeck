@@ -38,16 +38,24 @@ impl JellyfinClient {
             env!("CARGO_PKG_VERSION"),
             self.token
         );
-        self.http.request(method, path).header("Authorization", auth)
+        self.http
+            .request(method, path)
+            .header("Authorization", auth)
     }
 
     pub async fn version(&self) -> Result<String, ArrError> {
-        let v = self.http.json(self.req(Method::GET, "/System/Info")).await?;
+        let v = self
+            .http
+            .json(self.req(Method::GET, "/System/Info"))
+            .await?;
         Ok(str_of(&v, "Version").unwrap_or_else(|| "unknown".into()))
     }
 
     pub async fn stats(&self) -> Result<LibraryStats, ArrError> {
-        let v = self.http.json(self.req(Method::GET, "/Items/Counts")).await?;
+        let v = self
+            .http
+            .json(self.req(Method::GET, "/Items/Counts"))
+            .await?;
         let n = |k: &str| uint(&v, k).unwrap_or(0);
         Ok(LibraryStats {
             movies: n("MovieCount"),
@@ -60,9 +68,14 @@ impl JellyfinClient {
     }
 
     pub async fn now_playing(&self) -> Result<Vec<NowPlaying>, ArrError> {
-        let rb = self.req(Method::GET, "/Sessions").query(&[("activeWithinSeconds", "960")]);
+        let rb = self
+            .req(Method::GET, "/Sessions")
+            .query(&[("activeWithinSeconds", "960")]);
         let v = self.http.json(rb).await?;
-        Ok(array_of(&v).iter().filter_map(|s| self.session(s)).collect())
+        Ok(array_of(&v)
+            .iter()
+            .filter_map(|s| self.session(s))
+            .collect())
     }
 
     fn session(&self, s: &Value) -> Option<NowPlaying> {
@@ -93,7 +106,10 @@ impl JellyfinClient {
                 }
                 (name.clone(), (!parts.is_empty()).then(|| parts.join(" · ")))
             }
-            _ => (name.clone(), int(item, "ProductionYear").map(|y| y.to_string())),
+            _ => (
+                name.clone(),
+                int(item, "ProductionYear").map(|y| y.to_string()),
+            ),
         };
         let image_id = (match item_type.as_str() {
             "Episode" => str_of(item, "SeriesId"),
@@ -112,11 +128,16 @@ impl JellyfinClient {
             title,
             subtitle,
             media_type: item_type,
-            position_secs: play.and_then(|p| uint(p, "PositionTicks")).unwrap_or(0) / TICKS_PER_SECOND,
+            position_secs: play.and_then(|p| uint(p, "PositionTicks")).unwrap_or(0)
+                / TICKS_PER_SECOND,
             runtime_secs: uint(item, "RunTimeTicks").map(|t| t / TICKS_PER_SECOND),
             paused: play.and_then(|p| boolean(p, "IsPaused")).unwrap_or(false),
-            image_url: image_id
-                .map(|id| format!("{}/Items/{}/Images/Primary?maxHeight=360", self.http.base, id)),
+            image_url: image_id.map(|id| {
+                format!(
+                    "{}/Items/{}/Images/Primary?maxHeight=360",
+                    self.http.base, id
+                )
+            }),
         })
     }
 }

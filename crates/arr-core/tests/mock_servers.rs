@@ -67,7 +67,8 @@ async fn qbit() -> MockServer {
 async fn library_is_parsed_and_merged() {
     let s = sonarr().await;
     let deck = ArrDeck::new();
-    deck.set_services(vec![cfg("sonarr", ServiceKind::Sonarr, &s.uri())]).unwrap();
+    deck.set_services(vec![cfg("sonarr", ServiceKind::Sonarr, &s.uri())])
+        .unwrap();
 
     let lib = deck.library(None).await;
     assert!(lib.errors.is_empty(), "{:?}", lib.errors);
@@ -102,7 +103,10 @@ async fn queue_matches_torrents_to_sonarr_and_hides_untracked_seeds() {
     assert_eq!(item.status, QueueStatus::Downloading);
     assert_eq!(item.speed_bps, Some(1_048_576));
     assert_eq!(item.arr_link.as_ref().map(|l| l.queue_id), Some(42));
-    assert_eq!(item.downloader_link.as_ref().map(|l| l.native_id.as_str()), Some("abc123"));
+    assert_eq!(
+        item.downloader_link.as_ref().map(|l| l.native_id.as_str()),
+        Some("abc123")
+    );
     assert_eq!(queue.total_speed_bps, 1_048_576);
 
     assert_eq!(deck.queue(true).await.items.len(), 2);
@@ -114,7 +118,10 @@ async fn one_broken_service_does_not_break_the_queue() {
     let sab = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/api"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"status": false, "error": "API Key Incorrect"})))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"status": false, "error": "API Key Incorrect"})),
+        )
         .mount(&sab)
         .await;
 
@@ -129,8 +136,14 @@ async fn one_broken_service_does_not_break_the_queue() {
     let queue = deck.queue(false).await;
     assert_eq!(queue.items.len(), 1);
     let failed: Vec<&str> = queue.errors.iter().map(|e| e.service_id.as_str()).collect();
-    assert!(failed.contains(&"sab") && failed.contains(&"dead"), "{failed:?}");
-    assert!(queue.errors.iter().any(|e| e.message.contains("rejected the credentials")));
+    assert!(
+        failed.contains(&"sab") && failed.contains(&"dead"),
+        "{failed:?}"
+    );
+    assert!(queue
+        .errors
+        .iter()
+        .any(|e| e.message.contains("rejected the credentials")));
 }
 
 #[tokio::test]
@@ -139,12 +152,20 @@ async fn qbittorrent_logs_in_and_falls_back_to_legacy_pause() {
     Mock::given(method("POST"))
         .and(path("/api/v2/auth/login"))
         .and(body_string_contains("username=admin"))
-        .respond_with(ResponseTemplate::new(200).insert_header("set-cookie", "SID=s3cret; path=/").set_body_string("Ok."))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("set-cookie", "SID=s3cret; path=/")
+                .set_body_string("Ok."),
+        )
         .expect(1)
         .mount(&q)
         .await;
     // qBittorrent 4.x: /stop doesn't exist yet.
-    Mock::given(method("POST")).and(path("/api/v2/torrents/stop")).respond_with(ResponseTemplate::new(404)).mount(&q).await;
+    Mock::given(method("POST"))
+        .and(path("/api/v2/torrents/stop"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&q)
+        .await;
     Mock::given(method("POST"))
         .and(path("/api/v2/torrents/pause"))
         .and(header("cookie", "SID=s3cret"))
@@ -178,7 +199,10 @@ async fn qbittorrent_logs_in_and_falls_back_to_legacy_pause() {
         client_name: None,
         message: None,
         arr_link: None,
-        downloader_link: Some(DownloaderLink { service_id: "qb".into(), native_id: "abc".into() }),
+        downloader_link: Some(DownloaderLink {
+            service_id: "qb".into(),
+            native_id: "abc".into(),
+        }),
     };
     deck.pause(&item).await.unwrap();
 }
@@ -210,7 +234,10 @@ async fn dashboard_combines_queue_calendar_and_jellyfin() {
         .await;
     Mock::given(method("GET"))
         .and(path("/Items/Counts"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"MovieCount": 10, "SeriesCount": 3, "EpisodeCount": 40})))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"MovieCount": 10, "SeriesCount": 3, "EpisodeCount": 40})),
+        )
         .mount(&jf)
         .await;
 
@@ -232,7 +259,11 @@ async fn dashboard_combines_queue_calendar_and_jellyfin() {
     assert_eq!(np.position_secs, 600);
     assert_eq!(np.runtime_secs, Some(3600));
     assert!(np.paused);
-    assert!(np.image_url.as_deref().unwrap().contains("/Items/ser1/Images/Primary"));
+    assert!(np
+        .image_url
+        .as_deref()
+        .unwrap()
+        .contains("/Items/ser1/Images/Primary"));
     assert_eq!(d.stats.as_ref().map(|s| s.movies), Some(10));
 }
 
@@ -244,7 +275,10 @@ fn rejects_duplicate_ids_and_missing_keys() {
 
     let mut no_key = a.clone();
     no_key.api_key = None;
-    assert!(matches!(deck.set_services(vec![no_key]), Err(ArrError::Config { .. })));
+    assert!(matches!(
+        deck.set_services(vec![no_key]),
+        Err(ArrError::Config { .. })
+    ));
 
     let mut bad_url = a;
     bad_url.base_url = "ftp://nas".into();

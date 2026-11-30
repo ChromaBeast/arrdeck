@@ -13,7 +13,9 @@ pub struct ArrDeckClient {
 impl ArrDeckClient {
     #[uniffi::constructor]
     pub fn new() -> Arc<Self> {
-        Arc::new(Self { deck: ArrDeck::new() })
+        Arc::new(Self {
+            deck: ArrDeck::new(),
+        })
     }
 
     pub fn set_services(&self, services: Vec<ServiceConfig>) -> Result<(), ArrError> {
@@ -48,7 +50,12 @@ impl ArrDeckClient {
         self.deck.resume(&item).await
     }
 
-    pub async fn remove(&self, item: QueueItem, delete_files: bool, blocklist: bool) -> Result<(), ArrError> {
+    pub async fn remove(
+        &self,
+        item: QueueItem,
+        delete_files: bool,
+        blocklist: bool,
+    ) -> Result<(), ArrError> {
         self.deck.remove(&item, delete_files, blocklist).await
     }
 
@@ -56,7 +63,11 @@ impl ArrDeckClient {
         self.deck.calendar(start, end).await
     }
 
-    pub async fn search(&self, service_id: String, term: String) -> Result<Vec<SearchResult>, ArrError> {
+    pub async fn search(
+        &self,
+        service_id: String,
+        term: String,
+    ) -> Result<Vec<SearchResult>, ArrError> {
         self.deck.search(&service_id, &term).await
     }
 
@@ -64,7 +75,11 @@ impl ArrDeckClient {
         self.deck.add_context(&service_id).await
     }
 
-    pub async fn add(&self, result: SearchResult, request: AddRequest) -> Result<MediaItem, ArrError> {
+    pub async fn add(
+        &self,
+        result: SearchResult,
+        request: AddRequest,
+    ) -> Result<MediaItem, ArrError> {
         self.deck.add(&result, &request).await
     }
 }

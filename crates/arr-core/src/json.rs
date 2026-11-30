@@ -5,12 +5,16 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use serde_json::Value;
 
 pub(crate) fn str_of(v: &Value, key: &str) -> Option<String> {
-    v.get(key)?.as_str().filter(|s| !s.is_empty()).map(str::to_owned)
+    v.get(key)?
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
 }
 
 pub(crate) fn num(v: &Value, key: &str) -> Option<f64> {
     let x = v.get(key)?;
-    x.as_f64().or_else(|| x.as_str()?.trim().parse::<f64>().ok())
+    x.as_f64()
+        .or_else(|| x.as_str()?.trim().parse::<f64>().ok())
 }
 
 pub(crate) fn int(v: &Value, key: &str) -> Option<i64> {
@@ -22,8 +26,11 @@ pub(crate) fn int(v: &Value, key: &str) -> Option<i64> {
 
 pub(crate) fn uint(v: &Value, key: &str) -> Option<u64> {
     let x = v.get(key)?;
-    x.as_u64()
-        .or_else(|| num(v, key).filter(|f| f.is_finite() && *f >= 0.0).map(|f| f as u64))
+    x.as_u64().or_else(|| {
+        num(v, key)
+            .filter(|f| f.is_finite() && *f >= 0.0)
+            .map(|f| f as u64)
+    })
 }
 
 pub(crate) fn boolean(v: &Value, key: &str) -> Option<bool> {
@@ -99,7 +106,10 @@ mod tests {
     #[test]
     fn times() {
         assert_eq!(parse_time("2024-01-02T03:04:05Z"), Some(1_704_164_645));
-        assert_eq!(parse_time("2024-01-02T03:04:05.1234567Z"), Some(1_704_164_645));
+        assert_eq!(
+            parse_time("2024-01-02T03:04:05.1234567Z"),
+            Some(1_704_164_645)
+        );
         assert_eq!(parse_time("2024-01-02"), Some(1_704_153_600));
         assert_eq!(iso(1_704_164_645), "2024-01-02T03:04:05Z");
     }

@@ -164,7 +164,10 @@ impl QueueStatus {
     }
 
     pub fn is_active(self) -> bool {
-        matches!(self, Self::Downloading | Self::Stalled | Self::Checking | Self::Importing)
+        matches!(
+            self,
+            Self::Downloading | Self::Stalled | Self::Checking | Self::Importing
+        )
     }
 }
 

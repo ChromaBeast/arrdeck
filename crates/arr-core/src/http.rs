@@ -20,7 +20,9 @@ impl Http {
             ArrError::config(format!("{service}: '{base_url}' isn't a valid URL ({e})"))
         })?;
         if !matches!(parsed.scheme(), "http" | "https") {
-            return Err(ArrError::config(format!("{service}: URL must start with http:// or https://")));
+            return Err(ArrError::config(format!(
+                "{service}: URL must start with http:// or https://"
+            )));
         }
         let origin = parsed.origin().ascii_serialization();
         let base = parsed.as_str().trim_end_matches('/').to_string();
@@ -31,11 +33,17 @@ impl Http {
             .user_agent(concat!("ArrDeck/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| ArrError::config(format!("{service}: {e}")))?;
-        Ok(Self { client, base, origin, service: service.to_string() })
+        Ok(Self {
+            client,
+            base,
+            origin,
+            service: service.to_string(),
+        })
     }
 
     pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
-        self.client.request(method, format!("{}{}", self.base, path))
+        self.client
+            .request(method, format!("{}{}", self.base, path))
     }
 
     /// Sends the request; non-2xx responses become errors.
@@ -43,7 +51,9 @@ impl Http {
         let resp = rb.send().await.map_err(|e| self.net(e))?;
         let status = resp.status();
         if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-            return Err(ArrError::Auth { service: self.service.clone() });
+            return Err(ArrError::Auth {
+                service: self.service.clone(),
+            });
         }
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
@@ -58,7 +68,9 @@ impl Http {
 
     pub async fn json(&self, rb: RequestBuilder) -> Result<Value, ArrError> {
         let resp = self.send(rb).await?;
-        resp.json::<Value>().await.map_err(|e| self.parse_err(e.to_string()))
+        resp.json::<Value>()
+            .await
+            .map_err(|e| self.parse_err(e.to_string()))
     }
 
     pub async fn text(&self, rb: RequestBuilder) -> Result<String, ArrError> {
@@ -67,11 +79,17 @@ impl Http {
     }
 
     pub fn net(&self, e: reqwest::Error) -> ArrError {
-        ArrError::Network { service: self.service.clone(), message: describe(&e) }
+        ArrError::Network {
+            service: self.service.clone(),
+            message: describe(&e),
+        }
     }
 
     pub fn parse_err(&self, message: impl Into<String>) -> ArrError {
-        ArrError::Parse { service: self.service.clone(), message: message.into() }
+        ArrError::Parse {
+            service: self.service.clone(),
+            message: message.into(),
+        }
     }
 }
 

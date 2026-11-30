@@ -89,7 +89,10 @@ impl From<Kind> for MediaKind {
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     let raw = std::fs::read_to_string(&cli.config).with_context(|| {
-        format!("reading {} (copy arrdeck.example.json to get started)", cli.config.display())
+        format!(
+            "reading {} (copy arrdeck.example.json to get started)",
+            cli.config.display()
+        )
     })?;
     let cfg: ConfigFile = serde_json::from_str(&raw).context("parsing the config file")?;
     let deck = ArrDeck::new();
@@ -130,7 +133,10 @@ async fn main() -> Result<()> {
                         p.user,
                         p.device,
                         p.title,
-                        p.subtitle.as_deref().map(|s| format!(" · {s}")).unwrap_or_default(),
+                        p.subtitle
+                            .as_deref()
+                            .map(|s| format!(" · {s}"))
+                            .unwrap_or_default(),
                         duration(p.position_secs),
                         if p.paused { ", paused" } else { "" }
                     );
@@ -138,7 +144,13 @@ async fn main() -> Result<()> {
             }
             println!("\nComing up");
             for e in &d.upcoming {
-                println!("  {}  {} · {}{}", date(e.air_date), e.title, e.subtitle, if e.has_file { "  ✓" } else { "" });
+                println!(
+                    "  {}  {} · {}{}",
+                    date(e.air_date),
+                    e.title,
+                    e.subtitle,
+                    if e.has_file { "  ✓" } else { "" }
+                );
             }
             print_errors(&d.errors);
         }
@@ -182,7 +194,11 @@ async fn main() -> Result<()> {
                     println!("            ↳ {m}");
                 }
             }
-            println!("\n{} items, {}/s total", q.items.len(), bytes(q.total_speed_bps));
+            println!(
+                "\n{} items, {}/s total",
+                q.items.len(),
+                bytes(q.total_speed_bps)
+            );
             print_errors(&q.errors);
         }
         Command::Calendar { days } => {
@@ -192,7 +208,13 @@ async fn main() -> Result<()> {
                 return print_json(&cal);
             }
             for e in &cal.entries {
-                println!("{}  {:<35} {}{}", date(e.air_date), clip(&e.title, 35), e.subtitle, if e.has_file { "  ✓" } else { "" });
+                println!(
+                    "{}  {:<35} {}{}",
+                    date(e.air_date),
+                    clip(&e.title, 35),
+                    e.subtitle,
+                    if e.has_file { "  ✓" } else { "" }
+                );
             }
             print_errors(&cal.errors);
         }
@@ -207,7 +229,11 @@ async fn main() -> Result<()> {
                     clip(&r.title, 50),
                     r.year.map(|y| y.to_string()).unwrap_or_default(),
                     r.remote_id,
-                    if r.already_added { "  (in library)" } else { "" }
+                    if r.already_added {
+                        "  (in library)"
+                    } else {
+                        ""
+                    }
                 );
             }
         }
@@ -219,8 +245,13 @@ async fn main() -> Result<()> {
             deck.resume(&find_queue_item(&deck, &id).await?).await?;
             println!("Resumed");
         }
-        Command::Remove { id, delete_files, blocklist } => {
-            deck.remove(&find_queue_item(&deck, &id).await?, delete_files, blocklist).await?;
+        Command::Remove {
+            id,
+            delete_files,
+            blocklist,
+        } => {
+            deck.remove(&find_queue_item(&deck, &id).await?, delete_files, blocklist)
+                .await?;
             println!("Removed");
         }
     }

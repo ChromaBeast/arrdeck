@@ -34,14 +34,21 @@ impl QbitClient {
     }
 
     async fn login(&self) -> Result<(), ArrError> {
-        let Some(user) = &self.username else { return Ok(()) };
+        let Some(user) = &self.username else {
+            return Ok(());
+        };
         let rb = self
             .http
             .request(Method::POST, "/api/v2/auth/login")
-            .form(&[("username", user.as_str()), ("password", self.password.as_str())]);
+            .form(&[
+                ("username", user.as_str()),
+                ("password", self.password.as_str()),
+            ]);
         let text = self.http.text(rb).await?;
         if text.trim().eq_ignore_ascii_case("fails.") {
-            return Err(ArrError::Auth { service: self.name.clone() });
+            return Err(ArrError::Auth {
+                service: self.name.clone(),
+            });
         }
         self.logged_in.store(true, Ordering::Relaxed);
         Ok(())
@@ -66,13 +73,23 @@ impl QbitClient {
     }
 
     pub async fn version(&self) -> Result<String, ArrError> {
-        let resp = self.call(|h| h.request(Method::GET, "/api/v2/app/version")).await?;
-        resp.text().await.map(|t| t.trim().to_string()).map_err(|e| self.http.net(e))
+        let resp = self
+            .call(|h| h.request(Method::GET, "/api/v2/app/version"))
+            .await?;
+        resp.text()
+            .await
+            .map(|t| t.trim().to_string())
+            .map_err(|e| self.http.net(e))
     }
 
     pub async fn items(&self) -> Result<Vec<QueueItem>, ArrError> {
-        let resp = self.call(|h| h.request(Method::GET, "/api/v2/torrents/info")).await?;
-        let v: Value = resp.json().await.map_err(|e| self.http.parse_err(e.to_string()))?;
+        let resp = self
+            .call(|h| h.request(Method::GET, "/api/v2/torrents/info"))
+            .await?;
+        let v: Value = resp
+            .json()
+            .await
+            .map_err(|e| self.http.parse_err(e.to_string()))?;
         Ok(array_of(&v).iter().filter_map(|t| self.item(t)).collect())
     }
 
@@ -99,21 +116,34 @@ impl QbitClient {
             client_name: Some(self.name.clone()),
             message: (status == QueueStatus::Failed).then(|| format!("qBittorrent state: {state}")),
             arr_link: None,
-            downloader_link: Some(DownloaderLink { service_id: self.id.clone(), native_id: hash }),
+            downloader_link: Some(DownloaderLink {
+                service_id: self.id.clone(),
+                native_id: hash,
+            }),
         })
     }
 
     pub async fn pause(&self, hash: &str) -> Result<(), ArrError> {
         // qBittorrent 5 renamed pause/resume to stop/start.
-        self.post_with_fallback(hash, "/api/v2/torrents/stop", "/api/v2/torrents/pause").await
+        self.post_with_fallback(hash, "/api/v2/torrents/stop", "/api/v2/torrents/pause")
+            .await
     }
 
     pub async fn resume(&self, hash: &str) -> Result<(), ArrError> {
-        self.post_with_fallback(hash, "/api/v2/torrents/start", "/api/v2/torrents/resume").await
+        self.post_with_fallback(hash, "/api/v2/torrents/start", "/api/v2/torrents/resume")
+            .await
     }
 
-    async fn post_with_fallback(&self, hash: &str, path: &str, legacy: &str) -> Result<(), ArrError> {
-        match self.call(|h| h.request(Method::POST, path).form(&[("hashes", hash)])).await {
+    async fn post_with_fallback(
+        &self,
+        hash: &str,
+        path: &str,
+        legacy: &str,
+    ) -> Result<(), ArrError> {
+        match self
+            .call(|h| h.request(Method::POST, path).form(&[("hashes", hash)]))
+            .await
+        {
             Err(ArrError::Http { status: 404, .. }) => self
                 .call(|h| h.request(Method::POST, legacy).form(&[("hashes", hash)]))
                 .await
@@ -139,8 +169,12 @@ fn qbit_status(state: &str) -> QueueStatus {
         "stalledDL" => QueueStatus::Stalled,
         "queuedDL" => QueueStatus::Queued,
         "pausedDL" | "stoppedDL" => QueueStatus::Paused,
-        "checkingDL" | "checkingUP" | "checkingResumeData" | "moving" | "allocating" => QueueStatus::Checking,
-        "uploading" | "stalledUP" | "forcedUP" | "pausedUP" | "stoppedUP" | "queuedUP" => QueueStatus::Completed,
+        "checkingDL" | "checkingUP" | "checkingResumeData" | "moving" | "allocating" => {
+            QueueStatus::Checking
+        }
+        "uploading" | "stalledUP" | "forcedUP" | "pausedUP" | "stoppedUP" | "queuedUP" => {
+            QueueStatus::Completed
+        }
         "error" | "missingFiles" => QueueStatus::Failed,
         _ => QueueStatus::Unknown,
     }

@@ -9,7 +9,11 @@ pub enum ArrError {
     Auth { service: String },
 
     #[error("{service} returned HTTP {status}: {message}")]
-    Http { service: String, status: u16, message: String },
+    Http {
+        service: String,
+        status: u16,
+        message: String,
+    },
 
     #[error("{service} sent a response ArrDeck didn't understand: {message}")]
     Parse { service: String, message: String },
@@ -26,10 +30,14 @@ pub enum ArrError {
 
 impl ArrError {
     pub(crate) fn config(message: impl Into<String>) -> Self {
-        Self::Config { message: message.into() }
+        Self::Config {
+            message: message.into(),
+        }
     }
 
     pub(crate) fn unsupported(message: impl Into<String>) -> Self {
-        Self::Unsupported { message: message.into() }
+        Self::Unsupported {
+            message: message.into(),
+        }
     }
 }

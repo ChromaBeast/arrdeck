@@ -77,7 +77,10 @@ impl ArrClient {
     }
 
     pub async fn version(&self) -> Result<String, ArrError> {
-        let v = self.http.json(self.req(Method::GET, "/system/status")).await?;
+        let v = self
+            .http
+            .json(self.req(Method::GET, "/system/status"))
+            .await?;
         Ok(str_of(&v, "version").unwrap_or_else(|| "unknown".into()))
     }
 
@@ -86,7 +89,9 @@ impl ArrClient {
     pub async fn library(&self) -> Result<Vec<MediaItem>, ArrError> {
         let path = format!("/{}", self.flavor.resource());
         let v = self.http.json(self.req(Method::GET, &path)).await?;
-        let list = v.as_array().ok_or_else(|| self.http.parse_err("expected a list"))?;
+        let list = v
+            .as_array()
+            .ok_or_else(|| self.http.parse_err("expected a list"))?;
         Ok(list.iter().filter_map(|x| self.media_item(x)).collect())
     }
 
@@ -105,7 +110,9 @@ impl ArrClient {
             ),
             Flavor::Radarr => {
                 let has = boolean(v, "hasFile").unwrap_or(false);
-                let size = uint(v, "sizeOnDisk").or_else(|| uint(&stats, "sizeOnDisk")).unwrap_or(0);
+                let size = uint(v, "sizeOnDisk")
+                    .or_else(|| uint(&stats, "sizeOnDisk"))
+                    .unwrap_or(0);
                 (u64::from(has), 1, size)
             }
             Flavor::Lidarr => (
@@ -114,7 +121,11 @@ impl ArrClient {
                 uint(&stats, "sizeOnDisk").unwrap_or(0),
             ),
         };
-        let completion = if total > 0 { (have as f64 / total as f64).clamp(0.0, 1.0) } else { 0.0 };
+        let completion = if total > 0 {
+            (have as f64 / total as f64).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         Some(MediaItem {
             id: format!("{}:{}", self.id, native_id),
             service_id: self.id.clone(),
@@ -148,7 +159,8 @@ impl ArrClient {
                 .iter()
                 .find(|img| str_of(img, "coverType").as_deref() == Some(*t))
                 .and_then(|img| {
-                    str_of(img, "remoteUrl").or_else(|| str_of(img, "url").map(|u| self.local_url(&u)))
+                    str_of(img, "remoteUrl")
+                        .or_else(|| str_of(img, "url").map(|u| self.local_url(&u)))
                 })
         })
     }
@@ -176,8 +188,14 @@ impl ArrClient {
             .query(includes);
         let v = self.http.json(rb).await?;
         // v3+ returns a paged object; very old versions return a bare array.
-        let records = v.get("records").map(array_of).unwrap_or_else(|| array_of(&v));
-        Ok(records.iter().filter_map(|r| self.queue_record(r)).collect())
+        let records = v
+            .get("records")
+            .map(array_of)
+            .unwrap_or_else(|| array_of(&v));
+        Ok(records
+            .iter()
+            .filter_map(|r| self.queue_record(r))
+            .collect())
     }
 
     fn queue_record(&self, r: &Value) -> Option<ArrQueueRecord> {
@@ -191,7 +209,9 @@ impl ArrClient {
                         "S{:02}E{:02}{}",
                         int(e, "seasonNumber").unwrap_or(0),
                         int(e, "episodeNumber").unwrap_or(0),
-                        str_of(e, "title").map(|t| format!(" · {t}")).unwrap_or_default()
+                        str_of(e, "title")
+                            .map(|t| format!(" · {t}"))
+                            .unwrap_or_default()
                     )
                 });
                 (series.and_then(|s| str_of(s, "title")), ep, series)
@@ -200,7 +220,10 @@ impl ArrClient {
                 let movie = r.get("movie");
                 (
                     movie.and_then(|m| str_of(m, "title")),
-                    movie.and_then(|m| int(m, "year")).filter(|y| *y > 0).map(|y| y.to_string()),
+                    movie
+                        .and_then(|m| int(m, "year"))
+                        .filter(|y| *y > 0)
+                        .map(|y| y.to_string()),
                     movie,
                 )
             }
@@ -216,7 +239,12 @@ impl ArrClient {
 
         let size = uint(r, "size").unwrap_or(0);
         let left = uint(r, "sizeleft").unwrap_or(0);
-        let progress = (if size > 0 { 1.0 - left as f64 / size as f64 } else { 0.0 }).clamp(0.0, 1.0);
+        let progress = (if size > 0 {
+            1.0 - left as f64 / size as f64
+        } else {
+            0.0
+        })
+        .clamp(0.0, 1.0);
         let eta = str_of(r, "timeleft")
             .and_then(|t| parse_timespan(&t))
             .or_else(|| timestamp(r, "estimatedCompletionTime").map(|t| (t - now()).max(0) as u64));
@@ -228,7 +256,11 @@ impl ArrClient {
         let message = str_of(r, "errorMessage").or_else(|| {
             let msgs: Vec<String> = array(r, "statusMessages")
                 .iter()
-                .flat_map(|m| array(m, "messages").iter().filter_map(|x| x.as_str().map(str::to_owned)))
+                .flat_map(|m| {
+                    array(m, "messages")
+                        .iter()
+                        .filter_map(|x| x.as_str().map(str::to_owned))
+                })
                 .collect();
             (!msgs.is_empty()).then(|| msgs.join(" · "))
         });
@@ -257,31 +289,45 @@ impl ArrClient {
                 },
                 client_name: str_of(r, "downloadClient"),
                 message,
-                arr_link: Some(ArrLink { service_id: self.id.clone(), queue_id: id }),
+                arr_link: Some(ArrLink {
+                    service_id: self.id.clone(),
+                    queue_id: id,
+                }),
                 downloader_link: None,
             },
         })
     }
 
     pub async fn remove_queue(&self, queue_id: i64, blocklist: bool) -> Result<(), ArrError> {
-        let rb = self.req(Method::DELETE, &format!("/queue/{queue_id}")).query(&[
-            ("removeFromClient", "true"),
-            ("blocklist", if blocklist { "true" } else { "false" }),
-        ]);
+        let rb = self
+            .req(Method::DELETE, &format!("/queue/{queue_id}"))
+            .query(&[
+                ("removeFromClient", "true"),
+                ("blocklist", if blocklist { "true" } else { "false" }),
+            ]);
         self.http.send(rb).await.map(|_| ())
     }
 
     // -- Calendar -----------------------------------------------------------
 
     pub async fn calendar(&self, start: i64, end: i64) -> Result<Vec<CalendarEntry>, ArrError> {
-        let mut q = vec![("start", iso(start)), ("end", iso(end)), ("unmonitored", "false".to_string())];
+        let mut q = vec![
+            ("start", iso(start)),
+            ("end", iso(end)),
+            ("unmonitored", "false".to_string()),
+        ];
         match self.flavor {
             Flavor::Sonarr => q.push(("includeSeries", "true".to_string())),
             Flavor::Lidarr => q.push(("includeArtist", "true".to_string())),
             Flavor::Radarr => {}
         }
-        let v = self.http.json(self.req(Method::GET, "/calendar").query(&q)).await?;
-        let list = v.as_array().ok_or_else(|| self.http.parse_err("expected a list"))?;
+        let v = self
+            .http
+            .json(self.req(Method::GET, "/calendar").query(&q))
+            .await?;
+        let list = v
+            .as_array()
+            .ok_or_else(|| self.http.parse_err("expected a list"))?;
         let mut out = Vec::new();
         for x in list {
             self.calendar_entries(x, start, end, &mut out);
@@ -293,7 +339,9 @@ impl ArrClient {
         let Some(native) = int(v, "id") else { return };
         match self.flavor {
             Flavor::Sonarr => {
-                let Some(air) = timestamp(v, "airDateUtc") else { return };
+                let Some(air) = timestamp(v, "airDateUtc") else {
+                    return;
+                };
                 let series = v.get("series");
                 out.push(CalendarEntry {
                     id: format!("{}:e{}", self.id, native),
@@ -306,7 +354,9 @@ impl ArrClient {
                         "S{:02}E{:02}{}",
                         int(v, "seasonNumber").unwrap_or(0),
                         int(v, "episodeNumber").unwrap_or(0),
-                        str_of(v, "title").map(|t| format!(" · {t}")).unwrap_or_default()
+                        str_of(v, "title")
+                            .map(|t| format!(" · {t}"))
+                            .unwrap_or_default()
                     ),
                     air_date: air,
                     has_file: boolean(v, "hasFile").unwrap_or(false),
@@ -339,7 +389,9 @@ impl ArrClient {
                 }
             }
             Flavor::Lidarr => {
-                let Some(t) = timestamp(v, "releaseDate") else { return };
+                let Some(t) = timestamp(v, "releaseDate") else {
+                    return;
+                };
                 let artist = v.get("artist");
                 let stats = v.get("statistics");
                 out.push(CalendarEntry {
@@ -351,7 +403,9 @@ impl ArrClient {
                         .unwrap_or_else(|| "Unknown artist".into()),
                     subtitle: str_of(v, "title").unwrap_or_default(),
                     air_date: t,
-                    has_file: stats.and_then(|s| num(s, "percentOfTracks")).is_some_and(|p| p >= 100.0),
+                    has_file: stats
+                        .and_then(|s| num(s, "percentOfTracks"))
+                        .is_some_and(|p| p >= 100.0),
                     poster_url: self
                         .image(v, &["cover"])
                         .or_else(|| artist.and_then(|a| self.image(a, &["poster"]))),
@@ -365,7 +419,10 @@ impl ArrClient {
 
     pub async fn lookup(&self, term: &str) -> Result<Vec<SearchResult>, ArrError> {
         let path = format!("/{}/lookup", self.flavor.resource());
-        let v = self.http.json(self.req(Method::GET, &path).query(&[("term", term)])).await?;
+        let v = self
+            .http
+            .json(self.req(Method::GET, &path).query(&[("term", term)]))
+            .await?;
         Ok(array_of(&v)
             .iter()
             .filter_map(|x| {
@@ -400,7 +457,12 @@ impl ArrClient {
             self.http.json(self.req(Method::GET, "/rootfolder")),
         )?;
         let metadata_profiles = if self.flavor == Flavor::Lidarr {
-            profiles_of(&self.http.json(self.req(Method::GET, "/metadataprofile")).await?)
+            profiles_of(
+                &self
+                    .http
+                    .json(self.req(Method::GET, "/metadataprofile"))
+                    .await?,
+            )
         } else {
             Vec::new()
         };
@@ -439,8 +501,12 @@ impl ArrClient {
                 );
             }
             Flavor::Radarr => {
-                obj.entry("minimumAvailability").or_insert(json!("released"));
-                obj.insert("addOptions".into(), json!({ "searchForMovie": req.search_now }));
+                obj.entry("minimumAvailability")
+                    .or_insert(json!("released"));
+                obj.insert(
+                    "addOptions".into(),
+                    json!({ "searchForMovie": req.search_now }),
+                );
             }
             Flavor::Lidarr => {
                 let mp = req
@@ -454,8 +520,12 @@ impl ArrClient {
             }
         }
         let path = format!("/{}", self.flavor.resource());
-        let created = self.http.json(self.req(Method::POST, &path).json(&body)).await?;
-        self.media_item(&created).ok_or_else(|| self.http.parse_err("unexpected response after adding"))
+        let created = self
+            .http
+            .json(self.req(Method::POST, &path).json(&body))
+            .await?;
+        self.media_item(&created)
+            .ok_or_else(|| self.http.parse_err("unexpected response after adding"))
     }
 
     /// Asks the *arr to search indexers for everything missing on this item.
@@ -465,14 +535,22 @@ impl ArrClient {
             Flavor::Radarr => json!({ "name": "MoviesSearch", "movieIds": [native_id] }),
             Flavor::Lidarr => json!({ "name": "ArtistSearch", "artistId": native_id }),
         };
-        self.http.send(self.req(Method::POST, "/command").json(&body)).await.map(|_| ())
+        self.http
+            .send(self.req(Method::POST, "/command").json(&body))
+            .await
+            .map(|_| ())
     }
 }
 
 fn profiles_of(v: &Value) -> Vec<Profile> {
     array_of(v)
         .iter()
-        .filter_map(|x| Some(Profile { id: int(x, "id")?, name: str_of(x, "name")? }))
+        .filter_map(|x| {
+            Some(Profile {
+                id: int(x, "id")?,
+                name: str_of(x, "name")?,
+            })
+        })
         .collect()
 }
 
