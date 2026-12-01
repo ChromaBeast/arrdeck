@@ -18,6 +18,27 @@ platform :android do
     )
   end
 
+  desc "Copy a release that's already on Play from one track to another, without rebuilding"
+  desc "Options: from (internal|alpha|beta), to (alpha|beta|production), release_status (completed|draft), version_code (default: the from track's latest)"
+  lane :promote do |options|
+    from = options[:from] or UI.user_error!("Pass from:<track>")
+    to = options[:to] or UI.user_error!("Pass to:<track>")
+    UI.user_error!("from and to are both #{from}") if from == to
+    version_code = options[:version_code].to_s.strip
+    upload_to_play_store(
+      track: from,
+      track_promote_to: to,
+      track_promote_release_status: options[:release_status] || "completed",
+      version_code: version_code.empty? ? nil : version_code.to_i,
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true
+    )
+  end
+
   desc "Check that the service-account key can reach the Play Developer API"
   lane :check_key do
     validate_play_store_json_key

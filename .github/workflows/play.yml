@@ -2,6 +2,8 @@ name: Deploy to Google Play
 
 # Builds the Play app bundle (tool/build_play.sh) and uploads it with fastlane.
 # Runs on a version tag (v0.3.0 → internal testing) or by hand with a track of your choice.
+# By hand with "Promote from" set, it skips the build and copies the release that's already
+# on that track to the chosen track (for example internal → alpha).
 # Secrets: see docs/play-console-setup.md ("Automated deploys") or run tool/play_secrets.sh.
 on:
   push:
@@ -9,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       track:
-        description: Play track
+        description: Play track to release to
         type: choice
         options: [internal, alpha, beta, production]
         default: internal
@@ -18,6 +20,14 @@ on:
         type: choice
         options: [completed, draft]
         default: completed
+      promote_from:
+        description: Promote the release already on this track instead of building (none = build and upload)
+        type: choice
+        options: [none, internal, alpha, beta]
+        default: none
+      version_code:
+        description: When promoting, the version code to promote (blank = latest on that track)
+        required: false
 
 concurrency:
   group: play-deploy
@@ -28,6 +38,7 @@ permissions:
 
 jobs:
   deploy:
+    if: ${{ (inputs.promote_from || 'none') == 'none' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -97,3 +108,27 @@ jobs:
       - name: Remove the upload key
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks" apps/flutter/android/key.properties
+
+  promote:
+    if: ${{ (inputs.promote_from || 'none') != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: apps/flutter/android
+
+      - name: Promote on Google Play
+        working-directory: apps/flutter/android
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          FROM: ${{ inputs.promote_from }}
+          TO: ${{ inputs.track }}
+          STATUS: ${{ inputs.release_status }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          bundle exec fastlane promote from:"$FROM" to:"$TO" release_status:"$STATUS" version_code:"$VERSION_CODE"
