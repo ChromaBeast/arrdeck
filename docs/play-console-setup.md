@@ -9,7 +9,7 @@ Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is 
   - The Play channel (`ORG_GRADLE_PROJECT_channel=play`, `--dart-define=PLAY=true`) removes the GitHub APK updater: no `REQUEST_INSTALL_PACKAGES`, `INSTALL_PACKAGES` or storage permissions, no update file provider, no GitHub update check.
   - Firebase Cloud Messaging (pulled in by `live_activities`, an iOS-only feature) is excluded from every Android build.
   - Native debug symbols are bundled for Play crash reports. All 64-bit native libraries are 16 KB-aligned.
-- **Version code.** Play uses the pubspec build number (`0.4.0+7` gives version code 7). Raise it for every upload.
+- **Version code.** Play uses the pubspec build number (`0.4.1+8` gives version code 8). Raise it for every upload.
 
 ## In Play Console
 
