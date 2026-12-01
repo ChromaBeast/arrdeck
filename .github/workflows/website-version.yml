@@ -1,0 +1,55 @@
+name: Website version
+
+# Keeps the version shown on the website in step with the APK that its
+# download buttons point to (the latest GitHub release). Cloudflare Pages
+# redeploys the site when this pushes to main.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to show (defaults to the latest release)
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: website-version
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Work out the version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT: ${{ inputs.version }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v="${INPUT:-$TAG}"
+          if [ -z "$v" ]; then v="$(gh release view --json tagName -q .tagName)"; fi
+          v="${v#v}"
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a version: $v"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Update and push
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          bash tool/website_version.sh "$VERSION"
+          if git diff --quiet; then echo "Website already shows $VERSION"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Website: version $VERSION"
+          git push origin HEAD:main
