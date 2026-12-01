@@ -4,14 +4,7 @@
 #![allow(unused_imports)]
 use flutter_rust_bridge::frb;
 
-pub use arr_core::{
-    ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest, ArrLink, Availability,
-    CalendarEntry, CalendarResponse, DashboardResponse, DiscoverItem, DownloaderLink, Episode,
-    Indexer, IndexerTest, IndexersResponse, LibraryResponse, LibraryStats, MediaItem, MediaKind,
-    MediaRequest, MediaTrack, NowPlaying, PlaybackInfo, Profile, QueueItem, QueueResponse,
-    QueueStatus, Release, RemoteCommand, RequestStatus, RequestsResponse, RootFolder, SearchResult,
-    ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind, TransferProtocol,
-};
+pub use arr_core::{ServiceKind, ServiceConfig, ServiceInfo, ServiceFailure, MediaKind, MediaItem, LibraryResponse, QueueStatus, TransferProtocol, ArrLink, DownloaderLink, QueueItem, QueueResponse, CalendarEntry, CalendarResponse, SearchResult, Profile, RootFolder, AddContext, AddRequest, NowPlaying, LibraryStats, DashboardResponse, Release, Episode, TrackKind, MediaTrack, PlayMethod, SegmentKind, MediaSegment, Chapter, Trickplay, PlaybackInfo, PlaybackOptions, ReportEvent, PlaybackReport, JellyfinItem, ContinueWatching, RemoteCommand, Indexer, IndexersResponse, IndexerTest, RequestStatus, Availability, MediaRequest, RequestsResponse, DiscoverItem, ActivityKind, ActivityEvent, ActivityResponse};
 
 #[frb(mirror(ServiceKind))]
 pub enum _ServiceKind {
@@ -222,6 +215,13 @@ pub struct _NowPlaying {
     pub runtime_secs: Option<u64>,
     pub paused: bool,
     pub image_url: Option<String>,
+    pub item_id: Option<String>,
+    pub audio_index: Option<i32>,
+    pub subtitle_index: Option<i32>,
+    pub volume: Option<u32>,
+    pub muted: bool,
+    pub play_method: Option<String>,
+    pub supported_commands: Vec<String>,
 }
 
 #[frb(mirror(LibraryStats))]
@@ -288,6 +288,53 @@ pub struct _MediaTrack {
     pub label: String,
     pub language: Option<String>,
     pub is_default: bool,
+    pub is_forced: bool,
+    pub is_external: bool,
+    pub is_text: bool,
+    pub codec: Option<String>,
+    pub position: Option<i32>,
+    pub url: Option<String>,
+}
+
+#[frb(mirror(PlayMethod))]
+pub enum _PlayMethod {
+    DirectPlay,
+    DirectStream,
+    Transcode,
+}
+
+#[frb(mirror(SegmentKind))]
+pub enum _SegmentKind {
+    Intro,
+    Recap,
+    Preview,
+    Outro,
+    Commercial,
+    Unknown,
+}
+
+#[frb(mirror(MediaSegment))]
+pub struct _MediaSegment {
+    pub kind: SegmentKind,
+    pub start_secs: f64,
+    pub end_secs: f64,
+}
+
+#[frb(mirror(Chapter))]
+pub struct _Chapter {
+    pub name: String,
+    pub start_secs: f64,
+}
+
+#[frb(mirror(Trickplay))]
+pub struct _Trickplay {
+    pub width: u32,
+    pub height: u32,
+    pub tile_width: u32,
+    pub tile_height: u32,
+    pub thumbnail_count: u32,
+    pub interval_ms: u32,
+    pub url_template: String,
 }
 
 #[frb(mirror(PlaybackInfo))]
@@ -300,6 +347,75 @@ pub struct _PlaybackInfo {
     pub resume_secs: u64,
     pub runtime_secs: Option<u64>,
     pub tracks: Vec<MediaTrack>,
+    pub media_source_id: Option<String>,
+    pub play_session_id: Option<String>,
+    pub play_method: PlayMethod,
+    pub audio_index: Option<i32>,
+    pub burned_subtitle: Option<i32>,
+    pub max_bitrate: Option<u64>,
+    pub bitrate: Option<u64>,
+    pub video_label: Option<String>,
+    pub series_id: Option<String>,
+    pub chapters: Vec<Chapter>,
+    pub segments: Vec<MediaSegment>,
+    pub trickplay: Option<Trickplay>,
+}
+
+#[frb(mirror(PlaybackOptions))]
+pub struct _PlaybackOptions {
+    pub max_bitrate: Option<u64>,
+    pub audio_index: Option<i32>,
+    pub burn_subtitle: Option<i32>,
+    pub media_source_id: Option<String>,
+}
+
+#[frb(mirror(ReportEvent))]
+pub enum _ReportEvent {
+    Start,
+    Progress,
+    Stopped,
+}
+
+#[frb(mirror(PlaybackReport))]
+pub struct _PlaybackReport {
+    pub event: ReportEvent,
+    pub service_id: String,
+    pub item_id: String,
+    pub media_source_id: Option<String>,
+    pub play_session_id: Option<String>,
+    pub play_method: PlayMethod,
+    pub position_secs: f64,
+    pub runtime_secs: Option<u64>,
+    pub paused: bool,
+    pub audio_index: Option<i32>,
+    pub subtitle_index: Option<i32>,
+}
+
+#[frb(mirror(JellyfinItem))]
+pub struct _JellyfinItem {
+    pub service_id: String,
+    pub item_id: String,
+    pub item_type: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub year: Option<i32>,
+    pub series_id: Option<String>,
+    pub season: Option<i32>,
+    pub number: Option<i32>,
+    pub image_url: Option<String>,
+    pub poster_url: Option<String>,
+    pub runtime_secs: Option<u64>,
+    pub position_secs: u64,
+    pub played: bool,
+    pub favorite: bool,
+    pub unplayed_count: Option<u32>,
+}
+
+#[frb(mirror(ContinueWatching))]
+pub struct _ContinueWatching {
+    pub resume: Vec<JellyfinItem>,
+    pub next_up: Vec<JellyfinItem>,
+    pub errors: Vec<ServiceFailure>,
 }
 
 #[frb(mirror(RemoteCommand))]
@@ -307,6 +423,12 @@ pub enum _RemoteCommand {
     PlayPause,
     Stop,
     Seek { position_secs: u64 },
+    Next,
+    Previous,
+    SetVolume { level: u32 },
+    ToggleMute,
+    SetAudio { index: i32 },
+    SetSubtitle { index: i32 },
 }
 
 #[frb(mirror(Indexer))]

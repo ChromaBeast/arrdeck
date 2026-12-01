@@ -15,6 +15,22 @@ final episodesProvider = FutureProvider.autoDispose
       return ref.watch(backendProvider).episodes(item.serviceId, item.nativeId);
     });
 
+/// The title as the Jellyfin user sees it (played, favourite, resume point), if it's there.
+final jellyfinTitleProvider = FutureProvider.autoDispose
+    .family<JellyfinItem?, MediaItem>((ref, item) async {
+      if (item.kind == MediaKind.artist ||
+          !ref.watch(hasKindProvider(ServiceKind.jellyfin))) {
+        return null;
+      }
+      return ref
+          .watch(backendProvider)
+          .jellyfinTitle(
+            item.title,
+            item.year,
+            series: item.kind == MediaKind.series,
+          );
+    });
+
 class DetailPage extends ConsumerStatefulWidget {
   const DetailPage({super.key, required this.item});
   final MediaItem item;
@@ -39,10 +55,48 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     }
   }
 
+  Future<void> _toggle(JellyfinItem jf, {bool? played, bool? favorite}) async {
+    final b = ref.read(backendProvider);
+    try {
+      if (played != null) {
+        await b.setPlayed(jf.serviceId, jf.itemId, played);
+      }
+      if (favorite != null) {
+        await b.setFavorite(jf.serviceId, jf.itemId, favorite);
+      }
+      ref.invalidate(jellyfinTitleProvider(widget.item));
+      if (mounted) {
+        toast(
+          context,
+          played != null
+              ? (played ? 'Marked as watched' : 'Marked as unwatched')
+              : (favorite! ? 'Added to favourites' : 'Removed from favourites'),
+        );
+      }
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    }
+  }
+
+  Future<void> _play({int? season, int? number}) async {
+    await openPlayer(
+      context,
+      title: widget.item.title,
+      year: widget.item.year,
+      season: season,
+      number: number,
+    );
+    ref.invalidate(jellyfinTitleProvider(widget.item));
+  }
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
     final wide = isWide(context);
+    final jf = ref.watch(jellyfinTitleProvider(item)).value;
+    final resume = item.kind == MediaKind.movie && jf != null && !jf.played
+        ? jf.positionSecs.toInt()
+        : 0;
     final isSeries = item.kind == MediaKind.series;
     final eps = isSeries ? ref.watch(episodesProvider(item)) : null;
     final queue = ref.watch(queueProvider).value?.items ?? const <QueueItem>[];
@@ -109,14 +163,41 @@ class _DetailPageState extends ConsumerState<DetailPage> {
               ),
             if (item.kind == MediaKind.movie && item.haveCount > 0)
               Btn(
-                'Play',
+                resume > 0 ? 'Resume ${fmtClock(resume)}' : 'Play',
                 kind: BtnKind.primary,
                 compact: true,
-                onTap: () =>
-                    openPlayer(context, title: item.title, year: item.year),
+                onTap: _play,
+              ),
+            if (jf != null)
+              Btn(
+                jf.played ? 'Mark unwatched' : 'Mark watched',
+                compact: true,
+                onTap: () => _toggle(jf, played: !jf.played),
+              ),
+            if (jf != null)
+              Tooltip(
+                message: jf.favorite
+                    ? 'Remove from favourites'
+                    : 'Add to favourites',
+                child: Tappable(
+                  onTap: () => _toggle(jf, favorite: !jf.favorite),
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    jf.favorite ? Icons.favorite : Icons.favorite_border,
+                    size: 22,
+                    color: jf.favorite ? C.accent : C.secondary,
+                  ),
+                ),
               ),
           ],
         ),
+        if (jf?.unplayedCount != null && jf!.unplayedCount! > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${pluralize(jf.unplayedCount!, 'episode')} not watched yet',
+            style: T.meta,
+          ),
+        ],
       ],
     );
 
@@ -193,7 +274,12 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                 RowList(
                   children: [
                     for (final e in shown)
-                      _EpisodeRow(item: item, e: e, queue: queue),
+                      _EpisodeRow(
+                        item: item,
+                        e: e,
+                        queue: queue,
+                        onPlay: () => _play(season: e.season, number: e.number),
+                      ),
                   ],
                 ),
             ],
@@ -231,10 +317,16 @@ int? _defaultSeason(List<Episode> all, List<int> seasons) {
 }
 
 class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow({required this.item, required this.e, required this.queue});
+  const _EpisodeRow({
+    required this.item,
+    required this.e,
+    required this.queue,
+    required this.onPlay,
+  });
   final MediaItem item;
   final Episode e;
   final List<QueueItem> queue;
+  final VoidCallback onPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -276,13 +368,7 @@ class _EpisodeRow extends StatelessWidget {
     }
     return Tappable(
       onTap: e.hasFile
-          ? () => openPlayer(
-              context,
-              title: item.title,
-              year: item.year,
-              season: e.season,
-              number: e.number,
-            )
+          ? onPlay
           : (importing || future)
           ? null
           : () => openRelease(

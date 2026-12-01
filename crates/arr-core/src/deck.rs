@@ -518,13 +518,119 @@ impl ArrDeck {
         session_id: &str,
         command: RemoteCommand,
     ) -> Result<(), ArrError> {
-        match self.find(service_id)? {
-            Service::Jellyfin(j) => j.remote(session_id, command).await,
+        self.find_jellyfin(service_id)?
+            .remote(session_id, command)
+            .await
+    }
+
+    fn find_jellyfin(&self, id: &str) -> Result<JellyfinClient, ArrError> {
+        match self.find(id)? {
+            Service::Jellyfin(j) => Ok(j),
             other => Err(ArrError::unsupported(format!(
                 "{} isn't a Jellyfin server",
                 other.name()
             ))),
         }
+    }
+
+    /// Opens a Jellyfin item with a quality cap and track choices (direct play when it fits).
+    pub async fn play_item(
+        &self,
+        service_id: &str,
+        item_id: &str,
+        options: &PlaybackOptions,
+    ) -> Result<PlaybackInfo, ArrError> {
+        self.find_jellyfin(service_id)?
+            .play_item(item_id, options)
+            .await
+    }
+
+    /// Start / progress / stop of local playback, so resume points and "now playing" stay current.
+    pub async fn report_playback(&self, report: &PlaybackReport) -> Result<(), ArrError> {
+        self.find_jellyfin(&report.service_id)?.report(report).await
+    }
+
+    /// Resume and next-up rows from every Jellyfin server.
+    pub async fn continue_watching(&self) -> ContinueWatching {
+        let servers = self.jellyfins();
+        let results = join_all(servers.iter().map(|j| j.continue_watching())).await;
+        let mut resume = Vec::new();
+        let mut next_up = Vec::new();
+        let mut errors = Vec::new();
+        for (j, r) in servers.iter().zip(results) {
+            match r {
+                Ok((r, n)) => {
+                    resume.extend(r);
+                    next_up.extend(n);
+                }
+                Err(e) => errors.push(failure(&j.id, &j.name, e)),
+            }
+        }
+        ContinueWatching {
+            resume,
+            next_up,
+            errors,
+        }
+    }
+
+    pub async fn next_episode(
+        &self,
+        service_id: &str,
+        series_id: &str,
+        item_id: &str,
+    ) -> Result<Option<JellyfinItem>, ArrError> {
+        self.find_jellyfin(service_id)?
+            .next_episode(series_id, item_id)
+            .await
+    }
+
+    /// A movie or series in the first Jellyfin server that has it, with played / favourite state.
+    pub async fn jellyfin_title(
+        &self,
+        title: &str,
+        year: Option<i32>,
+        series: bool,
+    ) -> Result<Option<JellyfinItem>, ArrError> {
+        let mut last = None;
+        for j in self.jellyfins() {
+            match j.find_title(title, year, series).await {
+                Ok(Some(i)) => return Ok(Some(i)),
+                Ok(None) => {}
+                Err(e) => last = Some(e),
+            }
+        }
+        last.map_or(Ok(None), Err)
+    }
+
+    pub async fn set_played(
+        &self,
+        service_id: &str,
+        item_id: &str,
+        played: bool,
+    ) -> Result<(), ArrError> {
+        self.find_jellyfin(service_id)?
+            .set_played(item_id, played)
+            .await
+    }
+
+    pub async fn set_favorite(
+        &self,
+        service_id: &str,
+        item_id: &str,
+        favorite: bool,
+    ) -> Result<(), ArrError> {
+        self.find_jellyfin(service_id)?
+            .set_favorite(item_id, favorite)
+            .await
+    }
+
+    /// Audio and subtitle tracks of an item, for the remote control page.
+    pub async fn item_tracks(
+        &self,
+        service_id: &str,
+        item_id: &str,
+    ) -> Result<Vec<MediaTrack>, ArrError> {
+        self.find_jellyfin(service_id)?.item_tracks(item_id).await
     }
 
     // -- Indexers (Prowlarr) ------------------------------------------------

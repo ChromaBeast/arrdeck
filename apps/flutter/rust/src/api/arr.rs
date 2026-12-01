@@ -127,6 +127,55 @@ pub async fn remote_control(
     Ok(run(async move { DECK.remote_control(&service_id, &session_id, command).await }).await?)
 }
 
+/// Opens a Jellyfin item with a quality cap and track choices.
+pub async fn play_item(
+    service_id: String,
+    item_id: String,
+    options: PlaybackOptions,
+) -> Result<PlaybackInfo, ApiError> {
+    Ok(run(async move { DECK.play_item(&service_id, &item_id, &options).await }).await?)
+}
+
+pub async fn report_playback(report: PlaybackReport) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.report_playback(&report).await }).await?)
+}
+
+pub async fn continue_watching() -> ContinueWatching {
+    run(DECK.continue_watching()).await
+}
+
+pub async fn next_episode(
+    service_id: String,
+    series_id: String,
+    item_id: String,
+) -> Result<Option<JellyfinItem>, ApiError> {
+    Ok(run(async move { DECK.next_episode(&service_id, &series_id, &item_id).await }).await?)
+}
+
+pub async fn jellyfin_title(
+    title: String,
+    year: Option<i32>,
+    series: bool,
+) -> Result<Option<JellyfinItem>, ApiError> {
+    Ok(run(async move { DECK.jellyfin_title(&title, year, series).await }).await?)
+}
+
+pub async fn set_played(service_id: String, item_id: String, played: bool) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.set_played(&service_id, &item_id, played).await }).await?)
+}
+
+pub async fn set_favorite(
+    service_id: String,
+    item_id: String,
+    favorite: bool,
+) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.set_favorite(&service_id, &item_id, favorite).await }).await?)
+}
+
+pub async fn item_tracks(service_id: String, item_id: String) -> Result<Vec<MediaTrack>, ApiError> {
+    Ok(run(async move { DECK.item_tracks(&service_id, &item_id).await }).await?)
+}
+
 // -- Prowlarr ---------------------------------------------------------------
 
 pub async fn indexers() -> IndexersResponse {

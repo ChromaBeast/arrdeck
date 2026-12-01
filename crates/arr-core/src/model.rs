@@ -58,7 +58,8 @@ pub struct ServiceConfig {
     /// *arr, Prowlarr, Jellyseerr, SABnzbd: API key. Jellyfin: API key or access token.
     #[serde(default)]
     pub api_key: Option<String>,
-    /// qBittorrent only. Leave empty if the WebUI bypasses auth for your network.
+    /// qBittorrent login (leave empty if the WebUI bypasses auth for your network).
+    /// Jellyfin: optional user to act as when `api_key` is an API key rather than a user token.
     #[serde(default)]
     pub username: Option<String>,
     #[serde(default)]
@@ -343,6 +344,24 @@ pub struct NowPlaying {
     pub runtime_secs: Option<u64>,
     pub paused: bool,
     pub image_url: Option<String>,
+    /// Jellyfin item id of what is playing.
+    #[serde(default)]
+    pub item_id: Option<String>,
+    #[serde(default)]
+    pub audio_index: Option<i32>,
+    #[serde(default)]
+    pub subtitle_index: Option<i32>,
+    /// 0-100, when the client reports it.
+    #[serde(default)]
+    pub volume: Option<u32>,
+    #[serde(default)]
+    pub muted: bool,
+    /// "DirectPlay", "DirectStream" or "Transcode".
+    #[serde(default)]
+    pub play_method: Option<String>,
+    /// General commands the client accepts ("SetVolume", "SetAudioStreamIndex", ...). Empty when unknown.
+    #[serde(default)]
+    pub supported_commands: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -425,11 +444,89 @@ pub enum TrackKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct MediaTrack {
+    /// Jellyfin stream index (what PlaybackInfo and remote commands take).
     pub index: i32,
     pub kind: TrackKind,
     pub label: String,
     pub language: Option<String>,
     pub is_default: bool,
+    #[serde(default)]
+    pub is_forced: bool,
+    /// A separate file next to the video, not inside it.
+    #[serde(default)]
+    pub is_external: bool,
+    /// Text subtitles (SRT, ASS, WebVTT) can be loaded by URL; image ones (PGS, VobSub) can't.
+    #[serde(default)]
+    pub is_text: bool,
+    #[serde(default)]
+    pub codec: Option<String>,
+    /// For embedded tracks: position among embedded tracks of the same kind (0-based), which is
+    /// how the local player numbers them during direct play.
+    #[serde(default)]
+    pub position: Option<i32>,
+    /// Subtitles only: a URL the player can load (external files, or any text subtitle when transcoding).
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum PlayMethod {
+    DirectPlay,
+    DirectStream,
+    Transcode,
+}
+
+impl PlayMethod {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DirectPlay => "DirectPlay",
+            Self::DirectStream => "DirectStream",
+            Self::Transcode => "Transcode",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum SegmentKind {
+    Intro,
+    Recap,
+    Preview,
+    Outro,
+    Commercial,
+    Unknown,
+}
+
+/// A part of an item the server has marked (Jellyfin 10.10+ media segments).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct MediaSegment {
+    pub kind: SegmentKind,
+    pub start_secs: f64,
+    pub end_secs: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct Chapter {
+    pub name: String,
+    pub start_secs: f64,
+}
+
+/// Seek-bar thumbnails: tile `n` is a `tile_width` x `tile_height` grid of thumbnails, one every `interval_ms`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct Trickplay {
+    /// Thumbnail size in pixels.
+    pub width: u32,
+    pub height: u32,
+    pub tile_width: u32,
+    pub tile_height: u32,
+    pub thumbnail_count: u32,
+    pub interval_ms: u32,
+    /// Tile image URL with `{index}` in place of the tile number.
+    pub url_template: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -439,11 +536,114 @@ pub struct PlaybackInfo {
     pub item_id: String,
     pub title: String,
     pub subtitle: Option<String>,
-    /// Direct-play URL (`/Videos/{id}/stream?static=true&api_key=...`).
+    /// Direct play (`/Videos/{id}/stream?static=true`) or the server's HLS transcode URL.
     pub stream_url: String,
     pub resume_secs: u64,
     pub runtime_secs: Option<u64>,
     pub tracks: Vec<MediaTrack>,
+    #[serde(default)]
+    pub media_source_id: Option<String>,
+    #[serde(default)]
+    pub play_session_id: Option<String>,
+    pub play_method: PlayMethod,
+    /// Audio track in the stream (default, or the one asked for).
+    #[serde(default)]
+    pub audio_index: Option<i32>,
+    /// Subtitle the server burned into the video, if any.
+    #[serde(default)]
+    pub burned_subtitle: Option<i32>,
+    /// The bitrate cap this stream was asked for; `None` = original quality.
+    #[serde(default)]
+    pub max_bitrate: Option<u64>,
+    /// Source bitrate, bits per second.
+    #[serde(default)]
+    pub bitrate: Option<u64>,
+    /// e.g. "1080p HEVC".
+    #[serde(default)]
+    pub video_label: Option<String>,
+    /// Episodes only.
+    #[serde(default)]
+    pub series_id: Option<String>,
+    #[serde(default)]
+    pub chapters: Vec<Chapter>,
+    #[serde(default)]
+    pub segments: Vec<MediaSegment>,
+    #[serde(default)]
+    pub trickplay: Option<Trickplay>,
+}
+
+/// How to (re)open an item: quality cap and track choices.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct PlaybackOptions {
+    /// Bits per second; `None` = original quality (direct play when possible).
+    pub max_bitrate: Option<u64>,
+    pub audio_index: Option<i32>,
+    /// Image subtitle to burn into a transcode.
+    pub burn_subtitle: Option<i32>,
+    pub media_source_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum ReportEvent {
+    Start,
+    Progress,
+    Stopped,
+}
+
+/// Where local playback is, for the server's resume position and "now playing".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct PlaybackReport {
+    pub event: ReportEvent,
+    pub service_id: String,
+    pub item_id: String,
+    pub media_source_id: Option<String>,
+    pub play_session_id: Option<String>,
+    pub play_method: PlayMethod,
+    pub position_secs: f64,
+    pub runtime_secs: Option<u64>,
+    pub paused: bool,
+    pub audio_index: Option<i32>,
+    pub subtitle_index: Option<i32>,
+}
+
+/// A movie, series or episode as one Jellyfin user sees it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct JellyfinItem {
+    pub service_id: String,
+    pub item_id: String,
+    /// "Movie", "Series" or "Episode".
+    pub item_type: String,
+    /// Series name for episodes.
+    pub title: String,
+    /// "S01E04 · The Fog Bell" for episodes, the year for movies.
+    pub subtitle: Option<String>,
+    pub year: Option<i32>,
+    pub series_id: Option<String>,
+    pub season: Option<i32>,
+    pub number: Option<i32>,
+    /// Wide image (thumb / backdrop) for rows.
+    pub image_url: Option<String>,
+    pub poster_url: Option<String>,
+    pub runtime_secs: Option<u64>,
+    pub position_secs: u64,
+    pub played: bool,
+    pub favorite: bool,
+    /// Series only.
+    pub unplayed_count: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ContinueWatching {
+    /// Started and not finished, most recent first.
+    pub resume: Vec<JellyfinItem>,
+    /// The next unwatched episode of shows in progress.
+    pub next_up: Vec<JellyfinItem>,
+    pub errors: Vec<ServiceFailure>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -452,6 +652,14 @@ pub enum RemoteCommand {
     PlayPause,
     Stop,
     Seek { position_secs: u64 },
+    Next,
+    Previous,
+    /// 0-100.
+    SetVolume { level: u32 },
+    ToggleMute,
+    SetAudio { index: i32 },
+    /// -1 turns subtitles off.
+    SetSubtitle { index: i32 },
 }
 
 // ---------------------------------------------------------------------------

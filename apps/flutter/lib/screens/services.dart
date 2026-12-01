@@ -199,7 +199,9 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
     name: name.text.trim().isEmpty ? kind.label : name.text.trim(),
     baseUrl: address.text.trim(),
     apiKey: kind.usesLogin ? null : key.text.trim(),
-    username: kind.usesLogin ? user.text.trim() : null,
+    username: kind.usesLogin || kind == ServiceKind.jellyfin
+        ? user.text.trim()
+        : null,
     password: kind.usesLogin ? pass.text : null,
   );
 
@@ -359,6 +361,15 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
             helper: kind.keyHelp,
             onChanged: _edited,
           ),
+        if (kind == ServiceKind.jellyfin) ...[
+          const SizedBox(height: 16),
+          Field(
+            label: 'User (optional)',
+            controller: user,
+            helper: 'Whose resume points and watched state to use with an API key. Empty uses the first admin.',
+            onChanged: _edited,
+          ),
+        ],
         const SizedBox(height: 16),
         SizedBox(
           height: 24,

@@ -231,6 +231,48 @@ class CalendarResponse {
           errors == other.errors;
 }
 
+class Chapter {
+  final String name;
+  final double startSecs;
+
+  const Chapter({required this.name, required this.startSecs});
+
+  @override
+  int get hashCode => name.hashCode ^ startSecs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Chapter &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          startSecs == other.startSecs;
+}
+
+class ContinueWatching {
+  final List<JellyfinItem> resume;
+  final List<JellyfinItem> nextUp;
+  final List<ServiceFailure> errors;
+
+  const ContinueWatching({
+    required this.resume,
+    required this.nextUp,
+    required this.errors,
+  });
+
+  @override
+  int get hashCode => resume.hashCode ^ nextUp.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ContinueWatching &&
+          runtimeType == other.runtimeType &&
+          resume == other.resume &&
+          nextUp == other.nextUp &&
+          errors == other.errors;
+}
+
 class DashboardResponse {
   final int activeDownloads;
   final int waitingDownloads;
@@ -499,6 +541,85 @@ class IndexersResponse {
           errors == other.errors;
 }
 
+class JellyfinItem {
+  final String serviceId;
+  final String itemId;
+  final String itemType;
+  final String title;
+  final String? subtitle;
+  final int? year;
+  final String? seriesId;
+  final int? season;
+  final int? number;
+  final String? imageUrl;
+  final String? posterUrl;
+  final BigInt? runtimeSecs;
+  final BigInt positionSecs;
+  final bool played;
+  final bool favorite;
+  final int? unplayedCount;
+
+  const JellyfinItem({
+    required this.serviceId,
+    required this.itemId,
+    required this.itemType,
+    required this.title,
+    this.subtitle,
+    this.year,
+    this.seriesId,
+    this.season,
+    this.number,
+    this.imageUrl,
+    this.posterUrl,
+    this.runtimeSecs,
+    required this.positionSecs,
+    required this.played,
+    required this.favorite,
+    this.unplayedCount,
+  });
+
+  @override
+  int get hashCode =>
+      serviceId.hashCode ^
+      itemId.hashCode ^
+      itemType.hashCode ^
+      title.hashCode ^
+      subtitle.hashCode ^
+      year.hashCode ^
+      seriesId.hashCode ^
+      season.hashCode ^
+      number.hashCode ^
+      imageUrl.hashCode ^
+      posterUrl.hashCode ^
+      runtimeSecs.hashCode ^
+      positionSecs.hashCode ^
+      played.hashCode ^
+      favorite.hashCode ^
+      unplayedCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JellyfinItem &&
+          runtimeType == other.runtimeType &&
+          serviceId == other.serviceId &&
+          itemId == other.itemId &&
+          itemType == other.itemType &&
+          title == other.title &&
+          subtitle == other.subtitle &&
+          year == other.year &&
+          seriesId == other.seriesId &&
+          season == other.season &&
+          number == other.number &&
+          imageUrl == other.imageUrl &&
+          posterUrl == other.posterUrl &&
+          runtimeSecs == other.runtimeSecs &&
+          positionSecs == other.positionSecs &&
+          played == other.played &&
+          favorite == other.favorite &&
+          unplayedCount == other.unplayedCount;
+}
+
 class LibraryResponse {
   final List<MediaItem> items;
   final List<ServiceFailure> errors;
@@ -716,12 +837,42 @@ class MediaRequest {
           is4K == other.is4K;
 }
 
+class MediaSegment {
+  final SegmentKind kind;
+  final double startSecs;
+  final double endSecs;
+
+  const MediaSegment({
+    required this.kind,
+    required this.startSecs,
+    required this.endSecs,
+  });
+
+  @override
+  int get hashCode => kind.hashCode ^ startSecs.hashCode ^ endSecs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MediaSegment &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          startSecs == other.startSecs &&
+          endSecs == other.endSecs;
+}
+
 class MediaTrack {
   final int index;
   final TrackKind kind;
   final String label;
   final String? language;
   final bool isDefault;
+  final bool isForced;
+  final bool isExternal;
+  final bool isText;
+  final String? codec;
+  final int? position;
+  final String? url;
 
   const MediaTrack({
     required this.index,
@@ -729,6 +880,12 @@ class MediaTrack {
     required this.label,
     this.language,
     required this.isDefault,
+    required this.isForced,
+    required this.isExternal,
+    required this.isText,
+    this.codec,
+    this.position,
+    this.url,
   });
 
   @override
@@ -737,7 +894,13 @@ class MediaTrack {
       kind.hashCode ^
       label.hashCode ^
       language.hashCode ^
-      isDefault.hashCode;
+      isDefault.hashCode ^
+      isForced.hashCode ^
+      isExternal.hashCode ^
+      isText.hashCode ^
+      codec.hashCode ^
+      position.hashCode ^
+      url.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -748,7 +911,13 @@ class MediaTrack {
           kind == other.kind &&
           label == other.label &&
           language == other.language &&
-          isDefault == other.isDefault;
+          isDefault == other.isDefault &&
+          isForced == other.isForced &&
+          isExternal == other.isExternal &&
+          isText == other.isText &&
+          codec == other.codec &&
+          position == other.position &&
+          url == other.url;
 }
 
 class NowPlaying {
@@ -764,6 +933,13 @@ class NowPlaying {
   final BigInt? runtimeSecs;
   final bool paused;
   final String? imageUrl;
+  final String? itemId;
+  final int? audioIndex;
+  final int? subtitleIndex;
+  final int? volume;
+  final bool muted;
+  final String? playMethod;
+  final List<String> supportedCommands;
 
   const NowPlaying({
     required this.sessionId,
@@ -778,6 +954,13 @@ class NowPlaying {
     this.runtimeSecs,
     required this.paused,
     this.imageUrl,
+    this.itemId,
+    this.audioIndex,
+    this.subtitleIndex,
+    this.volume,
+    required this.muted,
+    this.playMethod,
+    required this.supportedCommands,
   });
 
   @override
@@ -793,7 +976,14 @@ class NowPlaying {
       positionSecs.hashCode ^
       runtimeSecs.hashCode ^
       paused.hashCode ^
-      imageUrl.hashCode;
+      imageUrl.hashCode ^
+      itemId.hashCode ^
+      audioIndex.hashCode ^
+      subtitleIndex.hashCode ^
+      volume.hashCode ^
+      muted.hashCode ^
+      playMethod.hashCode ^
+      supportedCommands.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -811,8 +1001,17 @@ class NowPlaying {
           positionSecs == other.positionSecs &&
           runtimeSecs == other.runtimeSecs &&
           paused == other.paused &&
-          imageUrl == other.imageUrl;
+          imageUrl == other.imageUrl &&
+          itemId == other.itemId &&
+          audioIndex == other.audioIndex &&
+          subtitleIndex == other.subtitleIndex &&
+          volume == other.volume &&
+          muted == other.muted &&
+          playMethod == other.playMethod &&
+          supportedCommands == other.supportedCommands;
 }
+
+enum PlayMethod { directPlay, directStream, transcode }
 
 class PlaybackInfo {
   final String serviceId;
@@ -823,6 +1022,18 @@ class PlaybackInfo {
   final BigInt resumeSecs;
   final BigInt? runtimeSecs;
   final List<MediaTrack> tracks;
+  final String? mediaSourceId;
+  final String? playSessionId;
+  final PlayMethod playMethod;
+  final int? audioIndex;
+  final int? burnedSubtitle;
+  final BigInt? maxBitrate;
+  final BigInt? bitrate;
+  final String? videoLabel;
+  final String? seriesId;
+  final List<Chapter> chapters;
+  final List<MediaSegment> segments;
+  final Trickplay? trickplay;
 
   const PlaybackInfo({
     required this.serviceId,
@@ -833,6 +1044,18 @@ class PlaybackInfo {
     required this.resumeSecs,
     this.runtimeSecs,
     required this.tracks,
+    this.mediaSourceId,
+    this.playSessionId,
+    required this.playMethod,
+    this.audioIndex,
+    this.burnedSubtitle,
+    this.maxBitrate,
+    this.bitrate,
+    this.videoLabel,
+    this.seriesId,
+    required this.chapters,
+    required this.segments,
+    this.trickplay,
   });
 
   @override
@@ -844,7 +1067,19 @@ class PlaybackInfo {
       streamUrl.hashCode ^
       resumeSecs.hashCode ^
       runtimeSecs.hashCode ^
-      tracks.hashCode;
+      tracks.hashCode ^
+      mediaSourceId.hashCode ^
+      playSessionId.hashCode ^
+      playMethod.hashCode ^
+      audioIndex.hashCode ^
+      burnedSubtitle.hashCode ^
+      maxBitrate.hashCode ^
+      bitrate.hashCode ^
+      videoLabel.hashCode ^
+      seriesId.hashCode ^
+      chapters.hashCode ^
+      segments.hashCode ^
+      trickplay.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -858,7 +1093,109 @@ class PlaybackInfo {
           streamUrl == other.streamUrl &&
           resumeSecs == other.resumeSecs &&
           runtimeSecs == other.runtimeSecs &&
-          tracks == other.tracks;
+          tracks == other.tracks &&
+          mediaSourceId == other.mediaSourceId &&
+          playSessionId == other.playSessionId &&
+          playMethod == other.playMethod &&
+          audioIndex == other.audioIndex &&
+          burnedSubtitle == other.burnedSubtitle &&
+          maxBitrate == other.maxBitrate &&
+          bitrate == other.bitrate &&
+          videoLabel == other.videoLabel &&
+          seriesId == other.seriesId &&
+          chapters == other.chapters &&
+          segments == other.segments &&
+          trickplay == other.trickplay;
+}
+
+class PlaybackOptions {
+  final BigInt? maxBitrate;
+  final int? audioIndex;
+  final int? burnSubtitle;
+  final String? mediaSourceId;
+
+  const PlaybackOptions({
+    this.maxBitrate,
+    this.audioIndex,
+    this.burnSubtitle,
+    this.mediaSourceId,
+  });
+
+  @override
+  int get hashCode =>
+      maxBitrate.hashCode ^
+      audioIndex.hashCode ^
+      burnSubtitle.hashCode ^
+      mediaSourceId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaybackOptions &&
+          runtimeType == other.runtimeType &&
+          maxBitrate == other.maxBitrate &&
+          audioIndex == other.audioIndex &&
+          burnSubtitle == other.burnSubtitle &&
+          mediaSourceId == other.mediaSourceId;
+}
+
+class PlaybackReport {
+  final ReportEvent event;
+  final String serviceId;
+  final String itemId;
+  final String? mediaSourceId;
+  final String? playSessionId;
+  final PlayMethod playMethod;
+  final double positionSecs;
+  final BigInt? runtimeSecs;
+  final bool paused;
+  final int? audioIndex;
+  final int? subtitleIndex;
+
+  const PlaybackReport({
+    required this.event,
+    required this.serviceId,
+    required this.itemId,
+    this.mediaSourceId,
+    this.playSessionId,
+    required this.playMethod,
+    required this.positionSecs,
+    this.runtimeSecs,
+    required this.paused,
+    this.audioIndex,
+    this.subtitleIndex,
+  });
+
+  @override
+  int get hashCode =>
+      event.hashCode ^
+      serviceId.hashCode ^
+      itemId.hashCode ^
+      mediaSourceId.hashCode ^
+      playSessionId.hashCode ^
+      playMethod.hashCode ^
+      positionSecs.hashCode ^
+      runtimeSecs.hashCode ^
+      paused.hashCode ^
+      audioIndex.hashCode ^
+      subtitleIndex.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaybackReport &&
+          runtimeType == other.runtimeType &&
+          event == other.event &&
+          serviceId == other.serviceId &&
+          itemId == other.itemId &&
+          mediaSourceId == other.mediaSourceId &&
+          playSessionId == other.playSessionId &&
+          playMethod == other.playMethod &&
+          positionSecs == other.positionSecs &&
+          runtimeSecs == other.runtimeSecs &&
+          paused == other.paused &&
+          audioIndex == other.audioIndex &&
+          subtitleIndex == other.subtitleIndex;
 }
 
 class Profile {
@@ -1078,7 +1415,18 @@ sealed class RemoteCommand with _$RemoteCommand {
   const factory RemoteCommand.stop() = RemoteCommand_Stop;
   const factory RemoteCommand.seek({required BigInt positionSecs}) =
       RemoteCommand_Seek;
+  const factory RemoteCommand.next() = RemoteCommand_Next;
+  const factory RemoteCommand.previous() = RemoteCommand_Previous;
+  const factory RemoteCommand.setVolume({required int level}) =
+      RemoteCommand_SetVolume;
+  const factory RemoteCommand.toggleMute() = RemoteCommand_ToggleMute;
+  const factory RemoteCommand.setAudio({required int index}) =
+      RemoteCommand_SetAudio;
+  const factory RemoteCommand.setSubtitle({required int index}) =
+      RemoteCommand_SetSubtitle;
 }
+
+enum ReportEvent { start, progress, stopped }
 
 enum RequestStatus { pending, approved, declined, failed, completed }
 
@@ -1170,6 +1518,8 @@ class SearchResult {
           alreadyAdded == other.alreadyAdded &&
           payload == other.payload;
 }
+
+enum SegmentKind { intro, recap, preview, outro, commercial, unknown }
 
 class ServiceConfig {
   final String id;
@@ -1281,3 +1631,46 @@ enum ServiceKind {
 enum TrackKind { audio, subtitle }
 
 enum TransferProtocol { torrent, usenet }
+
+class Trickplay {
+  final int width;
+  final int height;
+  final int tileWidth;
+  final int tileHeight;
+  final int thumbnailCount;
+  final int intervalMs;
+  final String urlTemplate;
+
+  const Trickplay({
+    required this.width,
+    required this.height,
+    required this.tileWidth,
+    required this.tileHeight,
+    required this.thumbnailCount,
+    required this.intervalMs,
+    required this.urlTemplate,
+  });
+
+  @override
+  int get hashCode =>
+      width.hashCode ^
+      height.hashCode ^
+      tileWidth.hashCode ^
+      tileHeight.hashCode ^
+      thumbnailCount.hashCode ^
+      intervalMs.hashCode ^
+      urlTemplate.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Trickplay &&
+          runtimeType == other.runtimeType &&
+          width == other.width &&
+          height == other.height &&
+          tileWidth == other.tileWidth &&
+          tileHeight == other.tileHeight &&
+          thumbnailCount == other.thumbnailCount &&
+          intervalMs == other.intervalMs &&
+          urlTemplate == other.urlTemplate;
+}

@@ -32,6 +32,28 @@ abstract class Backend {
     RemoteCommand command,
   );
 
+  // Jellyfin playback and per-user state
+  Future<PlaybackInfo> playItem(
+    String serviceId,
+    String itemId,
+    PlaybackOptions options,
+  );
+  Future<void> reportPlayback(PlaybackReport report);
+  Future<ContinueWatching> continueWatching();
+  Future<JellyfinItem?> nextEpisode(
+    String serviceId,
+    String seriesId,
+    String itemId,
+  );
+  Future<JellyfinItem?> jellyfinTitle(
+    String title,
+    int? year, {
+    required bool series,
+  });
+  Future<void> setPlayed(String serviceId, String itemId, bool played);
+  Future<void> setFavorite(String serviceId, String itemId, bool favorite);
+  Future<List<MediaTrack>> itemTracks(String serviceId, String itemId);
+
   // Prowlarr
   Future<IndexersResponse> indexers();
   Future<void> setIndexerEnabled(Indexer indexer, bool enabled);
@@ -111,6 +133,39 @@ class RustBackend implements Backend {
     sessionId: sessionId,
     command: command,
   );
+  @override
+  Future<PlaybackInfo> playItem(
+    String serviceId,
+    String itemId,
+    PlaybackOptions options,
+  ) => api.playItem(serviceId: serviceId, itemId: itemId, options: options);
+  @override
+  Future<void> reportPlayback(PlaybackReport report) =>
+      api.reportPlayback(report: report);
+  @override
+  Future<ContinueWatching> continueWatching() => api.continueWatching();
+  @override
+  Future<JellyfinItem?> nextEpisode(
+    String serviceId,
+    String seriesId,
+    String itemId,
+  ) =>
+      api.nextEpisode(serviceId: serviceId, seriesId: seriesId, itemId: itemId);
+  @override
+  Future<JellyfinItem?> jellyfinTitle(
+    String title,
+    int? year, {
+    required bool series,
+  }) => api.jellyfinTitle(title: title, year: year, series: series);
+  @override
+  Future<void> setPlayed(String serviceId, String itemId, bool played) =>
+      api.setPlayed(serviceId: serviceId, itemId: itemId, played: played);
+  @override
+  Future<void> setFavorite(String serviceId, String itemId, bool favorite) =>
+      api.setFavorite(serviceId: serviceId, itemId: itemId, favorite: favorite);
+  @override
+  Future<List<MediaTrack>> itemTracks(String serviceId, String itemId) =>
+      api.itemTracks(serviceId: serviceId, itemId: itemId);
 
   @override
   Future<IndexersResponse> indexers() => api.indexers();
