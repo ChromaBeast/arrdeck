@@ -13,6 +13,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
 
+Future<void> scrollTo(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await settle(tester);
+}
+
 void main() {
   setUpAll(loadFont);
 
@@ -51,8 +60,9 @@ void main() {
       await pumpApp(tester, phone);
       expect(find.text('SABnzbd is not connected'), findsOneWidget);
       expect(find.text('Downloads'), findsOneWidget);
-      expect(find.text('The Long Static'), findsWidgets);
-      expect(find.text('S2 E5, Dead Air'), findsOneWidget);
+      expect(find.text('Copper Sun'), findsWidgets);
+      expect(find.text('S3 E1, Kiln'), findsOneWidget);
+      await scrollTo(tester, find.text('Now playing'));
       expect(find.text('Now playing'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Upcoming'),
@@ -70,14 +80,94 @@ void main() {
         .read(tabProvider.notifier)
         .set(1);
     await settle(tester);
-    expect(find.text('6 downloads, 18.4 MB/s'), findsOneWidget);
+    expect(find.text('8 downloads, 18.4 MB/s'), findsOneWidget);
     expect(find.text('Nightjar'), findsOneWidget);
+    // Problems come first, with the reason in plain words.
+    expect(
+      tester.getTopLeft(find.text('Copper Sun')).dy,
+      lessThan(tester.getTopLeft(find.text('The Long Static')).dy),
+    );
+    expect(
+      find.text('Stalled at 12%, no peers are sending data'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.textContaining('Problems'));
     await settle(tester);
     expect(find.text('Copper Sun'), findsOneWidget);
     expect(find.text('Nightjar'), findsNothing);
     expect(find.textContaining('Import failed'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('tapping a phone queue row opens its actions', (tester) async {
+    await pumpApp(tester, phone);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
+    await settle(tester);
+    await tester.tap(find.text('Copper Sun'));
+    await settle(tester);
+    expect(find.text('Retry import'), findsOneWidget);
+    expect(find.text('Go to series'), findsOneWidget);
+    expect(find.text('Remove download'), findsOneWidget);
+    expect(find.text('Pause'), findsNothing);
+
+    await tester.tap(find.text('Retry import'));
+    await settle(tester);
+    expect(find.text('Asked to import Copper Sun again'), findsOneWidget);
+    expect(find.textContaining('Problems'), findsOneWidget);
+    expect(find.textContaining('Import failed'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('pause and resume from the sheet', (tester) async {
+    await pumpApp(tester, phone);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
+    await settle(tester);
+    await tester.tap(find.text('The Long Static'));
+    await settle(tester);
+    await tester.tap(find.text('Pause'));
+    await settle(tester);
+    expect(find.text('Paused The Long Static'), findsOneWidget);
+
+    await scrollTo(tester, find.text('Paused at 72%'));
+    await tester.tap(find.text('The Long Static'));
+    await settle(tester);
+    await tester.tap(find.text('Resume'));
+    await settle(tester);
+    expect(find.text('Resumed The Long Static'), findsOneWidget);
+    expect(find.text('Paused at 72%'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('removing asks first and names what is lost', (tester) async {
+    await pumpApp(tester, phone);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
+    await settle(tester);
+    await scrollTo(tester, find.text('Nightjar'));
+    await tester.tap(find.text('Nightjar'));
+    await settle(tester);
+    await tester.tap(find.text('Remove download'));
+    await settle(tester);
+    expect(find.text('Remove Nightjar?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(find.text('Nightjar'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('overview downloads link through to the queue', (tester) async {
+    await pumpApp(tester, phone);
+    expect(find.text('See all 8 downloads'), findsOneWidget);
+    expect(find.text('1 needs attention'), findsOneWidget);
+    await tester.tap(find.text('See all 8 downloads'));
+    await settle(tester);
+    expect(find.text('8 downloads, 18.4 MB/s'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -91,6 +181,8 @@ void main() {
       expect(find.text(h), findsOneWidget);
     }
     expect(find.text('Pause all'), findsOneWidget);
+    expect(find.byTooltip('Retry import'), findsOneWidget);
+    expect(find.byTooltip('Remove download'), findsNWidgets(8));
     await unmount(tester);
   });
 

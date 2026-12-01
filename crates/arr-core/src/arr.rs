@@ -28,6 +28,15 @@ impl Flavor {
         }
     }
 
+    /// Field on a queue record holding the series / movie / artist id.
+    fn media_id_field(self) -> &'static str {
+        match self {
+            Self::Sonarr => "seriesId",
+            Self::Radarr => "movieId",
+            Self::Lidarr => "artistId",
+        }
+    }
+
     pub fn media_kind(self) -> MediaKind {
         match self {
             Self::Sonarr => MediaKind::Series,
@@ -258,6 +267,9 @@ impl ArrClient {
                 arr_link: Some(ArrLink {
                     service_id: self.id.clone(),
                     queue_id: id,
+                    media_id: int(r, self.flavor.media_id_field()),
+                    download_id: str_of(r, "downloadId"),
+                    output_path: str_of(r, "outputPath"),
                 }),
                 downloader_link: None,
             },
@@ -312,6 +324,20 @@ impl ArrClient {
                 ("blocklist", if blocklist { "true" } else { "false" }),
             ]);
         self.http.send(rb).await.map(|_| ())
+    }
+
+    /// Asks the *arr to try importing a finished download again.
+    pub async fn retry_import(&self, link: &ArrLink) -> Result<(), ArrError> {
+        let body = import_command(self.flavor, link).ok_or_else(|| {
+            ArrError::unsupported(format!(
+                "{} hasn't said where this download was saved, so the import can't be retried here",
+                self.name
+            ))
+        })?;
+        self.http
+            .send(self.req(Method::POST, "/command").json(&body))
+            .await
+            .map(|_| ())
     }
 
     // -- History ------------------------------------------------------------
@@ -698,17 +724,37 @@ fn profiles_of(v: &Value) -> Vec<Profile> {
         .collect()
 }
 
+/// The scan command that imports one finished download, as the *arr's own
+/// "retry" does. `None` when the *arr gave no output path to scan.
+fn import_command(flavor: Flavor, link: &ArrLink) -> Option<Value> {
+    let path = link.output_path.as_deref().filter(|p| !p.is_empty())?;
+    let name = match flavor {
+        Flavor::Sonarr => "DownloadedEpisodesScan",
+        Flavor::Radarr => "DownloadedMoviesScan",
+        Flavor::Lidarr => "DownloadedAlbumsScan",
+    };
+    let mut body = json!({ "name": name, "path": path, "importMode": "Auto" });
+    if let Some(id) = &link.download_id {
+        body["downloadClientId"] = json!(id);
+    }
+    Some(body)
+}
+
 fn arr_status(status: &str, state: &str, tracked: &str) -> QueueStatus {
     match state {
-        "importPending" | "importing" | "importBlocked" => return QueueStatus::Importing,
         "imported" => return QueueStatus::Completed,
         "failedPending" | "failed" => return QueueStatus::Failed,
         _ => {}
     }
+    // A blocked import ("No files found are eligible for import") is reported as
+    // importPending/importBlocked plus a warning, so the warning has to win.
     match tracked {
         "error" => return QueueStatus::Failed,
         "warning" => return QueueStatus::Warning,
         _ => {}
+    }
+    if matches!(state, "importPending" | "importing" | "importBlocked") {
+        return QueueStatus::Importing;
     }
     match status.to_ascii_lowercase().as_str() {
         "downloading" => QueueStatus::Downloading,
@@ -718,5 +764,63 @@ fn arr_status(status: &str, state: &str, tracked: &str) -> QueueStatus {
         "failed" => QueueStatus::Failed,
         "warning" => QueueStatus::Warning,
         _ => QueueStatus::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn link(path: Option<&str>) -> ArrLink {
+        ArrLink {
+            service_id: "sonarr".into(),
+            queue_id: 1,
+            media_id: Some(7),
+            download_id: Some("ABC".into()),
+            output_path: path.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn blocked_imports_are_warnings_not_importing() {
+        assert_eq!(
+            arr_status("completed", "importPending", "warning"),
+            QueueStatus::Warning
+        );
+        assert_eq!(
+            arr_status("completed", "importBlocked", "warning"),
+            QueueStatus::Warning
+        );
+        assert_eq!(
+            arr_status("completed", "importPending", "ok"),
+            QueueStatus::Importing
+        );
+        assert_eq!(
+            arr_status("completed", "importing", "error"),
+            QueueStatus::Failed
+        );
+        assert_eq!(
+            arr_status("completed", "imported", "warning"),
+            QueueStatus::Completed
+        );
+        assert_eq!(
+            arr_status("downloading", "downloading", "ok"),
+            QueueStatus::Downloading
+        );
+    }
+
+    #[test]
+    fn import_command_scans_the_download_folder() {
+        let body = import_command(Flavor::Radarr, &link(Some("/dl/Movie.2024"))).unwrap();
+        assert_eq!(body["name"], "DownloadedMoviesScan");
+        assert_eq!(body["path"], "/dl/Movie.2024");
+        assert_eq!(body["downloadClientId"], "ABC");
+        assert_eq!(body["importMode"], "Auto");
+        assert_eq!(
+            import_command(Flavor::Sonarr, &link(Some("/x"))).unwrap()["name"],
+            "DownloadedEpisodesScan"
+        );
+        assert!(import_command(Flavor::Sonarr, &link(None)).is_none());
+        assert!(import_command(Flavor::Sonarr, &link(Some(""))).is_none());
     }
 }

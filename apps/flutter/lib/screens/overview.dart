@@ -6,10 +6,12 @@ import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/continue_watching.dart';
+import '../ui/queue_state.dart';
 import '../ui/rows.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
 import 'indexers.dart';
+import 'queue.dart';
 import 'remote.dart';
 import 'requests.dart';
 import 'search.dart';
@@ -39,35 +41,90 @@ class OverviewPage extends ConsumerWidget {
         ),
     ];
 
-    Widget downloads() => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(
-          'Downloads',
-          trailing: wide
-              ? 'Open queue'
-              : (d != null && d.totalSpeedBps > BigInt.zero
-                    ? fmtSpeed(d.totalSpeedBps.toInt())
-                    : null),
-          onTrailing: wide ? () => ref.read(tabProvider.notifier).set(1) : null,
-        ),
-        if (queue.isLoading && items.isEmpty)
-          const SizedBox(height: 80)
-        else if (items.isEmpty)
-          Panel(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Nothing downloading.', style: T.sec),
-            ),
-          )
-        else
-          RowList(
-            children: [
-              for (final i in items.take(wide ? 5 : 3)) QueueRow(item: i),
-            ],
+    void openQueue([QueueFilter filter = QueueFilter.all]) {
+      ref.read(queueFilterProvider.notifier).set(filter);
+      ref.read(tabProvider.notifier).set(1);
+    }
+
+    Widget downloads() {
+      final sorted = sortQueue(items);
+      final shown = sorted.take(wide ? 5 : 3).toList();
+      final more = sorted.length - shown.length;
+      final problemCount = sorted.where(isProblem).length;
+      final speed = d != null && d.totalSpeedBps > BigInt.zero
+          ? fmtSpeed(d.totalSpeedBps.toInt())
+          : null;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            'Downloads',
+            trailing: wide ? 'Open queue' : speed,
+            onTrailing: wide ? openQueue : null,
           ),
-      ],
-    );
+          if (queue.hasError && queue.value == null)
+            Panel(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Couldn’t load downloads. ${errorText(queue.error!)}',
+                  style: T.sec,
+                ),
+              ),
+            )
+          else if (queue.value == null)
+            const SizedBox(height: 80)
+          else if (items.isEmpty)
+            Panel(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Nothing downloading.', style: T.sec),
+              ),
+            )
+          else
+            RowList(
+              children: [
+                for (final i in shown)
+                  QueueRow(
+                    item: i,
+                    onTap: () => openQueue(
+                      isProblem(i) ? QueueFilter.problems : QueueFilter.all,
+                    ),
+                  ),
+                if (more > 0 || !wide)
+                  Semantics(
+                    button: true,
+                    child: Tappable(
+                      onTap: openQueue,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                more > 0
+                                    ? 'See all ${pluralize(sorted.length, 'download')}'
+                                    : 'Open queue',
+                                style: T.sec.copyWith(color: C.accent),
+                              ),
+                            ),
+                            if (problemCount > 0)
+                              Text(
+                                '$problemCount need${problemCount == 1 ? 's' : ''} attention',
+                                style: T.meta.copyWith(color: C.error),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      );
+    }
 
     Widget nowPlaying() => Column(
       crossAxisAlignment: CrossAxisAlignment.start,

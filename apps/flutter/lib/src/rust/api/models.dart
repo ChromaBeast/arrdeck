@@ -145,11 +145,25 @@ class AddRequest {
 class ArrLink {
   final String serviceId;
   final PlatformInt64 queueId;
+  final PlatformInt64? mediaId;
+  final String? downloadId;
+  final String? outputPath;
 
-  const ArrLink({required this.serviceId, required this.queueId});
+  const ArrLink({
+    required this.serviceId,
+    required this.queueId,
+    this.mediaId,
+    this.downloadId,
+    this.outputPath,
+  });
 
   @override
-  int get hashCode => serviceId.hashCode ^ queueId.hashCode;
+  int get hashCode =>
+      serviceId.hashCode ^
+      queueId.hashCode ^
+      mediaId.hashCode ^
+      downloadId.hashCode ^
+      outputPath.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -157,7 +171,10 @@ class ArrLink {
       other is ArrLink &&
           runtimeType == other.runtimeType &&
           serviceId == other.serviceId &&
-          queueId == other.queueId;
+          queueId == other.queueId &&
+          mediaId == other.mediaId &&
+          downloadId == other.downloadId &&
+          outputPath == other.outputPath;
 }
 
 enum Availability { unknown, pending, processing, partial, available }

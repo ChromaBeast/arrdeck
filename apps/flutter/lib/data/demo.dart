@@ -5,6 +5,9 @@ import '../src/rust/api/arr.dart' show ApiError;
 import 'backend.dart';
 
 BigInt _b(num n) => BigInt.from(n.toInt());
+
+/// Demo library ids, shared by library items and the queue rows that point at them.
+int _nid(String key) => key.hashCode & 0xffff;
 const _gb = 1073741824;
 const _mb = 1048576;
 
@@ -97,7 +100,14 @@ class DemoBackend implements Backend {
     MediaKind kind = MediaKind.series,
     String? client,
     bool dl = true,
+    String? media,
+    TransferProtocol protocol = TransferProtocol.torrent,
   }) {
+    final arr = switch (kind) {
+      MediaKind.movie => 'radarr',
+      MediaKind.artist => 'lidarr',
+      _ => 'sonarr',
+    };
     return QueueItem(
       id: id,
       serviceId: 'qbit',
@@ -110,9 +120,18 @@ class DemoBackend implements Backend {
       remainingBytes: _b(size * (1 - p)),
       etaSeconds: eta == null ? null : _b(eta),
       speedBps: speed == null ? null : _b(speed),
-      transferProtocol: TransferProtocol.torrent,
+      transferProtocol: protocol,
       clientName: client ?? 'qBittorrent',
       message: msg,
+      arrLink: media == null
+          ? null
+          : ArrLink(
+              serviceId: arr,
+              queueId: id.codeUnitAt(0),
+              mediaId: _nid(media),
+              downloadId: id.toUpperCase(),
+              outputPath: p >= 1 ? '/downloads/complete/$title' : null,
+            ),
       downloaderLink: dl
           ? DownloaderLink(serviceId: 'qbit', nativeId: id)
           : null,
@@ -129,6 +148,7 @@ class DemoBackend implements Backend {
       2.4 * _gb ~/ 1,
       eta: 240,
       speed: (9.1 * _mb).toInt(),
+      media: 'long',
     ),
     _q(
       'b',
@@ -140,6 +160,7 @@ class DemoBackend implements Backend {
       eta: 1260,
       speed: (6.8 * _mb).toInt(),
       kind: MediaKind.movie,
+      media: 'glass',
     ),
     _q(
       'c',
@@ -151,6 +172,7 @@ class DemoBackend implements Backend {
       eta: 60,
       speed: (2.5 * _mb).toInt(),
       kind: MediaKind.artist,
+      media: 'marrow',
     ),
     _q(
       'd',
@@ -160,6 +182,7 @@ class DemoBackend implements Backend {
       1,
       (2.2 * _gb).toInt(),
       msg: 'Importing into Sonarr',
+      media: 'harbor',
     ),
     _q(
       'e',
@@ -169,6 +192,16 @@ class DemoBackend implements Backend {
       1,
       (1.9 * _gb).toInt(),
       msg: 'Import failed: no video file in the download. Remove it and pick another release.',
+      media: 'copper',
+    ),
+    _q(
+      'g',
+      'Paper Moons',
+      'S01E02 · Tracing',
+      QueueStatus.stalled,
+      .12,
+      (1.4 * _gb).toInt(),
+      media: 'paper',
     ),
     _q(
       'f',
@@ -178,23 +211,69 @@ class DemoBackend implements Backend {
       0,
       (6.8 * _gb).toInt(),
       kind: MediaKind.movie,
+      media: 'night',
+    ),
+    _q(
+      'h',
+      'Saltmarsh',
+      'S02E01 · Low Tide',
+      QueueStatus.paused,
+      .46,
+      (2.1 * _gb).toInt(),
+      media: 'salt',
     ),
   ];
 
   @override
   Future<QueueResponse> queue() async => QueueResponse(
-    items: _queue,
+    items: List.of(_queue),
     errors: const [_sabFailure],
     totalSpeedBps: _b(18.4 * _mb),
   );
 
+  void _setQueueStatus(QueueItem item, QueueStatus st, {String? msg}) {
+    final at = _queue.indexWhere((i) => i.id == item.id);
+    if (at < 0) return;
+    final o = _queue[at];
+    _queue[at] = QueueItem(
+      id: o.id,
+      serviceId: o.serviceId,
+      title: o.title,
+      subtitle: o.subtitle,
+      releaseName: o.releaseName,
+      mediaKind: o.mediaKind,
+      posterUrl: o.posterUrl,
+      status: st,
+      progress: o.progress,
+      sizeBytes: o.sizeBytes,
+      remainingBytes: o.remainingBytes,
+      etaSeconds: st == QueueStatus.downloading ? o.etaSeconds : null,
+      speedBps: st == QueueStatus.downloading ? o.speedBps : null,
+      transferProtocol: o.transferProtocol,
+      clientName: o.clientName,
+      message: msg,
+      arrLink: o.arrLink,
+      downloaderLink: o.downloaderLink,
+    );
+  }
+
   @override
-  Future<void> pause(QueueItem item) async {}
+  Future<void> pause(QueueItem item) async =>
+      _setQueueStatus(item, QueueStatus.paused);
   @override
-  Future<void> resume(QueueItem item) async {}
+  Future<void> resume(QueueItem item) async => _setQueueStatus(
+    item,
+    item.progress > 0 ? QueueStatus.downloading : QueueStatus.queued,
+  );
   @override
   Future<void> remove(QueueItem item, {bool blocklist = false}) async =>
       _queue.removeWhere((i) => i.id == item.id);
+  @override
+  Future<void> retryImport(QueueItem item) async => _setQueueStatus(
+    item,
+    QueueStatus.importing,
+    msg: 'Importing into Sonarr',
+  );
 
   @override
   Future<CalendarResponse> calendar(DateTime start, DateTime end) async {
@@ -360,7 +439,7 @@ class DemoBackend implements Backend {
         : k == MediaKind.movie
         ? 'radarr'
         : 'lidarr',
-    nativeId: id.hashCode & 0xffff,
+    nativeId: _nid(id),
     kind: k,
     title: title,
     sortTitle: title.toLowerCase().replaceFirst('the ', ''),

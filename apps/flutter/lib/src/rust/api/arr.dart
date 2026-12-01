@@ -45,6 +45,9 @@ Future<void> remove({
   blocklist: blocklist,
 );
 
+Future<void> retryImport({required QueueItem item}) =>
+    RustLib.instance.api.crateApiArrRetryImport(item: item);
+
 Future<CalendarResponse> calendar({
   required PlatformInt64 start,
   required PlatformInt64 end,

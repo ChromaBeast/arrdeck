@@ -192,6 +192,12 @@ pub enum TransferProtocol {
 pub struct ArrLink {
     pub service_id: String,
     pub queue_id: i64,
+    /// Series (Sonarr), movie (Radarr) or artist (Lidarr) id, to open the item's page.
+    pub media_id: Option<i64>,
+    /// Download-client id (torrent hash / nzo_id) the *arr knows the download by.
+    pub download_id: Option<String>,
+    /// Where the finished download sits, used to retry its import.
+    pub output_path: Option<String>,
 }
 
 /// The download-client job behind a download. Used to pause / resume.

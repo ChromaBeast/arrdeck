@@ -411,6 +411,14 @@ impl ArrDeck {
         }
     }
 
+    /// Asks the *arr that tracks a download to try importing it again.
+    pub async fn retry_import(&self, item: &QueueItem) -> Result<(), ArrError> {
+        let link = item.arr_link.as_ref().ok_or_else(|| {
+            ArrError::unsupported("No Sonarr, Radarr or Lidarr tracks this download, so there's nothing to import it into")
+        })?;
+        self.find_arr(&link.service_id)?.retry_import(link).await
+    }
+
     // -- Calendar -----------------------------------------------------------
 
     pub async fn calendar(&self, start: i64, end: i64) -> CalendarResponse {
@@ -899,6 +907,9 @@ mod tests {
         item.arr_link = Some(ArrLink {
             service_id: "sonarr".into(),
             queue_id: id,
+            media_id: None,
+            download_id: Some(download_id.into()),
+            output_path: None,
         });
         ArrQueueRecord {
             item,
