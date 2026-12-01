@@ -1,0 +1,8 @@
+- Jellyfin: resume where you left off, with progress synced to your server
+- Continue Watching row on Overview
+- Pick audio and subtitle tracks and playback quality
+- Skip intro and credits, and autoplay the next episode
+- Chapters, seek thumbnails, playback speed, double-tap to seek
+- More remote controls: next/previous, volume, mute, tracks
+- Mark watched or favourite from a title's page
+- Optional Jellyfin user when connecting with an API key
