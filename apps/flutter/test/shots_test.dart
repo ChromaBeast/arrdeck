@@ -14,7 +14,8 @@ import 'package:arrdeck/src/rust/api/models.dart';
 import 'package:arrdeck/ui/nav.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Navigator, NavigatorState;
+import 'package:material_ui/material_ui.dart'
+    show Navigator, NavigatorState, Scrollable;
 
 import 'harness.dart';
 
@@ -35,6 +36,28 @@ void main() {
         container.read(tabProvider.notifier).set(i);
         await settle(tester);
         await shot(tester, '$label-$n');
+      }
+      await unmount(tester);
+    }, skip: !enabled);
+
+    testWidgets('$label queue actions', (tester) async {
+      await pumpApp(tester, size);
+      ProviderScope.containerOf(appContext(tester))
+          .read(tabProvider.notifier)
+          .set(1);
+      await settle(tester);
+      if (label == 'm') {
+        await tester.tap(find.text('Copper Sun'));
+        await settle(tester);
+        await shot(tester, '$label-queue-sheet');
+      } else {
+        await tester.scrollUntilVisible(
+          find.text('Saltmarsh'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await settle(tester);
+        await shot(tester, '$label-queue-bottom');
       }
       await unmount(tester);
     }, skip: !enabled);

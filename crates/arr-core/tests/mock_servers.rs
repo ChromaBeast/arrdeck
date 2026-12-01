@@ -39,6 +39,7 @@ async fn sonarr() -> MockServer {
                 "trackedDownloadStatus": "ok", "trackedDownloadState": "downloading",
                 "size": 2000.0, "sizeleft": 500.0, "timeleft": "00:05:00",
                 "downloadId": "ABC123", "protocol": "torrent", "downloadClient": "qBittorrent",
+                "seriesId": 1, "outputPath": "/downloads/Severance.S02E03.1080p.WEB",
                 "series": {"title": "Severance", "images": [{"coverType": "poster", "remoteUrl": "https://img/poster.jpg"}]},
                 "episode": {"seasonNumber": 2, "episodeNumber": 3, "title": "Who Is Alive?"}
             }]
@@ -103,6 +104,7 @@ async fn queue_matches_torrents_to_sonarr_and_hides_untracked_seeds() {
     assert_eq!(item.status, QueueStatus::Downloading);
     assert_eq!(item.speed_bps, Some(1_048_576));
     assert_eq!(item.arr_link.as_ref().map(|l| l.queue_id), Some(42));
+    assert_eq!(item.arr_link.as_ref().and_then(|l| l.media_id), Some(1));
     assert_eq!(
         item.downloader_link.as_ref().map(|l| l.native_id.as_str()),
         Some("abc123")
@@ -1027,4 +1029,23 @@ async fn activity_reports_grabs_imports_and_failures_after_since() {
     assert_eq!(imp.subtitle.as_deref(), Some("S02E03 · Who Is Alive?"));
     assert_eq!(imp.quality.as_deref(), Some("WEBDL-1080p"));
     assert_eq!(imp.poster_url.as_deref(), Some("https://img/p.jpg"));
+}
+
+#[tokio::test]
+async fn retry_import_scans_the_download_folder_in_sonarr() {
+    let s = sonarr().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v3/command"))
+        .and(body_string_contains("DownloadedEpisodesScan"))
+        .and(body_string_contains("/downloads/Severance.S02E03.1080p.WEB"))
+        .and(body_string_contains("ABC123"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": 1})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("sonarr", ServiceKind::Sonarr, &s.uri())])
+        .unwrap();
+    let queue = deck.queue(false).await;
+    deck.retry_import(&queue.items[0]).await.unwrap();
 }

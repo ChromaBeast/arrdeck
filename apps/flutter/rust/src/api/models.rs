@@ -103,6 +103,9 @@ pub enum _TransferProtocol {
 pub struct _ArrLink {
     pub service_id: String,
     pub queue_id: i64,
+    pub media_id: Option<i64>,
+    pub download_id: Option<String>,
+    pub output_path: Option<String>,
 }
 
 #[frb(mirror(DownloaderLink))]

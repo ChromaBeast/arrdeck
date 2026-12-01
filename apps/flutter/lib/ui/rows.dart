@@ -4,44 +4,28 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import 'nav.dart';
+import 'queue_state.dart';
 import 'widgets.dart';
-
-(String, Color) queueStatusLine(QueueItem i) {
-  final sub = switch (i.status) {
-    QueueStatus.importing => (i.message ?? 'Importing', C.success),
-    QueueStatus.failed => (i.message ?? 'Failed', C.error),
-    QueueStatus.warning => (i.message ?? 'Needs attention', C.warning),
-    QueueStatus.stalled => ('Stalled, no peers', C.warning),
-    QueueStatus.queued => (
-      'Queued${i.clientName == null ? '' : ' in ${i.clientName}'}',
-      C.meta,
-    ),
-    QueueStatus.paused => ('Paused', C.meta),
-    QueueStatus.checking => ('Checking files', C.meta),
-    QueueStatus.completed => ('Completed', C.success),
-    _ => ('', C.meta),
-  };
-  return sub;
-}
-
-bool isProblem(QueueItem i) =>
-    i.status == QueueStatus.failed || i.status == QueueStatus.warning;
 
 /// A download as it appears on Overview and on the phone Queue.
 class QueueRow extends StatelessWidget {
-  const QueueRow({super.key, required this.item});
+  const QueueRow({super.key, required this.item, this.onTap});
   final QueueItem item;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (statusText, statusColor) = queueStatusLine(item);
+    final state = queueState(item);
     final moving =
-        item.status.index <= QueueStatus.importing.index &&
-        item.speedBps != null;
-    final showBar =
-        item.status == QueueStatus.downloading ||
-        item.status == QueueStatus.stalled;
-    return Padding(
+        item.status == QueueStatus.downloading && item.speedBps != null;
+    final bar = showsProgress(item);
+    final detailColor = switch (item.status) {
+      QueueStatus.downloading ||
+      QueueStatus.paused ||
+      QueueStatus.checking => C.meta,
+      _ => state.color,
+    };
+    final row = Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,8 +51,8 @@ class QueueRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: Text(
-                          fmtEta(item.etaSeconds!.toInt()),
-                          style: T.secText,
+                          '${fmtEta(item.etaSeconds!.toInt())} left',
+                          style: T.tab(T.secText),
                         ),
                       ),
                   ],
@@ -84,35 +68,57 @@ class QueueRow extends StatelessWidget {
                       ),
                     ),
                     if (moving)
-                      Text(fmtSpeed(item.speedBps!.toInt()), style: T.meta),
+                      Text(
+                        fmtSpeed(item.speedBps!.toInt()),
+                        style: T.tab(T.meta),
+                      ),
                   ],
                 ),
-                if (showBar) ...[
+                if (bar) ...[
                   const SizedBox(height: 8),
-                  Bar2(item.progress),
+                  Bar2(item.progress, color: barColor(item)),
                 ],
-                if (!showBar && statusText.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  StatusText(statusText, statusColor),
-                ],
+                const SizedBox(height: 4),
+                Text(
+                  queueDetail(item),
+                  style: (detailColor == C.meta ? T.tab(T.meta) : T.meta)
+                      .copyWith(color: detailColor),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
         ],
       ),
     );
+    return Semantics(
+      button: onTap != null,
+      label: queueSemantics(item),
+      excludeSemantics: true,
+      child: onTap == null ? row : Tappable(onTap: onTap, child: row),
+    );
   }
 }
 
-/// Phone queue row: swipe left for Pause and Remove.
+/// Accent while moving, amber when stalled, grey when paused.
+Color barColor(QueueItem i) => switch (i.status) {
+  QueueStatus.stalled => C.warning,
+  QueueStatus.paused || QueueStatus.checking => C.meta,
+  _ => C.accent,
+};
+
+/// Phone queue row: tap for actions, or swipe left for Pause and Remove.
 class SwipeQueueRow extends StatelessWidget {
   const SwipeQueueRow({
     super.key,
     required this.item,
+    required this.onTap,
     required this.onPause,
     required this.onRemove,
   });
   final QueueItem item;
+  final VoidCallback onTap;
   final VoidCallback onPause;
   final VoidCallback onRemove;
 
@@ -125,7 +131,7 @@ class SwipeQueueRow extends StatelessWidget {
         motion: const ScrollMotion(),
         extentRatio: 0.45,
         children: [
-          if (item.downloaderLink != null)
+          if (canPause(item))
             CustomSlidableAction(
               onPressed: (_) => onPause(),
               backgroundColor: C.raised,
@@ -142,9 +148,9 @@ class SwipeQueueRow extends StatelessWidget {
           ),
         ],
       ),
-      child: Container(
+      child: Material(
         color: C.surface,
-        child: QueueRow(item: item),
+        child: QueueRow(item: item, onTap: onTap),
       ),
     );
   }

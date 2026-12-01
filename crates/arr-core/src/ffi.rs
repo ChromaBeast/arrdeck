@@ -59,6 +59,10 @@ impl ArrDeckClient {
         self.deck.remove(&item, delete_files, blocklist).await
     }
 
+    pub async fn retry_import(&self, item: QueueItem) -> Result<(), ArrError> {
+        self.deck.retry_import(&item).await
+    }
+
     pub async fn calendar(&self, start: i64, end: i64) -> CalendarResponse {
         self.deck.calendar(start, end).await
     }

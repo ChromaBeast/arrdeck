@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -534096778;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1287206573;
 
 // Section: executor
 
@@ -1165,6 +1165,42 @@ fn wire__crate__api__arr__resume_impl(
         },
     )
 }
+fn wire__crate__api__arr__retry_import_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "retry_import",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_item = <crate::api::models::QueueItem>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::arr::ApiError>(
+                    (move || async move {
+                        let output_ok = crate::api::arr::retry_import(api_item).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__arr__search_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1505,6 +1541,9 @@ const _: fn() = || {
         let ArrLink = None::<crate::api::models::ArrLink>.unwrap();
         let _: String = ArrLink.service_id;
         let _: i64 = ArrLink.queue_id;
+        let _: Option<i64> = ArrLink.media_id;
+        let _: Option<String> = ArrLink.download_id;
+        let _: Option<String> = ArrLink.output_path;
     }
     {
         let CalendarEntry = None::<crate::api::models::CalendarEntry>.unwrap();
@@ -1990,9 +2029,15 @@ impl SseDecode for crate::api::models::ArrLink {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_serviceId = <String>::sse_decode(deserializer);
         let mut var_queueId = <i64>::sse_decode(deserializer);
+        let mut var_mediaId = <Option<i64>>::sse_decode(deserializer);
+        let mut var_downloadId = <Option<String>>::sse_decode(deserializer);
+        let mut var_outputPath = <Option<String>>::sse_decode(deserializer);
         return crate::api::models::ArrLink {
             service_id: var_serviceId,
             queue_id: var_queueId,
+            media_id: var_mediaId,
+            download_id: var_downloadId,
+            output_path: var_outputPath,
         };
     }
 }
@@ -3482,14 +3527,15 @@ fn pde_ffi_dispatcher_primary_impl(
         28 => wire__crate__api__arr__request_media_impl(port, ptr, rust_vec_len, data_len),
         29 => wire__crate__api__arr__requests_impl(port, ptr, rust_vec_len, data_len),
         30 => wire__crate__api__arr__resume_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__arr__search_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__arr__search_missing_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__arr__set_favorite_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__arr__set_indexer_enabled_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__arr__set_played_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__arr__set_services_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__arr__test_connection_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__arr__test_indexers_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__arr__retry_import_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__arr__search_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__arr__search_missing_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__arr__set_favorite_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__arr__set_indexer_enabled_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__arr__set_played_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__arr__set_services_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__arr__test_connection_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__arr__test_indexers_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3643,6 +3689,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::ArrLink> {
         [
             self.0.service_id.into_into_dart().into_dart(),
             self.0.queue_id.into_into_dart().into_dart(),
+            self.0.media_id.into_into_dart().into_dart(),
+            self.0.download_id.into_into_dart().into_dart(),
+            self.0.output_path.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4896,6 +4945,9 @@ impl SseEncode for crate::api::models::ArrLink {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.service_id, serializer);
         <i64>::sse_encode(self.queue_id, serializer);
+        <Option<i64>>::sse_encode(self.media_id, serializer);
+        <Option<String>>::sse_encode(self.download_id, serializer);
+        <Option<String>>::sse_encode(self.output_path, serializer);
     }
 }
 

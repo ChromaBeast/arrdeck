@@ -79,6 +79,10 @@ pub async fn remove(item: QueueItem, delete_files: bool, blocklist: bool) -> Res
     Ok(run(async move { DECK.remove(&item, delete_files, blocklist).await }).await?)
 }
 
+pub async fn retry_import(item: QueueItem) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.retry_import(&item).await }).await?)
+}
+
 pub async fn calendar(start: i64, end: i64) -> CalendarResponse {
     run(DECK.calendar(start, end)).await
 }
