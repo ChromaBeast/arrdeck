@@ -1,0 +1,7 @@
+Downloads are easier to follow and fix:
+- Each download says what it's doing in plain words, including why it's stalled
+- Problems are listed first, then whatever finishes soonest
+- Tap a download for Retry import, Pause/Resume, Go to title and Remove
+- Remove explains what you'll lose and offers to blocklist a failed release
+- Overview pins problems on top and links to the full queue
+- Clearer loading, empty and error states
