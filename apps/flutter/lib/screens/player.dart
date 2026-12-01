@@ -656,10 +656,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                     onSubtitle: _setSubtitle,
                     onQuality: (bps) {
                       if (bps == i.maxBitrate?.toInt()) return;
+                      // Original quality plays the file itself, which can show image
+                      // subtitles without burning them in.
                       _reopen(
                         maxBitrate: bps,
                         keepQuality: false,
-                        burn: i.burnedSubtitle,
+                        burn: bps == null ? null : i.burnedSubtitle,
                       );
                     },
                     onRate: (r) {

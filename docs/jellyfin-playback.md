@@ -129,9 +129,12 @@ saved position.
 `lib/data/demo.dart` has fixtures for all of it: a resume position, chapters, intro and credits segments,
 a next episode, audio/subtitle tracks including an external subtitle, quality changes, continue-watching
 and next-up rows, played/favourite state and a remote session with volume and tracks. The demo stream
-is a public sample video, so it needs internet; trickplay has no demo images and stays hidden.
+is a public HLS sample (Mux's Big Buck Bunny test stream), so it needs internet; trickplay has no demo images and stays hidden.
 
 ## Not tested against a real server
 
 Everything above is covered by wiremock tests in `crates/arr-core/tests/mock_servers.rs` and widget tests,
-and was checked in demo mode. It has not been run against a live Jellyfin server from this work.
+and the player was checked in demo mode on macOS (resume, chapter ticks, the panel, switching to a 4 Mbps
+transcode and burning in a PGS track). Skip intro, the up-next countdown and the external subtitle are
+covered by tests but weren't clicked through by hand. Nothing here has been run against a live Jellyfin
+server yet.

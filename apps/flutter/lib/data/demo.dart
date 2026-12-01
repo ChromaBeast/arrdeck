@@ -632,7 +632,7 @@ class DemoBackend implements Backend {
   /// The demo stream is a ~10 minute public sample, so demo runtimes match it.
   static const _demoRuntime = 596;
   static const _demoStream =
-      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+      'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
   static const _demoVtt =
       'WEBVTT\n\n00:00:01.000 --> 00:00:06.000\nThe harbour lights came on one by one.\n\n'
       '00:00:20.000 --> 00:00:26.000\n(fog bell rings in the distance)\n\n'
