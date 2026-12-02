@@ -98,8 +98,7 @@ resumes at the same position after a switch.
   any.
 - Playback speed 0.5×–2× (local only).
 - Double-tap the left/right third of the screen to seek −10 / +10 s on phones.
-- Picture-in-picture: **not built.** media_kit has no PiP support on Android or iOS and adding it means a
-  platform-view player, which is a separate project.
+- [Picture in picture](#android-picture-in-picture) for supported Android devices.
 
 ### 6. Remote control of other sessions
 
@@ -139,7 +138,7 @@ is a public HLS sample (Mux's Big Buck Bunny test stream), so it needs internet;
 
 ## Not tested against a real server
 
-Everything above is covered by wiremock tests in `crates/arr-core/tests/mock_servers.rs` and widget tests,
+The core playback features are covered by wiremock tests in `crates/arr-core/tests/mock_servers.rs` and widget tests,
 and the player was checked in demo mode on macOS (resume, chapter ticks, the panel, switching to a 4 Mbps
 transcode and burning in a PGS track). Skip intro, the up-next countdown and the external subtitle are
 covered by tests but weren't clicked through by hand. Nothing here has been run against a live Jellyfin
