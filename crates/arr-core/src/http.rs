@@ -17,7 +17,7 @@ pub(crate) struct Http {
 impl Http {
     pub fn new(base_url: &str, service: &str, cookies: bool) -> Result<Self, ArrError> {
         let parsed = url::Url::parse(base_url.trim()).map_err(|e| {
-            ArrError::config(format!("{service}: '{base_url}' isn't a valid URL ({e})"))
+            ArrError::config(format!("{service}: invalid server address ({e})"))
         })?;
         if !matches!(parsed.scheme(), "http" | "https") {
             return Err(ArrError::config(format!(
@@ -56,11 +56,10 @@ impl Http {
             });
         }
         if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
             return Err(ArrError::Http {
                 service: self.service.clone(),
                 status: status.as_u16(),
-                message: truncate(body.trim(), 300),
+                message: status.canonical_reason().unwrap_or("Request failed").into(),
             });
         }
         Ok(resp)
@@ -70,7 +69,7 @@ impl Http {
         let resp = self.send(rb).await?;
         resp.json::<Value>()
             .await
-            .map_err(|e| self.parse_err(e.to_string()))
+            .map_err(|e| self.parse_err(e.without_url().to_string()))
     }
 
     pub async fn text(&self, rb: RequestBuilder) -> Result<String, ArrError> {
@@ -95,31 +94,22 @@ impl Http {
 
 fn describe(e: &reqwest::Error) -> String {
     use std::error::Error;
-    let mut msg = if e.is_timeout() {
-        "timed out".to_string()
-    } else if e.is_connect() {
-        "connection failed".to_string()
-    } else {
-        e.to_string()
-    };
+    if e.is_timeout() {
+        return "timed out".into();
+    }
     let mut src = e.source();
     while let Some(s) = src {
-        let part = s.to_string();
-        if !msg.contains(&part) {
-            msg.push_str(": ");
-            msg.push_str(&part);
+        let detail = s.to_string().to_ascii_lowercase();
+        if detail.contains("certificate") {
+            return "server TLS certificate could not be verified".into();
+        }
+        if detail.contains("tls") {
+            return "TLS connection failed".into();
         }
         src = s.source();
     }
-    msg
-}
-
-fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_string()
-    } else {
-        let mut out: String = s.chars().take(max).collect();
-        out.push('…');
-        out
+    if e.is_connect() {
+        return "connection failed".into();
     }
+    "request failed".into()
 }

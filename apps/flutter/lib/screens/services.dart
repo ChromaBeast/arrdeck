@@ -182,6 +182,18 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   _Test test = _Test.idle;
   String? message;
   bool saving = false;
+  final _newId = DateTime.now().microsecondsSinceEpoch;
+  int _testRevision = 0;
+
+  bool get _validAddress {
+    final uri = Uri.tryParse(address.text.trim());
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment;
+  }
 
   @override
   void dispose() {
@@ -192,9 +204,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   }
 
   ServiceConfig get config => ServiceConfig(
-    id:
-        widget.service?.id ??
-        '${kind.name}-${DateTime.now().millisecondsSinceEpoch}',
+    id: widget.service?.id ?? '${kind.name}-$_newId',
     kind: kind,
     name: name.text.trim().isEmpty ? kind.label : name.text.trim(),
     baseUrl: address.text.trim(),
@@ -206,42 +216,76 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   );
 
   void _edited([_]) {
-    if (test != _Test.idle) setState(() => test = _Test.idle);
+    _testRevision++;
+    setState(() {
+      test = _Test.idle;
+      message = null;
+    });
   }
 
   Future<void> _test() async {
+    if (saving || test == _Test.testing) return;
+    if (!_validAddress) {
+      setState(() {
+        test = _Test.failed;
+        message =
+            'Enter an http:// or https:// address with a host and optional path.';
+      });
+      return;
+    }
+    final revision = ++_testRevision;
+    final candidate = config;
     setState(() {
       test = _Test.testing;
       message = null;
     });
     try {
-      final info = await ref.read(backendProvider).testConnection(config);
-      if (!mounted) return;
+      final info = await ref.read(backendProvider).testConnection(candidate);
+      if (!mounted || revision != _testRevision) return;
       setState(() {
         test = _Test.ok;
         message =
             'Connected to ${kind.label} ${info.version}${info.summary == null ? '' : ', ${info.summary}'}';
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || revision != _testRevision) return;
+      final detail = errorText(e).toLowerCase();
       setState(() {
         test = _Test.failed;
-        message = errorText(e);
+        message = switch (detail) {
+          String d
+              when d.contains('rejected the credentials') ||
+                  d.contains('http 401') ||
+                  d.contains('http 403') =>
+            'Check the API key or sign-in details in ${kind.label}, then try again.',
+          String d when d.contains('certificate') || d.contains('tls') =>
+            'Check that this device trusts the server certificate and that it matches the hostname.',
+          String d
+              when d.contains('timed out') || d.contains("couldn't reach") =>
+            'Check that ${kind.label} is running and that this device can reach its network.',
+          String d
+              when d.contains('http 404') || d.contains("didn't understand") =>
+            'Check the address and include the reverse-proxy path if your service uses one.',
+          _ =>
+            'Connection test failed. Check the address and credentials, then try again.',
+        };
       });
     }
   }
 
   Future<void> _save() async {
+    if (saving || !_validAddress) return;
     setState(() => saving = true);
     try {
       await ref.read(servicesProvider.notifier).upsert(config);
       ref.invalidate(serviceStatusProvider);
       if (mounted) widget.onDone();
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
           test = _Test.failed;
-          message = errorText(e);
+          message =
+              'Couldn’t save the service. Check the device’s secure storage and try again.';
         });
       }
     } finally {
@@ -292,16 +336,29 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
         ),
       ),
     );
-    if (ok != true) return;
-    await ref.read(servicesProvider.notifier).delete(widget.service!.id);
-    ref.invalidate(serviceStatusProvider);
-    if (mounted) widget.onDone();
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(servicesProvider.notifier).delete(widget.service!.id);
+      if (!mounted) return;
+      ref.invalidate(serviceStatusProvider);
+      widget.onDone();
+    } catch (_) {
+      if (mounted) {
+        toast(
+          context,
+          'Couldn’t remove the saved service. Try again.',
+          error: true,
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final editing = widget.service != null;
     final canTest = address.text.trim().isNotEmpty;
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -321,7 +378,9 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
             items: {for (final k in ServiceKind.values) k: k.label},
             onChanged: (k) => setState(() {
               kind = k;
+              _testRevision++;
               test = _Test.idle;
+              message = null;
             }),
           ),
           const SizedBox(height: 16),
@@ -335,7 +394,9 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           controller: address,
           hint: 'http://192.168.1.10:${kind.defaultPort}',
           keyboard: TextInputType.url,
-          onChanged: (_) => setState(() => _edited()),
+          helper:
+              'Include the service’s URL path if it runs behind a reverse proxy.',
+          onChanged: _edited,
         ),
         const SizedBox(height: 16),
         if (kind.usesLogin) ...[
@@ -366,13 +427,24 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           Field(
             label: 'User (optional)',
             controller: user,
-            helper: 'Whose resume points and watched state to use with an API key. Empty uses the first admin.',
+            helper:
+                'Whose resume points and watched state to use with an API key. Empty uses the first admin.',
+            onChanged: _edited,
+          ),
+        ],
+        if (!editing && services.any((s) => s.kind == kind)) ...[
+          const SizedBox(height: 16),
+          Field(
+            label: 'Server name',
+            controller: name,
+            helper:
+                'Use a distinct name to identify this instance in Library and Queue.',
             onChanged: _edited,
           ),
         ],
         const SizedBox(height: 16),
-        SizedBox(
-          height: 24,
+        Semantics(
+          liveRegion: true,
           child: switch (test) {
             _Test.ok => Row(
               children: [
@@ -389,8 +461,6 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
             _Test.failed => Text(
               message!,
               style: T.sec.copyWith(color: C.error),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
             _Test.testing => Text('Testing…', style: T.sec),
             _Test.idle => null,
@@ -415,7 +485,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
             loading: test == _Test.testing,
             onTap: canTest ? _test : null,
           ),
-          if (test == _Test.failed) ...[
+          if (editing && _validAddress && test == _Test.failed) ...[
             const SizedBox(height: 12),
             Btn('Save anyway', expand: true, loading: saving, onTap: _save),
           ],

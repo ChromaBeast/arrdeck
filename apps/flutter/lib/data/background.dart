@@ -20,15 +20,15 @@ const kRefreshTask = 'com.sheersh.arrdeck.refresh';
 Future<void> refreshInBackground(Backend backend) async {
   try {
     await checkActivity(backend, await SharedPreferences.getInstance());
-  } catch (e) {
-    debugPrint('activity check: $e');
+  } catch (_) {
+    debugPrint('Could not refresh download activity.');
   }
   if (!widgetsSupported) return;
   try {
     final (d, q) = await (backend.dashboard(), backend.queue()).wait;
     await publishSurfaces(d, q.items);
-  } catch (e) {
-    debugPrint('widget refresh: $e');
+  } catch (_) {
+    debugPrint('Could not refresh the downloads widget.');
   }
 }
 
@@ -42,12 +42,17 @@ void backgroundDispatcher() {
     } catch (_) {
       // Already loaded in this isolate.
     }
-    final services = await SecureServiceStore().load();
-    if (services.isEmpty) return true;
-    final backend = RustBackend();
-    await backend.setServices(services);
-    await refreshInBackground(backend);
-    return true;
+    try {
+      final services = await SecureServiceStore().load();
+      if (services.isEmpty) return true;
+      final backend = RustBackend();
+      await backend.setServices(services);
+      await refreshInBackground(backend);
+      return true;
+    } catch (_) {
+      debugPrint('Could not reopen saved services for background refresh.');
+      return false;
+    }
   });
 }
 

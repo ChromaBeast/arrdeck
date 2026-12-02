@@ -3,6 +3,7 @@ package com.sheersh.arrdeck
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -24,8 +25,25 @@ class DownloadsWidgetProvider : HomeWidgetProvider() {
             bind(views, widgetData)
             views.setOnClickPendingIntent(
                 R.id.widget_root,
-                HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
+                HomeWidgetLaunchIntent.getActivity(
+                    context,
+                    MainActivity::class.java,
+                    Uri.parse("arrdeck://downloads?homeWidget=1"),
+                ),
             )
+            rows.forEachIndexed { index, row ->
+                val link = widgetData.getString("item${index}_link", "").orEmpty()
+                if (link.isNotEmpty()) {
+                    views.setOnClickPendingIntent(
+                        row.container,
+                        HomeWidgetLaunchIntent.getActivity(
+                            context,
+                            MainActivity::class.java,
+                            Uri.parse(link),
+                        ),
+                    )
+                }
+            }
             appWidgetManager.updateAppWidget(id, views)
         }
     }

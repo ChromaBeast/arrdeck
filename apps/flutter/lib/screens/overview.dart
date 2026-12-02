@@ -11,6 +11,7 @@ import '../ui/rows.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
 import 'indexers.dart';
+import 'library.dart';
 import 'queue.dart';
 import 'remote.dart';
 import 'requests.dart';
@@ -42,6 +43,7 @@ class OverviewPage extends ConsumerWidget {
     ];
 
     void openQueue([QueueFilter filter = QueueFilter.all]) {
+      ref.read(queueServiceProvider.notifier).set('');
       ref.read(queueFilterProvider.notifier).set(filter);
       ref.read(tabProvider.notifier).set(1);
     }
@@ -87,9 +89,7 @@ class OverviewPage extends ConsumerWidget {
                 for (final i in shown)
                   QueueRow(
                     item: i,
-                    onTap: () => openQueue(
-                      isProblem(i) ? QueueFilter.problems : QueueFilter.all,
-                    ),
+                    onTap: () => QueueActions(context, ref).sheet(i),
                   ),
                 if (more > 0 || !wide)
                   Semantics(
@@ -324,6 +324,29 @@ class OverviewPage extends ConsumerWidget {
         const SizedBox(height: 16),
         const UpdatePanel(),
         ...problems,
+        if (services.length == 1 &&
+            [
+              ServiceKind.sonarr,
+              ServiceKind.radarr,
+              ServiceKind.lidarr,
+            ].contains(services.single.kind))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Btn(
+              'Browse ${services.single.name} library',
+              kind: BtnKind.primary,
+              onTap: () {
+                ref.read(libKindProvider.notifier).set(
+                  switch (services.single.kind) {
+                    ServiceKind.radarr => MediaKind.movie,
+                    ServiceKind.lidarr => MediaKind.artist,
+                    _ => MediaKind.series,
+                  },
+                );
+                ref.read(tabProvider.notifier).set(2);
+              },
+            ),
+          ),
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

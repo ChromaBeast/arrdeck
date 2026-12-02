@@ -42,13 +42,23 @@ Future<bool> actOnRequest(
   final b = ref.read(backendProvider);
   try {
     await (approve ? b.approveRequest(r) : b.declineRequest(r));
-    ref.invalidate(requestsProvider);
     if (context.mounted) {
+      ref.invalidate(requestsProvider);
       toast(context, '${approve ? 'Approved' : 'Declined'} ${r.title}');
     }
     return true;
   } catch (e) {
-    if (context.mounted) toast(context, errorText(e), error: true);
+    if (context.mounted) {
+      final detail = errorText(e).toLowerCase();
+      toast(
+        context,
+        detail.contains('http 403') ||
+                detail.contains('rejected the credentials')
+            ? 'This connection couldn’t manage the request. Check its permissions in Jellyseerr or Overseerr.'
+            : 'Couldn’t update the request. Refresh Requests and try again.',
+        error: true,
+      );
+    }
     return false;
   }
 }
@@ -64,6 +74,7 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
   final busy = <String>{};
 
   Future<void> _act(MediaRequest r, bool approve) async {
+    if (busy.contains(r.id)) return;
     setState(() => busy.add(r.id));
     await actOnRequest(context, ref, r, approve: approve);
     if (mounted) setState(() => busy.remove(r.id));

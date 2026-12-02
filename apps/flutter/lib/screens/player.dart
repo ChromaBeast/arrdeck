@@ -90,6 +90,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   /// Set after (re)opening a stream until mpv has listed its tracks.
   bool _applyTracks = false;
   bool _started = false;
+  bool _opening = false;
 
   JellyfinItem? next;
   int? countdown;
@@ -132,6 +133,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         }
       }),
       player.stream.tracks.listen((_) => _onTracks()),
+      player.stream.error.listen((_) {
+        if (!mounted) return;
+        setState(
+          () => error =
+              'The stream stopped. Check the Jellyfin connection or try another quality.',
+        );
+      }),
       player.stream.completed.listen((done) {
         if (done && next != null && !nextCancelled) _playNext();
       }),
@@ -146,7 +154,24 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   // -- Opening streams -------------------------------------------------------
 
   Future<void> _open() async {
+    if (_opening || busy) return;
+    _opening = true;
+    setState(() => error = null);
     try {
+      if (info != null) {
+        final hadStarted = _started;
+        _started = false;
+        next = null;
+        _countdown?.cancel();
+        _countdown = null;
+        countdown = null;
+        nextCancelled = false;
+        _startOverTimer?.cancel();
+        if (hadStarted) await _report(ReportEvent.stopped);
+        if (!mounted) return;
+        await player.stop();
+        if (!mounted) return;
+      }
       final id = widget.itemId;
       final i = id != null
           ? await backend.playItem(
@@ -181,8 +206,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       }
       await _play(i, Duration(seconds: resume));
       _loadNext(i);
-    } catch (e) {
-      if (mounted) setState(() => error = errorText(e));
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => error =
+              'Check that this title is still available in Jellyfin and that your connection can play it.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
     }
   }
 
@@ -270,9 +302,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       }
     }
     // Keep the viewer's subtitle across stream changes; burned-in ones are part of the video.
-    final s = subtitleTracks(i)
-        .where((t) => t.index == subtitleIndex)
-        .firstOrNull;
+    final s = subtitleTracks(
+      i,
+    ).where((t) => t.index == subtitleIndex).firstOrNull;
     if (s != null && i.burnedSubtitle != s.index) {
       _showSubtitle(i, s);
     } else if (s == null || i.burnedSubtitle == s.index) {
@@ -364,9 +396,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
           subtitleIndex: subtitleIndex,
         ),
       );
-    } catch (e) {
+    } catch (_) {
       // Losing one report only costs a few seconds of resume position.
-      debugPrint('Jellyfin report failed: ${errorText(e)}');
+      debugPrint('Jellyfin progress report failed.');
     }
   }
 
@@ -570,14 +602,18 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
-                    child: Text(
-                      error!,
-                      style: T.body,
-                      textAlign: TextAlign.center,
+                    child: CenterMessage(
+                      'Couldn’t play this title',
+                      body: error,
+                      action: Btn(
+                        'Try again',
+                        kind: BtnKind.primary,
+                        onTap: _open,
+                      ),
                     ),
                   ),
                 ),
-              if (error == null && (i == null || busy))
+              if (error == null && (i == null || busy || _opening))
                 const Center(
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
@@ -600,7 +636,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 ),
               AnimatedOpacity(
                 opacity: controls ? 1 : 0,
-                duration: const Duration(milliseconds: 150),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
                 child: IgnorePointer(
                   ignoring: !controls,
                   child: _chrome(context, i, total, value, shown, left),

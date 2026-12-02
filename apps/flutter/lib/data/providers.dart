@@ -39,30 +39,48 @@ final backendProvider = Provider<Backend>((ref) {
 });
 
 class ServicesNotifier extends AsyncNotifier<List<ServiceConfig>> {
+  Future<void> _pendingWrite = Future.value();
+
   @override
   Future<List<ServiceConfig>> build() async {
     final demo = ref.watch(demoProvider);
     final backend = ref.watch(backendProvider);
     final list = demo ? demoServices : await ref.watch(storeProvider).load();
-    await backend.setServices(list).catchError((_) {});
+    await backend.setServices(list);
     return list;
   }
 
-  Future<void> _commit(List<ServiceConfig> next) async {
-    await ref.read(backendProvider).setServices(next);
-    if (!ref.read(demoProvider)) await ref.read(storeProvider).save(next);
-    state = AsyncData(next);
+  Future<void> _commit(void Function(List<ServiceConfig>) change) {
+    final write = _pendingWrite.then((_) async {
+      final previous = state.requireValue;
+      final next = [...previous];
+      change(next);
+      final backend = ref.read(backendProvider);
+      final store = ref.read(demoProvider) ? null : ref.read(storeProvider);
+      await backend.setServices(next);
+      try {
+        await store?.save(next);
+      } catch (_) {
+        await backend.setServices(previous);
+        rethrow;
+      }
+      state = AsyncData(next);
+    });
+    _pendingWrite = write.catchError((_) {});
+    return write;
   }
 
-  Future<void> upsert(ServiceConfig c) async {
-    final cur = [...?state.value];
-    final i = cur.indexWhere((s) => s.id == c.id);
-    i >= 0 ? cur[i] = c : cur.add(c);
-    await _commit(cur);
-  }
+  Future<void> upsert(ServiceConfig c) => _commit((services) {
+    final i = services.indexWhere((s) => s.id == c.id);
+    if (i < 0) {
+      services.add(c);
+    } else {
+      services[i] = c;
+    }
+  });
 
-  Future<void> delete(String id) async =>
-      _commit([...?state.value]..removeWhere((s) => s.id == id));
+  Future<void> delete(String id) =>
+      _commit((services) => services.removeWhere((s) => s.id == id));
 }
 
 final servicesProvider =
@@ -106,6 +124,11 @@ Stream<T> _poll<T>(
   Timer? timer;
   var alive = true;
   Future<void> tick() async {
+    if (!alive) return;
+    if (!ref.read(foregroundProvider)) {
+      timer = Timer(every, tick);
+      return;
+    }
     try {
       final v = await fetch();
       if (alive) out.add(v);
@@ -123,6 +146,14 @@ Stream<T> _poll<T>(
   tick();
   return out.stream;
 }
+
+class Foreground extends Notifier<bool> {
+  @override
+  bool build() => true;
+  void set(bool value) => state = value;
+}
+
+final foregroundProvider = NotifierProvider<Foreground, bool>(Foreground.new);
 
 final queueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
   final b = ref.watch(backendProvider);

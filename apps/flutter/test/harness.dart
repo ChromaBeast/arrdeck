@@ -36,7 +36,12 @@ const phone = Size(390, 844);
 const desktop = Size(1280, 800);
 
 /// Pumps the demo app at [size]; returns once the first data has arrived.
-Future<void> pumpApp(WidgetTester tester, Size size, {bool demo = true}) async {
+Future<void> pumpApp(
+  WidgetTester tester,
+  Size size, {
+  bool demo = true,
+  ServiceStore? store,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -46,7 +51,7 @@ Future<void> pumpApp(WidgetTester tester, Size size, {bool demo = true}) async {
       overrides: [
         if (demo) demoProvider.overrideWith(DemoOn.new),
         backendProvider.overrideWithValue(DemoBackend()),
-        storeProvider.overrideWithValue(MemoryServiceStore()),
+        storeProvider.overrideWithValue(store ?? MemoryServiceStore()),
       ],
       child: RepaintBoundary(key: _shotKey, child: const ArrDeckApp()),
     ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../src/rust/api/models.dart';
 import '../data/providers.dart';
@@ -22,6 +23,18 @@ final libKindProvider = NotifierProvider<KindNotifier, MediaKind>(
 
 enum LibSort { title, added, completion }
 
+enum _Availability { all, complete, missing }
+
+class LibraryServiceFilter extends Notifier<String> {
+  @override
+  String build() => '';
+  void set(String id) => state = id;
+}
+
+final libraryServiceProvider = NotifierProvider<LibraryServiceFilter, String>(
+  LibraryServiceFilter.new,
+);
+
 String kindNoun(MediaKind k) => switch (k) {
   MediaKind.series => 'series',
   MediaKind.movie => 'movie',
@@ -36,10 +49,71 @@ class LibraryPage extends ConsumerStatefulWidget {
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
   LibSort sort = LibSort.title;
+  bool compactTiles = false;
+  bool _editedView = false;
+  _Availability _availability = _Availability.all;
+  String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadView();
+  }
+
+  Future<void> _loadView() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (!mounted || _editedView) return;
+      final savedSort = preferences.getString('library.sort');
+      final savedAvailability = preferences.getString('library.availability');
+      setState(() {
+        sort =
+            LibSort.values
+                .where((value) => value.name == savedSort)
+                .firstOrNull ??
+            LibSort.title;
+        compactTiles = preferences.getBool('library.compactTiles') ?? false;
+        _availability =
+            _Availability.values
+                .where((value) => value.name == savedAvailability)
+                .firstOrNull ??
+            _Availability.all;
+      });
+    } catch (_) {
+      // Defaults stay available while preferences are unavailable.
+    }
+  }
+
+  Future<void> _setView({
+    LibSort? sortBy,
+    bool? compact,
+    _Availability? availability,
+  }) async {
+    _editedView = true;
+    setState(() {
+      sort = sortBy ?? sort;
+      compactTiles = compact ?? compactTiles;
+      _availability = availability ?? _availability;
+    });
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (sortBy != null)
+        await preferences.setString('library.sort', sortBy.name);
+      if (compact != null)
+        await preferences.setBool('library.compactTiles', compact);
+      if (availability != null) {
+        await preferences.setString('library.availability', availability.name);
+      }
+    } catch (_) {
+      if (mounted)
+        toast(context, 'Couldn’t save the library view on this device.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
+    final split = MediaQuery.sizeOf(context).width >= 1480;
     final kind = ref.watch(libKindProvider);
     final tv = ref.watch(libraryProvider(MediaKind.series)).value?.items.length;
     final mv = ref.watch(libraryProvider(MediaKind.movie)).value?.items.length;
@@ -47,7 +121,28 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final lib = ref.watch(libraryProvider(kind));
     final services =
         ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
-    final items = [...?lib.value?.items];
+    final serviceFilter = ref.watch(libraryServiceProvider);
+    final instances = services
+        .where((service) => service.kind == _svc(kind))
+        .toList();
+    final selected = instances.any((service) => service.id == serviceFilter)
+        ? serviceFilter
+        : '';
+    bool matchesAvailability(MediaItem item) {
+      final complete = item.totalCount > 0 && item.haveCount >= item.totalCount;
+      return switch (_availability) {
+        _Availability.all => true,
+        _Availability.complete => complete,
+        _Availability.missing => !complete,
+      };
+    }
+
+    final items = [
+      for (final item in lib.value?.items ?? const <MediaItem>[])
+        if ((selected.isEmpty || item.serviceId == selected) &&
+            matchesAvailability(item))
+          item,
+    ];
     switch (sort) {
       case LibSort.title:
         break;
@@ -58,7 +153,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     }
     void search() => openPage(context, SearchPage(kind: kind));
 
-    final searchBox = GestureDetector(
+    final searchBox = Tappable(
       onTap: search,
       child: Container(
         height: 44,
@@ -95,24 +190,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         (MediaKind.artist, 'Music', mu),
       ],
     );
-    final sortLabel = switch (sort) {
-      LibSort.title => 'Sorted by title',
-      LibSort.added => 'Sorted by date added',
-      LibSort.completion => 'Sorted by completion',
-    };
-    final sortLink = GestureDetector(
-      onTap: () => setState(() => sort = LibSort.values[(sort.index + 1) % 3]),
-      child: Text('Sort', style: T.sec.copyWith(color: C.accent)),
-    );
-
     Future<void> refresh() async {
       ref.invalidate(libraryProvider(kind));
       await ref.read(libraryProvider(kind).future);
     }
 
-    return Refreshable(
+    final page = Refreshable(
       onRefresh: refresh,
       child: CustomScrollView(
+        key: PageStorageKey(('library', kind)),
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
@@ -136,31 +222,62 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 ),
                 const SizedBox(height: 16),
                 if (!wide) ...[searchBox, const SizedBox(height: 16)],
-                if (wide)
-                  Row(
-                    children: [
-                      SizedBox(width: 360, child: seg),
-                      const Spacer(),
-                      Text(sortLabel, style: T.sec),
-                      const SizedBox(width: 16),
-                      Btn(
-                        'Add ${kindNoun(kind)}',
-                        kind: BtnKind.primary,
-                        compact: true,
-                        onTap: search,
-                      ),
-                    ],
-                  )
-                else
-                  seg,
+                if (wide) SizedBox(width: 360, child: seg) else seg,
                 const SizedBox(height: 16),
-                if (!wide)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(sortLabel, style: T.meta),
-                      sortLink,
-                    ],
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    SizedBox(
+                      width: wide ? 210 : 150,
+                      child: Select<LibSort>(
+                        label: 'Sort by',
+                        value: sort,
+                        items: const {
+                          LibSort.title: 'Title',
+                          LibSort.added: 'Date added',
+                          LibSort.completion: 'Completion',
+                        },
+                        onChanged: (sortBy) => _setView(sortBy: sortBy),
+                      ),
+                    ),
+                    SizedBox(
+                      width: wide ? 210 : 150,
+                      child: Select<bool>(
+                        label: 'Artwork size',
+                        value: compactTiles,
+                        items: const {false: 'Comfortable', true: 'Compact'},
+                        onChanged: (compact) => _setView(compact: compact),
+                      ),
+                    ),
+                    SizedBox(
+                      width: wide ? 210 : 150,
+                      child: Select<_Availability>(
+                        label: 'Availability',
+                        value: _availability,
+                        items: const {
+                          _Availability.all: 'All titles',
+                          _Availability.complete: 'Complete',
+                          _Availability.missing: 'Missing files',
+                        },
+                        onChanged: (availability) =>
+                            _setView(availability: availability),
+                      ),
+                    ),
+                  ],
+                ),
+                if (instances.length > 1)
+                  SizedBox(
+                    width: wide ? 320 : double.infinity,
+                    child: Select<String>(
+                      label: 'Filter by service',
+                      value: selected,
+                      items: {
+                        '': 'All servers',
+                        for (final s in instances) s.id: s.name,
+                      },
+                      onChanged: ref.read(libraryServiceProvider.notifier).set,
+                    ),
                   ),
                 const SizedBox(height: 12),
                 if (lib.hasError)
@@ -187,7 +304,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         ? 'Nothing here yet'
                         : 'No ${_svcName(kind)} connected',
                     body: services.any((s) => s.kind == _svc(kind))
-                        ? 'Search above to add your first ${kindNoun(kind)}.'
+                        ? selected.isEmpty && _availability == _Availability.all
+                              ? 'Search above to add your first ${kindNoun(kind)}.'
+                              : 'There are no titles matching the current filters.'
                         : 'Add ${_svcName(kind)} in Services to see your ${kind == MediaKind.artist
                               ? 'music'
                               : kind == MediaKind.movie
@@ -208,7 +327,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 : const EdgeInsets.fromLTRB(16, 0, 16, 24),
             sliver: SliverLayoutBuilder(
               builder: (context, c) {
-                final maxExtent = wide ? 168.0 : 128.0;
+                final maxExtent = compactTiles
+                    ? 104.0
+                    : wide
+                    ? 168.0
+                    : 128.0;
                 final cols = (c.crossAxisExtent / (maxExtent + 12))
                     .ceil()
                     .clamp(1, 12);
@@ -221,13 +344,47 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     mainAxisExtent: tileW * 1.5 + 48,
                   ),
                   itemCount: items.length,
-                  itemBuilder: (_, i) => _Tile(items[i]),
+                  itemBuilder: (_, i) {
+                    final item = items[i];
+                    return _Tile(
+                      item,
+                      key: ValueKey(item.id),
+                      selected: split && item.id == _selectedId,
+                      onTap: split
+                          ? () => setState(() => _selectedId = item.id)
+                          : () => openPage(context, DetailPage(item: item)),
+                    );
+                  },
                 );
               },
             ),
           ),
         ],
       ),
+    );
+    final selectedItem = items
+        .where((item) => item.id == _selectedId)
+        .firstOrNull;
+    return Row(
+      children: [
+        Expanded(child: page),
+        if (split) ...[
+          const VerticalDivider(width: 1, thickness: 1, color: C.line),
+          SizedBox(
+            width: 420,
+            child: selectedItem == null
+                ? const CenterMessage(
+                    'Select a title',
+                    body: 'See details and available actions.',
+                  )
+                : DetailPage(
+                    key: ValueKey(selectedItem.id),
+                    item: selectedItem,
+                    onClose: () => setState(() => _selectedId = null),
+                  ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -244,8 +401,15 @@ String _svcName(MediaKind k) => switch (k) {
 };
 
 class _Tile extends StatelessWidget {
-  const _Tile(this.item);
+  const _Tile(
+    this.item, {
+    super.key,
+    required this.onTap,
+    required this.selected,
+  });
   final MediaItem item;
+  final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -255,30 +419,34 @@ class _Tile extends StatelessWidget {
         : (complete
               ? ('Complete', C.success)
               : ('${item.haveCount} of ${item.totalCount}', C.meta));
-    return GestureDetector(
-      onTap: () => openPage(context, DetailPage(item: item)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (_, c) => Poster(
-                url: item.posterUrl,
-                seed: item.title,
-                width: c.maxWidth,
-                height: c.maxHeight,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Tappable(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, c) => Poster(
+                  url: item.posterUrl,
+                  seed: item.title,
+                  width: c.maxWidth,
+                  height: c.maxHeight,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            item.title,
-            style: T.secText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          StatusText(status.$1, status.$2),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              item.title,
+              style: T.secText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            StatusText(status.$1, status.$2),
+          ],
+        ),
       ),
     );
   }

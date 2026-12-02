@@ -4,17 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/background.dart';
+import 'data/download_links.dart';
 import 'data/providers.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
 import 'screens/detail.dart';
 import 'screens/player.dart';
+import 'screens/queue.dart';
 import 'screens/releases.dart';
 import 'screens/remote.dart';
 import 'screens/search.dart';
 import 'src/rust/api/models.dart';
 import 'theme.dart';
 import 'ui/nav.dart';
+import 'ui/widgets.dart';
 
 class ArrDeckApp extends StatelessWidget {
   const ArrDeckApp({super.key});
@@ -45,8 +48,30 @@ class Root extends ConsumerWidget {
     return services.when(
       data: (list) =>
           list.isEmpty ? const WelcomePage() : const _Boot(child: Shell()),
-      loading: () => const Scaffold(),
-      error: (e, _) => const WelcomePage(),
+      loading: () => const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Loading services'),
+        ),
+      ),
+      error: (e, _) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: CenterMessage(
+                'Couldn’t open saved services',
+                body:
+                    'Unlock this device and try again to reopen your saved connections.',
+                action: Btn(
+                  'Try again',
+                  kind: BtnKind.primary,
+                  onTap: () => ref.invalidate(servicesProvider),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -62,6 +87,8 @@ class _Boot extends ConsumerStatefulWidget {
 
 class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   Timer? _refresh;
+  bool _refreshing = false;
+  int _linkRevision = 0;
 
   /// Notifications, widgets and the Live Activity refresh every minute while
   /// the app is open; the OS runs the same pass in the background on phones.
@@ -73,15 +100,90 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
     _refresh = Timer.periodic(const Duration(minutes: 1), (_) => _tick());
   }
 
-  void _tick() => refreshInBackground(ref.read(backendProvider));
+  Future<void> _tick() async {
+    if (_refreshing || !mounted) return;
+    _refreshing = true;
+    try {
+      await refreshInBackground(ref.read(backendProvider));
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  void _openDownloadLink() {
+    if (pendingDownloadLink.value == null || ref.read(demoProvider)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showDownloadLink();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _showDownloadLink() async {
+    final link = pendingDownloadLink.value;
+    if (link == null || ref.read(demoProvider)) return;
+    pendingDownloadLink.value = null;
+    final revision = ++_linkRevision;
+    final service = link.queryParameters['service'];
+    final itemId = link.queryParameters['item'];
+    final title = link.queryParameters['title'];
+    final kind = MediaKind.values
+        .where((kind) => kind.name == link.queryParameters['kind'])
+        .firstOrNull;
+    final backend = ref.read(backendProvider);
+
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    shellNavKey.currentState?.popUntil((route) => route.isFirst);
+    ref.read(queueFilterProvider.notifier).set(QueueFilter.all);
+    ref.read(queueServiceProvider.notifier).set('');
+    ref.read(tabProvider.notifier).set(1);
+
+    try {
+      if (itemId != null && service != null) {
+        final queue = await backend.queue();
+        if (!mounted || revision != _linkRevision) return;
+        final item = queue.items
+            .where((i) => i.id == itemId && i.serviceId == service)
+            .firstOrNull;
+        if (item != null) {
+          await QueueActions(context, ref).sheet(item);
+          return;
+        }
+      } else if (title != null && service != null && kind != null) {
+        final library = await backend.library(kind);
+        if (!mounted || revision != _linkRevision) return;
+        final matches = library.items.where(
+          (i) => i.serviceId == service && i.title == title,
+        );
+        if (matches.length == 1) {
+          await openPage(context, DetailPage(item: matches.single));
+          return;
+        }
+      } else {
+        return;
+      }
+    } catch (_) {
+      if (!mounted || revision != _linkRevision) return;
+    }
+    toast(context, 'Couldn’t find that item. Showing the current queue.');
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _tick();
+    ref
+        .read(foregroundProvider.notifier)
+        .set(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.resumed) {
+      _tick();
+      _refresh ??= Timer.periodic(const Duration(minutes: 1), (_) => _tick());
+    } else {
+      _refresh?.cancel();
+      _refresh = null;
+    }
   }
 
   @override
   void dispose() {
+    pendingDownloadLink.removeListener(_openDownloadLink);
     _refresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -91,6 +193,8 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _startRefresher();
+    pendingDownloadLink.addListener(_openDownloadLink);
+    _openDownloadLink();
     final screen = kScreenDefine;
     if (screen.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {

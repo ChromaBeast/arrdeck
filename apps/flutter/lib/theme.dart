@@ -10,12 +10,12 @@ class C {
   static const line = Color(0xFF303135);
   static const text = Color(0xFFECECEE);
   static const secondary = Color(0xFFA3A4AA);
-  static const meta = Color(0xFF7D7E85);
+  static const meta = Color(0xFFA1A3AB);
   static const accent = Color(0xFF5B8DEF);
   static const onAccent = Color(0xFF0E1420);
   static const success = Color(0xFF4FB286);
   static const warning = Color(0xFFD9A23F);
-  static const error = Color(0xFFE5645B);
+  static const error = Color(0xFFF17E78);
 }
 
 const kFont = 'Schibsted Grotesk';
@@ -57,6 +57,7 @@ ThemeData buildTheme() {
     splashFactory: NoSplash.splashFactory,
     highlightColor: C.raised,
     hoverColor: C.raised.withValues(alpha: 0.5),
+    focusColor: C.accent.withValues(alpha: 0.28),
     dividerColor: C.line,
     colorScheme: const ColorScheme.dark(
       primary: C.accent,

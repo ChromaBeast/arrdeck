@@ -24,24 +24,20 @@ class SecureServiceStore implements ServiceStore {
 
   @override
   Future<List<ServiceConfig>> load() async {
+    final raw = await _storage.read(key: _key);
+    if (raw == null) return [];
+    final list = [
+      for (final j in jsonDecode(raw) as List)
+        _fromJson(j as Map<String, dynamic>),
+    ];
+    // Items saved by older builds used "when unlocked"; rewrite once to move them over.
     try {
-      final raw = await _storage.read(key: _key);
-      if (raw == null) return [];
-      final list = [
-        for (final j in jsonDecode(raw) as List)
-          _fromJson(j as Map<String, dynamic>),
-      ];
-      // Items saved by older builds used "when unlocked"; rewrite once to move them over.
-      try {
-        if (await _storage.read(key: _migratedKey) == null) {
-          await save(list);
-          await _storage.write(key: _migratedKey, value: '1');
-        }
-      } catch (_) {}
-      return list;
-    } catch (_) {
-      return [];
-    }
+      if (await _storage.read(key: _migratedKey) == null) {
+        await save(list);
+        await _storage.write(key: _migratedKey, value: '1');
+      }
+    } catch (_) {}
+    return list;
   }
 
   @override

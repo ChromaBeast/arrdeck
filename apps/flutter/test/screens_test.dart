@@ -1,4 +1,5 @@
 import 'package:arrdeck/data/providers.dart';
+import 'package:arrdeck/data/store.dart';
 import 'package:arrdeck/screens/detail.dart';
 import 'package:arrdeck/screens/indexers.dart';
 import 'package:arrdeck/screens/releases.dart';
@@ -12,6 +13,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
+
+class _UnavailableStore extends MemoryServiceStore {
+  var available = false;
+
+  @override
+  Future<List<ServiceConfig>> load() async {
+    if (!available) throw StateError('Secure storage locked');
+    return super.load();
+  }
+}
 
 Future<void> scrollTo(WidgetTester tester, Finder f) async {
   await tester.scrollUntilVisible(
@@ -39,6 +50,30 @@ void main() {
     ]) {
       expect(find.text(k), findsOneWidget);
     }
+    await unmount(tester);
+  });
+
+  testWidgets('saved services stay unavailable until storage can be read', (
+    tester,
+  ) async {
+    final store = _UnavailableStore()
+      ..items = const [
+        ServiceConfig(
+          id: 'sonarr',
+          kind: ServiceKind.sonarr,
+          name: 'Sonarr',
+          baseUrl: 'https://media.example/sonarr',
+        ),
+      ];
+    await pumpApp(tester, phone, demo: false, store: store);
+    expect(find.text('Couldn’t open saved services'), findsOneWidget);
+    expect(find.text('Add a service'), findsNothing);
+
+    store.available = true;
+    await tester.tap(find.text('Try again'));
+    await settle(tester);
+    expect(find.text('Browse Sonarr library'), findsOneWidget);
+    expect(store.items.single.id, 'sonarr');
     await unmount(tester);
   });
 
@@ -76,9 +111,9 @@ void main() {
 
   testWidgets('queue filters between all, active and problems', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(1);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(1);
     await settle(tester);
     expect(find.text('8 downloads, 18.4 MB/s'), findsOneWidget);
     expect(find.text('Nightjar'), findsOneWidget);
@@ -102,9 +137,9 @@ void main() {
 
   testWidgets('tapping a phone queue row opens its actions', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(1);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(1);
     await settle(tester);
     await tester.tap(find.text('Copper Sun'));
     await settle(tester);
@@ -123,9 +158,9 @@ void main() {
 
   testWidgets('pause and resume from the sheet', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(1);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(1);
     await settle(tester);
     await tester.tap(find.text('The Long Static'));
     await settle(tester);
@@ -145,9 +180,9 @@ void main() {
 
   testWidgets('removing asks first and names what is lost', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(1);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(1);
     await settle(tester);
     await scrollTo(tester, find.text('Nightjar'));
     await tester.tap(find.text('Nightjar'));
@@ -171,11 +206,24 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('overview opens the exact download that needs attention', (
+    tester,
+  ) async {
+    await pumpApp(tester, phone);
+    final item = find.text('S3 E1, Kiln');
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+    await settle(tester);
+    expect(find.text('Retry import'), findsOneWidget);
+    expect(find.text('Remove download'), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('desktop queue is a table', (tester) async {
     await pumpApp(tester, desktop);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(1);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(1);
     await settle(tester);
     for (final h in ['Name', 'Progress', 'Size', 'Speed', 'Time left']) {
       expect(find.text(h), findsOneWidget);
@@ -188,9 +236,9 @@ void main() {
 
   testWidgets('calendar groups entries by day', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(3);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(3);
     await settle(tester);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Harbor Lights'), findsWidgets);
@@ -200,9 +248,9 @@ void main() {
 
   testWidgets('library shows a poster grid with progress', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(2);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(2);
     await settle(tester);
     expect(find.text('Copper Sun'), findsOneWidget);
     expect(find.text('24 of 30'), findsOneWidget);
@@ -239,6 +287,44 @@ void main() {
     expect(find.text('Manage your media server from anywhere'), findsNothing);
     await unmount(tester);
   });
+
+  testWidgets(
+    'a first connection needs a valid address and accepted credentials',
+    (tester) async {
+      await pumpApp(tester, phone, demo: false);
+      await tester.tap(find.text('Add a service'));
+      await settle(tester);
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'media.example/sonarr',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text('Test connection'));
+      await tester.tap(find.text('Test connection'));
+      await settle(tester);
+      expect(
+        find.textContaining('Enter an http:// or https:// address'),
+        findsOneWidget,
+      );
+      expect(find.text('Save anyway'), findsNothing);
+
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'https://media.example/sonarr',
+      );
+      await tester.enterText(find.byType(TextField).at(1), 'bad-key');
+      await tester.pump();
+      await tester.ensureVisible(find.text('Test connection'));
+      await tester.tap(find.text('Test connection'));
+      await settle(tester);
+      expect(
+        find.textContaining('Check the API key or sign-in details'),
+        findsOneWidget,
+      );
+      expect(find.text('Save'), findsNothing);
+      await unmount(tester);
+    },
+  );
 
   testWidgets('services list shows each status', (tester) async {
     await pumpApp(tester, phone);
@@ -395,9 +481,9 @@ void main() {
 
   testWidgets('the + button opens search with a type switch', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(appContext(tester))
-        .read(tabProvider.notifier)
-        .set(2);
+    ProviderScope.containerOf(
+      appContext(tester),
+    ).read(tabProvider.notifier).set(2);
     await settle(tester);
     await tester.tap(find.byTooltip('Add a title'));
     await settle(tester);
@@ -416,6 +502,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await settle(tester);
     expect(find.text('In library'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('search uses the selected instance of a server', (tester) async {
+    final store = MemoryServiceStore()
+      ..items = const [
+        ServiceConfig(
+          id: 'sonarr',
+          kind: ServiceKind.sonarr,
+          name: 'Home Sonarr',
+          baseUrl: 'https://media.example/sonarr',
+        ),
+        ServiceConfig(
+          id: 'sonarr-other',
+          kind: ServiceKind.sonarr,
+          name: 'Other Sonarr',
+          baseUrl: 'https://media.example/other-sonarr',
+        ),
+      ];
+    await pumpApp(tester, phone, demo: false, store: store);
+    await tester.tap(find.byTooltip('Add a title'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'harbor town');
+    await settle(tester);
+    expect(find.text('Add to Home Sonarr'), findsOneWidget);
+
+    await tester.tap(find.text('Home Sonarr'));
+    await settle(tester);
+    await tester.tap(find.text('Other Sonarr').last);
+    await settle(tester);
+    expect(find.text('Add to Other Sonarr'), findsOneWidget);
+    expect(find.text('Add to Home Sonarr'), findsNothing);
     await unmount(tester);
   });
 }

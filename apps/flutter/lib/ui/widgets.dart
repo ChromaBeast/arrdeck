@@ -64,9 +64,12 @@ class Tappable extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: padding == null ? child : Padding(padding: padding!, child: child),
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onTap,
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    ),
   );
 }
 
@@ -255,9 +258,12 @@ class Btn extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           onTap: enabled ? onTap : null,
           child: Container(
-            height: compact ? 32 : 48,
+            constraints: BoxConstraints(minHeight: compact ? 32 : 48),
             width: expand ? double.infinity : null,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 20),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 12 : 20,
+              vertical: compact ? 6 : 10,
+            ),
             alignment: expand ? Alignment.center : null,
             child: Row(
               mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -275,11 +281,14 @@ class Btn extends StatelessWidget {
                       ),
                     ),
                   ),
-                Text(
-                  label,
-                  style: T.label.copyWith(
-                    color: fg,
-                    fontSize: compact ? 14 : 16,
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: T.label.copyWith(
+                      color: fg,
+                      fontSize: compact ? 14 : 16,
+                    ),
                   ),
                 ),
               ],
@@ -605,15 +614,17 @@ class BackLink extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => Tappable(
     onTap: onTap ?? () => Navigator.of(context).maybePop(),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.chevron_left, size: 22, color: C.accent),
-        Text(label, style: T.body.copyWith(color: C.accent)),
-      ],
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.chevron_left, size: 22, color: C.accent),
+          Text(label, style: T.body.copyWith(color: C.accent)),
+        ],
+      ),
     ),
   );
 }

@@ -1,4 +1,5 @@
 import 'package:arrdeck/data/demo.dart';
+import 'package:arrdeck/data/download_links.dart';
 import 'package:arrdeck/data/notify.dart';
 import 'package:arrdeck/data/surfaces.dart';
 import 'package:arrdeck/src/rust/api/models.dart';
@@ -39,6 +40,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('notesFor', () {
+    test('links an event to its service and title', () {
+      final note = notesFor([
+        ev(1, ActivityKind.imported, 10),
+      ], const NotifyPrefs(enabled: true)).single;
+      expect(note.link?.host, 'downloads');
+      expect(note.link?.queryParameters, {
+        'service': 'sonarr',
+        'title': 'Harbor Lights',
+        'kind': 'series',
+      });
+    });
+
     test('titles each kind and skips switched-off kinds', () {
       final notes = notesFor([
         ev(1, ActivityKind.grabbed, 10, sub: 'S01E05 · Breakwater'),
@@ -74,6 +87,22 @@ void main() {
         isEmpty,
       );
     });
+  });
+
+  test('only accepts ArrDeck download links', () {
+    pendingDownloadLink.value = null;
+    addTearDown(() => pendingDownloadLink.value = null);
+    receiveDownloadLink(Uri.parse('https://downloads?item=wrong'));
+    receiveDownloadLink(Uri.parse('arrdeck://other?item=wrong'));
+    expect(pendingDownloadLink.value, isNull);
+
+    final link = downloadLink(
+      serviceId: 'sonarr',
+      queueId: 'sonarr:q42',
+      fromWidget: true,
+    );
+    receiveDownloadLink(link);
+    expect(pendingDownloadLink.value?.queryParameters['item'], 'sonarr:q42');
   });
 
   group('checkActivity', () {
