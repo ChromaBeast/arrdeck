@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/background.dart';
 import 'data/download_links.dart';
 import 'data/providers.dart';
+import 'data/store.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
 import 'screens/detail.dart';
@@ -53,20 +54,106 @@ class Root extends ConsumerWidget {
           child: CircularProgressIndicator(semanticsLabel: 'Loading services'),
         ),
       ),
-      error: (e, _) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: CenterMessage(
-                'Couldn’t open saved services',
-                body:
-                    'Unlock this device and try again to reopen your saved connections.',
-                action: Btn(
-                  'Try again',
-                  kind: BtnKind.primary,
-                  onTap: () => ref.invalidate(servicesProvider),
+      error: (e, _) => _ServicesUnavailable(error: e),
+    );
+  }
+}
+
+/// Saved services couldn't be read. Usually the keychain is still locked, so
+/// "Try again" is first; removing them is the way out when retrying can't help.
+class _ServicesUnavailable extends ConsumerWidget {
+  const _ServicesUnavailable({required this.error});
+  final Object error;
+
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Remove saved services?', style: T.section),
+                const SizedBox(height: 8),
+                Text(
+                  'ArrDeck forgets every saved server and its credentials on this device. '
+                  'Your servers aren’t changed. You’ll need to add them again.',
+                  style: T.sec,
                 ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Btn(
+                      'Cancel',
+                      kind: BtnKind.text,
+                      compact: true,
+                      onTap: () => Navigator.pop(ctx, false),
+                    ),
+                    const SizedBox(width: 8),
+                    Btn(
+                      'Remove services',
+                      kind: BtnKind.danger,
+                      compact: true,
+                      onTap: () => Navigator.pop(ctx, true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await ref.read(servicesProvider.notifier).reset();
+    } catch (_) {
+      if (context.mounted) {
+        toast(
+          context,
+          'Couldn’t remove saved services. Unlock this device and try again.',
+          error: true,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final damaged = error is StoredServicesUnreadable;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: CenterMessage(
+              damaged
+                  ? 'Saved services can’t be read'
+                  : 'Couldn’t open saved services',
+              body: damaged
+                  ? 'The saved list on this device is damaged. Remove it and add your services again.'
+                  : 'Unlock this device and try again to reopen your saved connections.',
+              action: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!damaged)
+                    Btn(
+                      'Try again',
+                      kind: BtnKind.primary,
+                      onTap: () => ref.invalidate(servicesProvider),
+                    ),
+                  const SizedBox(height: 8),
+                  Btn(
+                    'Remove saved services',
+                    kind: damaged ? BtnKind.danger : BtnKind.text,
+                    onTap: () => _remove(context, ref),
+                  ),
+                ],
               ),
             ),
           ),
