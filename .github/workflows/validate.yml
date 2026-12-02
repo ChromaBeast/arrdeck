@@ -28,4 +28,25 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test --no-pub
+      - name: Test Flutter
+        working-directory: apps/flutter
+        run: |
+          set -o pipefail
+          output="$RUNNER_TEMP/arrdeck-flutter-tests.log"
+          if flutter test --no-pub --reporter expanded 2>&1 | tee "$output"; then
+            exit 0
+          fi
+          python3 - "$output" <<'PY'
+          import sys
+          from pathlib import Path
+
+          lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          failures = [i for i, line in enumerate(lines) if "[E]" in line]
+          if not failures:
+              failures = [len(lines) - 1]
+          for index in failures[:5]:
+              message = "\n".join(lines[max(0, index - 55):index + 4])
+              escape = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Flutter test failure::{escape}")
+          PY
+          exit 1
