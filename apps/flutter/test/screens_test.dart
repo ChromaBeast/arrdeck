@@ -298,6 +298,7 @@ void main() {
         find.byType(TextField).at(0),
         'media.example/sonarr',
       );
+      await tester.pump();
       await tester.ensureVisible(find.text('Test connection'));
       await tester.tap(find.text('Test connection'));
       await settle(tester);
@@ -312,6 +313,7 @@ void main() {
         'https://media.example/sonarr',
       );
       await tester.enterText(find.byType(TextField).at(1), 'bad-key');
+      await tester.pump();
       await tester.ensureVisible(find.text('Test connection'));
       await tester.tap(find.text('Test connection'));
       await settle(tester);
