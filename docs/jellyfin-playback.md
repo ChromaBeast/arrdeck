@@ -124,6 +124,12 @@ saved position.
 - Older servers: playback, tracks, quality and remote control still work. Continue watching, played /
   favourite and the API-key resume fallback show an error or stay hidden.
 
+## Android picture in picture
+
+While a video is playing, tap **Picture in picture** in the player or go Home. On Android 8.0 and later with picture-in-picture support enabled for ArrDeck, playback continues in a floating window. Expand it to return to the full player, or close it to stop background playback. PiP uses the existing Jellyfin session, so playback and resume reporting continue.
+
+For a device smoke test, play a Jellyfin title and check manual entry, the Home gesture, expansion, and dismissal. Check that Home from a paused player and backgrounding with picture-in-picture disabled do not start floating playback.
+
 ## Demo mode
 
 `lib/data/demo.dart` has fixtures for all of it: a resume position, chapters, intro and credits segments,

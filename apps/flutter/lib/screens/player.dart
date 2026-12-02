@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../data/backend.dart';
 import '../data/playback.dart';
+import '../data/player_pip.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
@@ -78,7 +79,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   Timer? _hide, _progress, _countdown, _startOverTimer;
   final _subs = <StreamSubscription<dynamic>>[];
   Duration pos = Duration.zero, dur = Duration.zero;
-  bool playing = true;
+  bool playing = false;
   bool get _mobile => defaultTargetPlatformIsMobile;
   double? drag;
   double rate = 1;
@@ -91,6 +92,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   bool _applyTracks = false;
   bool _started = false;
   bool _opening = false;
+  static int _nextPipOwner = 0;
+  final int _pipOwner = ++_nextPipOwner;
+  PlayerPictureInPicture? _pip;
+  bool _inPip = false;
 
   JellyfinItem? next;
   int? countdown;
@@ -112,6 +117,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       ]);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     }
+    if (defaultTargetPlatform == TargetPlatform.android) _configurePip();
     _subs.addAll([
       player.stream.position.listen((p) {
         if (!mounted) return;
@@ -125,6 +131,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         if (!mounted) return;
         final changed = p != playing;
         setState(() => playing = p);
+        _syncPip();
         if (p && !_started) {
           _started = true;
           _report(ReportEvent.start);
@@ -139,9 +146,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
           () => error =
               'The stream stopped. Check the Jellyfin connection or try another quality.',
         );
+        _syncPip();
       }),
       player.stream.completed.listen((done) {
-        if (done && next != null && !nextCancelled) _playNext();
+        if (done) {
+          _syncPip();
+          if (next != null && !nextCancelled) _playNext();
+        }
       }),
     ]);
     _progress = Timer.periodic(const Duration(seconds: 10), (_) {
@@ -151,12 +162,70 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _poke();
   }
 
+  Future<void> _configurePip() async {
+    final pip = PlayerPictureInPicture.instance;
+    if (!await pip.isSupported() || !mounted) return;
+    pip.inPictureInPicture.addListener(_onPipModeChanged);
+    _subs.add(
+      pip.backgrounded.listen((owner) {
+        if (mounted && owner == _pipOwner && !_inPip) {
+          unawaited(player.pause());
+        }
+      }),
+    );
+    setState(() {
+      _pip = pip;
+      _inPip = pip.inPictureInPicture.value;
+    });
+    _syncPip();
+  }
+
+  bool get _pipReady =>
+      playing &&
+      info != null &&
+      error == null &&
+      !_opening &&
+      !busy &&
+      !player.state.completed;
+
+  void _syncPip() {
+    final pip = _pip;
+    if (pip == null || !mounted || ModalRoute.isCurrentOf(context) == false)
+      return;
+    unawaited(pip.setPlayback(_pipOwner, playing: _pipReady));
+  }
+
+  void _onPipModeChanged() {
+    final inPip = _pip?.inPictureInPicture.value ?? false;
+    if (!mounted || inPip == _inPip) return;
+    setState(() {
+      _inPip = inPip;
+      if (inPip) panel = false;
+    });
+    if (!inPip) _poke();
+  }
+
+  Future<void> _enterPip() async {
+    final pip = _pip;
+    if (pip == null || !_pipReady) return;
+    await pip.setPlayback(_pipOwner, playing: true);
+    if (!mounted) return;
+    final entered = await pip.enter(_pipOwner);
+    if (!entered && mounted) {
+      toast(
+        context,
+        'Picture-in-picture is unavailable. Check the Android app settings.',
+      );
+    }
+  }
+
   // -- Opening streams -------------------------------------------------------
 
   Future<void> _open() async {
     if (_opening || busy) return;
     _opening = true;
     setState(() => error = null);
+    _syncPip();
     try {
       if (info != null) {
         final hadStarted = _started;
@@ -214,7 +283,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _opening = false);
+      if (mounted) {
+        setState(() => _opening = false);
+        _syncPip();
+      }
     }
   }
 
@@ -235,6 +307,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     if (i == null || busy) return;
     final at = pos;
     setState(() => busy = true);
+    _syncPip();
     try {
       final cap = keepQuality ? i.maxBitrate : _big(maxBitrate);
       final n = await backend.playItem(
@@ -259,7 +332,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     } catch (e) {
       if (mounted) toast(context, errorText(e), error: true);
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        _syncPip();
+      }
     }
   }
 
@@ -513,6 +589,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   void dispose() {
+    if (_pip case final pip?) {
+      pip.inPictureInPicture.removeListener(_onPipModeChanged);
+      unawaited(pip.release(_pipOwner));
+    }
     for (final t in [
       _hide,
       _progress,
@@ -597,117 +677,120 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 controller: video,
                 controls: NoVideoControls,
                 fill: Colors.black,
+                pauseUponEnteringBackgroundMode: _pip == null,
               ),
-              if (error != null)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: CenterMessage(
-                      'Couldn’t play this title',
-                      body: error,
-                      action: Btn(
-                        'Try again',
-                        kind: BtnKind.primary,
-                        onTap: _open,
+              if (!_inPip) ...[
+                if (error != null)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: CenterMessage(
+                        'Couldn’t play this title',
+                        body: error,
+                        action: Btn(
+                          'Try again',
+                          kind: BtnKind.primary,
+                          onTap: _open,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              if (error == null && (i == null || busy || _opening))
-                const Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: C.secondary,
+                if (error == null && (i == null || busy || _opening))
+                  const Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: C.secondary,
+                    ),
+                  ),
+                if (_flash != null)
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(_flash!, style: T.label),
+                    ),
+                  ),
+                AnimatedOpacity(
+                  opacity: controls ? 1 : 0,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  child: IgnorePointer(
+                    ignoring: !controls,
+                    child: _chrome(context, i, total, value, shown, left),
                   ),
                 ),
-              if (_flash != null)
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(_flash!, style: T.label),
-                  ),
-                ),
-              AnimatedOpacity(
-                opacity: controls ? 1 : 0,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
-                child: IgnorePointer(
-                  ignoring: !controls,
-                  child: _chrome(context, i, total, value, shown, left),
-                ),
-              ),
-              Positioned(
-                right: 24,
-                bottom: controls ? 110 : 32,
-                child: SafeArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (startOver)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _pill('Start from the beginning', () {
-                            _seekTo(Duration.zero);
-                            setState(() => startOver = false);
-                          }),
-                        ),
-                      if (showSkip)
-                        SkipButton(
-                          segment: segment,
-                          onTap: () => _seekTo(
-                            Duration(
-                              milliseconds: (segment.endSecs * 1000).round(),
+                Positioned(
+                  right: 24,
+                  bottom: controls ? 110 : 32,
+                  child: SafeArea(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (startOver)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _pill('Start from the beginning', () {
+                              _seekTo(Duration.zero);
+                              setState(() => startOver = false);
+                            }),
+                          ),
+                        if (showSkip)
+                          SkipButton(
+                            segment: segment,
+                            onTap: () => _seekTo(
+                              Duration(
+                                milliseconds: (segment.endSecs * 1000).round(),
+                              ),
                             ),
                           ),
-                        ),
-                      if (countdown != null && next != null)
-                        UpNextCard(
-                          next: next!,
-                          seconds: countdown!,
-                          onPlay: _playNext,
-                          onCancel: _cancelNext,
-                        ),
-                    ],
+                        if (countdown != null && next != null)
+                          UpNextCard(
+                            next: next!,
+                            seconds: countdown!,
+                            onPlay: _playNext,
+                            onCancel: _cancelNext,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (panel && i != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: PlaybackPanel(
-                    info: i,
-                    audioIndex: audioIndex,
-                    subtitleIndex: subtitleIndex,
-                    rate: rate,
-                    busy: busy,
-                    onClose: () => setState(() => panel = false),
-                    onAudio: _setAudio,
-                    onSubtitle: _setSubtitle,
-                    onQuality: (bps) {
-                      if (bps == i.maxBitrate?.toInt()) return;
-                      // Original quality plays the file itself, which can show image
-                      // subtitles without burning them in.
-                      _reopen(
-                        maxBitrate: bps,
-                        keepQuality: false,
-                        burn: bps == null ? null : i.burnedSubtitle,
-                      );
-                    },
-                    onRate: (r) {
-                      setState(() => rate = r);
-                      player.setRate(r);
-                    },
+                if (panel && i != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PlaybackPanel(
+                      info: i,
+                      audioIndex: audioIndex,
+                      subtitleIndex: subtitleIndex,
+                      rate: rate,
+                      busy: busy,
+                      onClose: () => setState(() => panel = false),
+                      onAudio: _setAudio,
+                      onSubtitle: _setSubtitle,
+                      onQuality: (bps) {
+                        if (bps == i.maxBitrate?.toInt()) return;
+                        // Original quality plays the file itself, which can show image
+                        // subtitles without burning them in.
+                        _reopen(
+                          maxBitrate: bps,
+                          keepQuality: false,
+                          burn: bps == null ? null : i.burnedSubtitle,
+                        );
+                      },
+                      onRate: (r) {
+                        setState(() => rate = r);
+                        player.setRate(r);
+                      },
+                    ),
                   ),
-                ),
+              ],
             ],
           ),
         ),
@@ -784,6 +867,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                         ),
                       ),
                     ),
+                    if (_pip != null && _pipReady)
+                      _icon(
+                        Icons.picture_in_picture_alt,
+                        _enterPip,
+                        size: 24,
+                        tooltip: 'Picture in picture',
+                      ),
                     if (next != null)
                       _icon(
                         Icons.skip_next,
