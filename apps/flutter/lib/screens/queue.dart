@@ -550,7 +550,7 @@ class QueueActions {
           )
           .firstOrNull;
       if (current == null) {
-        throw StateError(
+        throw Exception(
           'This download changed. Refresh Queue and review it again.',
         );
       }

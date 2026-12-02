@@ -46,8 +46,21 @@ class ServicesNotifier extends AsyncNotifier<List<ServiceConfig>> {
     final demo = ref.watch(demoProvider);
     final backend = ref.watch(backendProvider);
     final list = demo ? demoServices : await ref.watch(storeProvider).load();
-    await backend.setServices(list);
+    try {
+      await backend.setServices(list);
+    } catch (_) {
+      // One bad config (e.g. a URL a newer build rejects) must not lock the
+      // user out: show the list so they can fix or remove it in Services.
+      debugPrint('Could not load every saved service.');
+    }
     return list;
+  }
+
+  /// Forgets every saved service so the user can set the app up again.
+  Future<void> reset() async {
+    if (!ref.read(demoProvider)) await ref.read(storeProvider).clear();
+    await ref.read(backendProvider).setServices(const []);
+    state = const AsyncData([]);
   }
 
   Future<void> _commit(void Function(List<ServiceConfig>) change) {

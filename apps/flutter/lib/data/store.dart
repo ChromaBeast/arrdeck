@@ -8,6 +8,14 @@ import '../src/rust/api/models.dart';
 abstract class ServiceStore {
   Future<List<ServiceConfig>> load();
   Future<void> save(List<ServiceConfig> services);
+
+  /// Forgets every saved service, including its credentials.
+  Future<void> clear();
+}
+
+/// The saved list was read but couldn't be understood, so retrying won't help.
+class StoredServicesUnreadable implements Exception {
+  const StoredServicesUnreadable();
 }
 
 class SecureServiceStore implements ServiceStore {
@@ -26,10 +34,15 @@ class SecureServiceStore implements ServiceStore {
   Future<List<ServiceConfig>> load() async {
     final raw = await _storage.read(key: _key);
     if (raw == null) return [];
-    final list = [
-      for (final j in jsonDecode(raw) as List)
-        _fromJson(j as Map<String, dynamic>),
-    ];
+    final List<ServiceConfig> list;
+    try {
+      list = [
+        for (final j in jsonDecode(raw) as List)
+          _fromJson(j as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      throw const StoredServicesUnreadable();
+    }
     // Items saved by older builds used "when unlocked"; rewrite once to move them over.
     try {
       if (await _storage.read(key: _migratedKey) == null) {
@@ -45,6 +58,9 @@ class SecureServiceStore implements ServiceStore {
     key: _key,
     value: jsonEncode([for (final s in services) _toJson(s)]),
   );
+
+  @override
+  Future<void> clear() => _storage.delete(key: _key);
 }
 
 class MemoryServiceStore implements ServiceStore {
@@ -53,6 +69,8 @@ class MemoryServiceStore implements ServiceStore {
   Future<List<ServiceConfig>> load() async => items;
   @override
   Future<void> save(List<ServiceConfig> services) async => items = services;
+  @override
+  Future<void> clear() async => items = [];
 }
 
 Map<String, dynamic> _toJson(ServiceConfig s) => {

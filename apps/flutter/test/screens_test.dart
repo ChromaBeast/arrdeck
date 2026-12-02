@@ -1,3 +1,4 @@
+import 'package:arrdeck/data/demo.dart';
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/data/store.dart';
 import 'package:arrdeck/screens/detail.dart';
@@ -23,6 +24,26 @@ class _UnavailableStore extends MemoryServiceStore {
     return super.load();
   }
 }
+
+class _DamagedStore extends MemoryServiceStore {
+  @override
+  Future<List<ServiceConfig>> load() async =>
+      items.isEmpty ? items : throw const StoredServicesUnreadable();
+}
+
+class _StrictBackend extends DemoBackend {
+  @override
+  Future<void> setServices(List<ServiceConfig> s) async {
+    if (s.isNotEmpty) throw StateError('invalid server address');
+  }
+}
+
+const _sonarr = ServiceConfig(
+  id: 'sonarr',
+  kind: ServiceKind.sonarr,
+  name: 'Sonarr',
+  baseUrl: 'https://media.example/sonarr',
+);
 
 Future<void> scrollTo(WidgetTester tester, Finder f) async {
   await tester.scrollUntilVisible(
@@ -73,6 +94,46 @@ void main() {
     await tester.tap(find.text('Try again'));
     await settle(tester);
     expect(find.text('Browse Sonarr library'), findsOneWidget);
+    expect(store.items.single.id, 'sonarr');
+    await unmount(tester);
+  });
+
+  testWidgets('damaged saved services can be removed to start over', (
+    tester,
+  ) async {
+    final store = _DamagedStore()..items = const [_sonarr];
+    await pumpApp(tester, phone, demo: false, store: store);
+    expect(find.text('Saved services can’t be read'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+
+    await tester.tap(find.text('Remove saved services'));
+    await settle(tester);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(store.items, isNotEmpty);
+
+    await tester.tap(find.text('Remove saved services'));
+    await settle(tester);
+    await tester.tap(find.text('Remove services'));
+    await settle(tester);
+    expect(store.items, isEmpty);
+    expect(find.text('Add a service'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a saved service the backend rejects does not lock the app', (
+    tester,
+  ) async {
+    final store = MemoryServiceStore()..items = const [_sonarr];
+    await pumpApp(
+      tester,
+      phone,
+      demo: false,
+      store: store,
+      backend: _StrictBackend(),
+    );
+    expect(find.text('Couldn’t open saved services'), findsNothing);
+    expect(find.text('Saved services can’t be read'), findsNothing);
     expect(store.items.single.id, 'sonarr');
     await unmount(tester);
   });

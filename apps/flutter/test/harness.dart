@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:arrdeck/app.dart';
+import 'package:arrdeck/data/backend.dart';
 import 'package:arrdeck/data/demo.dart';
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/data/store.dart';
@@ -41,6 +42,7 @@ Future<void> pumpApp(
   Size size, {
   bool demo = true,
   ServiceStore? store,
+  Backend? backend,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -50,7 +52,7 @@ Future<void> pumpApp(
       retry: (_, _) => null,
       overrides: [
         if (demo) demoProvider.overrideWith(DemoOn.new),
-        backendProvider.overrideWithValue(DemoBackend()),
+        backendProvider.overrideWithValue(backend ?? DemoBackend()),
         storeProvider.overrideWithValue(store ?? MemoryServiceStore()),
       ],
       child: RepaintBoundary(key: _shotKey, child: const ArrDeckApp()),
