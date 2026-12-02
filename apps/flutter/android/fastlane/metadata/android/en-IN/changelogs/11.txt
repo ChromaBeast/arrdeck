@@ -1,0 +1,1 @@
+Keep watching Jellyfin in a floating picture-in-picture window on supported Android devices. Tap Picture in picture in the player or go Home while a video is playing.
