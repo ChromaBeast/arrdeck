@@ -55,8 +55,19 @@ class _QueuePageState extends ConsumerState<QueuePage> {
     final split = MediaQuery.sizeOf(context).width >= 1480;
     final q = ref.watch(queueProvider);
     final filter = ref.watch(queueFilterProvider);
-    final services =
-        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final services = [
+      for (final service
+          in ref.watch(servicesProvider).value ?? const <ServiceConfig>[])
+        if (switch (service.kind) {
+          ServiceKind.sonarr ||
+          ServiceKind.radarr ||
+          ServiceKind.lidarr ||
+          ServiceKind.qbittorrent ||
+          ServiceKind.sabnzbd => true,
+          _ => false,
+        })
+          service,
+    ];
     final selectedService = ref.watch(queueServiceProvider);
     final serviceId = services.any((s) => s.id == selectedService)
         ? selectedService

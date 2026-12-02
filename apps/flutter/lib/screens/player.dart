@@ -158,6 +158,20 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _opening = true;
     setState(() => error = null);
     try {
+      if (info != null) {
+        final hadStarted = _started;
+        _started = false;
+        next = null;
+        _countdown?.cancel();
+        _countdown = null;
+        countdown = null;
+        nextCancelled = false;
+        _startOverTimer?.cancel();
+        if (hadStarted) await _report(ReportEvent.stopped);
+        if (!mounted) return;
+        await player.stop();
+        if (!mounted) return;
+      }
       final id = widget.itemId;
       final i = id != null
           ? await backend.playItem(

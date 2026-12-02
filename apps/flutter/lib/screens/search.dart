@@ -197,6 +197,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final instance = _instance;
     final svcName = instance?.name;
     final instances = _instances;
+    String serverLabel(ServiceConfig server) {
+      if (!instances.any(
+        (other) => other.id != server.id && other.name == server.name,
+      )) {
+        return server.name;
+      }
+      final uri = Uri.tryParse(server.baseUrl);
+      if (uri == null || uri.host.isEmpty)
+        return '${server.name} (${server.id})';
+      final port = uri.hasPort ? ':${uri.port}' : '';
+      return '${server.name} (${uri.host}$port${uri.path})';
+    }
+
     final lib =
         ref.watch(libraryProvider(kind)).value?.items ?? const <MediaItem>[];
     final mine = term.isEmpty
@@ -336,7 +349,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               Select<String>(
                 label: 'Target server',
                 value: _instance?.id,
-                items: {for (final server in instances) server.id: server.name},
+                items: {
+                  for (final server in instances)
+                    server.id: serverLabel(server),
+                },
                 onChanged: (id) {
                   setState(() => pickedServiceId = id);
                   _scheduleSearch();
