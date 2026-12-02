@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../src/rust/api/models.dart';
 import '../ui/nav.dart' show prettySub;
+import 'download_links.dart';
 
 /// Shared with the iOS widget extension (App Groups capability on both targets).
 const kAppGroup = 'group.com.sheersh.arrdeck';
@@ -67,6 +68,13 @@ Map<String, Object> widgetData(
   for (var i = 0; i < 3; i++) {
     final q = i < moving.length ? moving[i] : null;
     data['item${i}_title'] = q?.title ?? '';
+    data['item${i}_link'] = q == null
+        ? ''
+        : downloadLink(
+            serviceId: q.serviceId,
+            queueId: q.id,
+            fromWidget: true,
+          ).toString();
     data['item${i}_sub'] = q == null
         ? ''
         : [

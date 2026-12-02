@@ -5,6 +5,7 @@ struct DownloadRow: Hashable {
     let title: String
     let sub: String
     let progress: Double
+    var link: URL? = nil
 }
 
 struct DownloadsEntry: TimelineEntry {
@@ -24,7 +25,8 @@ struct DownloadsEntry: TimelineEntry {
             return DownloadRow(
                 title: title,
                 sub: d?.string(forKey: "item\(i)_sub") ?? "",
-                progress: Double(d?.integer(forKey: "item\(i)_progress") ?? 0) / 100
+                progress: Double(d?.integer(forKey: "item\(i)_progress") ?? 0) / 100,
+                link: d?.string(forKey: "item\(i)_link").flatMap { URL(string: $0) }
             )
         }
         let nextTitle = d?.string(forKey: "next_title") ?? ""
@@ -67,6 +69,17 @@ struct DownloadsProvider: TimelineProvider {
 struct DownloadsWidgetView: View {
     @Environment(\.widgetFamily) var family
     let entry: DownloadsEntry
+    private let queueLink = URL(string: "arrdeck://downloads?homeWidget=1")
+
+    private func download(_ row: DownloadRow) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(row.title).font(.footnote).foregroundColor(Palette.text).lineLimit(1)
+            Bar(value: row.progress)
+            if family != .systemSmall {
+                Text(row.sub).font(.caption2).foregroundColor(Palette.meta).lineLimit(1)
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -86,12 +99,10 @@ struct DownloadsWidgetView: View {
                         .font(.caption2).foregroundColor(Palette.error)
                 }
                 ForEach(entry.items.prefix(family == .systemSmall ? 1 : (family == .systemLarge ? 3 : 2)), id: \.self) { row in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(row.title).font(.footnote).foregroundColor(Palette.text).lineLimit(1)
-                        Bar(value: row.progress)
-                        if family != .systemSmall {
-                            Text(row.sub).font(.caption2).foregroundColor(Palette.meta).lineLimit(1)
-                        }
+                    if family != .systemSmall, let link = row.link {
+                        Link(destination: link) { download(row) }
+                    } else {
+                        download(row)
                     }
                 }
                 Spacer(minLength: 0)
@@ -101,6 +112,7 @@ struct DownloadsWidgetView: View {
             }
         }
         .widgetBackground(Palette.surface)
+        .widgetURL(family == .systemSmall ? entry.items.first?.link ?? queueLink : queueLink)
     }
 }
 

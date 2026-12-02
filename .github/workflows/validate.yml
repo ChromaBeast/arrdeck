@@ -1,0 +1,31 @@
+name: Validate ArrDeck
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - name: Test Rust and build the Flutter bridge
+        run: |
+          cargo test --workspace --locked
+          cargo build --locked -p rust_lib_arrdeck
+      - name: Check Flutter
+        working-directory: apps/flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub

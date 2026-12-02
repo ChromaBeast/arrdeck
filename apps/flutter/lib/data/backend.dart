@@ -12,7 +12,11 @@ abstract class Backend {
   Future<QueueResponse> queue();
   Future<void> pause(QueueItem item);
   Future<void> resume(QueueItem item);
-  Future<void> remove(QueueItem item, {bool blocklist = false});
+  Future<void> remove(
+    QueueItem item, {
+    bool blocklist = false,
+    bool deleteFiles = true,
+  });
   Future<void> retryImport(QueueItem item);
   Future<CalendarResponse> calendar(DateTime start, DateTime end);
   Future<List<SearchResult>> search(String serviceId, String term);
@@ -95,8 +99,11 @@ class RustBackend implements Backend {
   @override
   Future<void> resume(QueueItem item) => api.resume(item: item);
   @override
-  Future<void> remove(QueueItem item, {bool blocklist = false}) =>
-      api.remove(item: item, deleteFiles: true, blocklist: blocklist);
+  Future<void> remove(
+    QueueItem item, {
+    bool blocklist = false,
+    bool deleteFiles = true,
+  }) => api.remove(item: item, deleteFiles: deleteFiles, blocklist: blocklist);
   @override
   Future<void> retryImport(QueueItem item) => api.retryImport(item: item);
   @override

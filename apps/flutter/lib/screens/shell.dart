@@ -1,3 +1,8 @@
+import 'package:flutter/foundation.dart' show TargetPlatform;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/widgets.dart'
+    as flutter
+    show CallbackShortcuts, NavigatorPopHandler, SingleActivator;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,32 +40,80 @@ class Shell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(tabProvider);
-    if (isWide(context)) {
-      return Scaffold(
+    final wide = isWide(context);
+    final compact = MediaQuery.sizeOf(context).width < 1080;
+    final isMac = Theme.of(context).platform == TargetPlatform.macOS;
+
+    void search() => openAddTitle(context, ref.read(libKindProvider));
+    void refresh() {
+      switch (ref.read(tabProvider)) {
+        case 0:
+          ref.invalidate(dashboardProvider);
+          ref.invalidate(queueProvider);
+        case 1:
+          ref.invalidate(queueProvider);
+        case 2:
+          ref.invalidate(libraryProvider(ref.read(libKindProvider)));
+        case 3:
+          ref.invalidate(calendarProvider);
+      }
+    }
+
+    return flutter.CallbackShortcuts(
+      bindings: {
+        if (wide) ...{
+          flutter.SingleActivator(
+            LogicalKeyboardKey.keyK,
+            meta: isMac,
+            control: !isMac,
+          ): search,
+          flutter.SingleActivator(
+            LogicalKeyboardKey.keyR,
+            meta: isMac,
+            control: !isMac,
+          ): refresh,
+        },
+      },
+      child: Scaffold(
         body: Row(
           children: [
-            const _Sidebar(),
-            const VerticalDivider(width: 1, thickness: 1, color: C.line),
+            if (wide) ...[
+              _Sidebar(compact: compact),
+              const VerticalDivider(width: 1, thickness: 1, color: C.line),
+            ],
             Expanded(
-              child: Navigator(
-                key: shellNavKey,
-                onGenerateRoute: (_) => MaterialPageRoute(
-                  builder: (_) => Consumer(
-                    builder: (_, ref, _) => _page(ref.watch(tabProvider)),
+              key: const ValueKey('shell-content'),
+              child: flutter.NavigatorPopHandler<void>(
+                onPopWithResult: (_) => shellNavKey.currentState?.maybePop(),
+                child: Navigator(
+                  key: shellNavKey,
+                  onGenerateRoute: (_) => MaterialPageRoute(
+                    builder: (_) => Consumer(
+                      builder: (context, ref, _) {
+                        final wide = isWide(context);
+                        return SafeArea(
+                          top: !wide,
+                          bottom: false,
+                          child: _page(ref.watch(tabProvider)),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
             ),
           ],
         ),
-      );
-    }
-    return Scaffold(
-      body: SafeArea(bottom: false, child: _page(tab)),
-      floatingActionButton: tab == 2 ? const AddTitleFab() : null,
-      bottomNavigationBar: _TabBar(
-        index: tab,
-        onTap: ref.read(tabProvider.notifier).set,
+        floatingActionButton: !wide && tab == 2 ? const AddTitleFab() : null,
+        bottomNavigationBar: wide
+            ? null
+            : _TabBar(
+                index: tab,
+                onTap: (index) {
+                  shellNavKey.currentState?.popUntil((route) => route.isFirst);
+                  ref.read(tabProvider.notifier).set(index);
+                },
+              ),
       ),
     );
   }
@@ -82,27 +135,31 @@ class _TabBar extends StatelessWidget {
       children: [
         for (var i = 0; i < _tabs.length; i++)
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onTap(i),
-              child: SizedBox(
-                height: 56,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      _tabs[i].$2,
-                      size: 24,
-                      color: i == index ? C.accent : C.meta,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _tabs[i].$1,
-                      style: T.meta.copyWith(
+            child: Semantics(
+              button: true,
+              selected: i == index,
+              child: Tappable(
+                onTap: () => onTap(i),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _tabs[i].$2,
+                        size: 24,
                         color: i == index ? C.accent : C.meta,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        _tabs[i].$1,
+                        style: T.meta.copyWith(
+                          color: i == index ? C.accent : C.meta,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -113,7 +170,8 @@ class _TabBar extends StatelessWidget {
 }
 
 class _Sidebar extends ConsumerWidget {
-  const _Sidebar();
+  const _Sidebar({required this.compact});
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -126,46 +184,58 @@ class _Sidebar extends ConsumerWidget {
       bool selected,
       VoidCallback onTap, {
       Widget? trailing,
-    }) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 36,
-        margin: const EdgeInsets.symmetric(vertical: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? C.raised : null,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: selected ? C.accent : C.secondary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: T.secText.copyWith(
-                  color: selected ? C.text : C.secondary,
-                ),
-              ),
+    }) => Tooltip(
+      message: label,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: compact ? label : null,
+        child: Tappable(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            margin: const EdgeInsets.symmetric(vertical: 1),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
+            decoration: BoxDecoration(
+              color: selected ? C.raised : null,
+              borderRadius: BorderRadius.circular(8),
             ),
-            ?trailing,
-          ],
+            child: Row(
+              mainAxisAlignment: compact
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                Icon(icon, size: 20, color: selected ? C.accent : C.secondary),
+                if (!compact) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: T.secText.copyWith(
+                        color: selected ? C.text : C.secondary,
+                      ),
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
     return Container(
-      width: kSidebar,
+      width: compact ? 68 : kSidebar,
       color: C.surface,
       padding: const EdgeInsets.all(12),
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 8, 12, 20),
-              child: ArrDeckBrand(),
-            ),
+            if (!compact)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(12, 8, 12, 20),
+                child: ArrDeckBrand(),
+              ),
             for (var i = 0; i < _tabs.length; i++)
               item(
                 _tabs[i].$1,
@@ -203,7 +273,15 @@ class _Sidebar extends ConsumerWidget {
                 false,
                 () => openPage(context, const IndexersPage()),
               ),
-            const Spacer(),
+            const SizedBox(height: 12),
+            item(
+              Theme.of(context).platform == TargetPlatform.macOS
+                  ? 'Search and add title (⌘K)'
+                  : 'Search and add title (Ctrl+K)',
+              Icons.search,
+              false,
+              () => openAddTitle(context, ref.read(libKindProvider)),
+            ),
             item(
               'Services',
               Icons.tune,

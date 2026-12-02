@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
@@ -91,6 +92,19 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   String? error;
   bool loading = false;
   MediaKind? picked;
+  String? pickedServiceId;
+  int _searchRevision = 0;
+
+  List<ServiceConfig> get _instances =>
+      (ref.read(servicesProvider).value ?? const <ServiceConfig>[])
+          .where((s) => s.kind == _serviceFor(kind))
+          .toList();
+
+  ServiceConfig? get _instance {
+    final instances = _instances;
+    return instances.where((s) => s.id == pickedServiceId).firstOrNull ??
+        instances.firstOrNull;
+  }
 
   @override
   void dispose() {
@@ -118,54 +132,58 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (k == kind) return;
     setState(() {
       picked = k;
-      remote = null;
-      error = null;
+      pickedServiceId = null;
     });
-    if (term.isNotEmpty) _run();
+    _scheduleSearch();
   }
 
   void _changed(String v) {
     setState(() => term = v.trim());
-    _debounce?.cancel();
-    if (term.isEmpty) {
-      setState(() => remote = null);
-      return;
-    }
-    _debounce = Timer(const Duration(milliseconds: 350), _run);
+    _scheduleSearch();
   }
 
-  Future<void> _run() async {
-    final services = ref.read(servicesProvider).value ?? const [];
-    final svc = services.where((s) => s.kind == _serviceFor(kind)).firstOrNull;
-    if (svc == null) {
-      setState(
-        () => error =
-            'Add ${_serviceFor(kind).name[0].toUpperCase()}${_serviceFor(kind).name.substring(1)} in Services to search for new ${kindNoun(kind)}s.',
-      );
-      return;
-    }
-    final asked = term;
+  void _scheduleSearch() {
+    _debounce?.cancel();
+    final revision = ++_searchRevision;
+    final instance = _instance;
+    final query = term;
     setState(() {
-      loading = true;
+      remote = null;
       error = null;
+      loading = query.isNotEmpty && instance != null;
     });
+    if (query.isEmpty || instance == null) return;
+    _debounce = Timer(
+      const Duration(milliseconds: 350),
+      () => _run(instance.id, query, revision),
+    );
+  }
+
+  Future<void> _run(String serviceId, String query, int revision) async {
     try {
-      final r = await ref.read(backendProvider).search(svc.id, asked);
-      if (mounted && asked == term) setState(() => remote = r);
+      final results = await ref.read(backendProvider).search(serviceId, query);
+      if (mounted && revision == _searchRevision) {
+        setState(() => remote = results);
+      }
     } catch (e) {
-      if (mounted) setState(() => error = errorText(e));
+      if (mounted && revision == _searchRevision) {
+        setState(() => error = errorText(e));
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && revision == _searchRevision) {
+        setState(() => loading = false);
+      }
     }
   }
 
   Future<void> _add(SearchResult r) async {
+    if (r.serviceId != _instance?.id || r.alreadyAdded) return;
     final added = await openOverlay<MediaItem>(
       context,
       (_) => AddSheet(result: r),
     );
     if (added != null && mounted) {
-      ref.invalidate(libraryProvider(kind));
+      ref.invalidate(libraryProvider(added.kind));
       toast(context, 'Added ${added.title}');
       Navigator.of(context).pop();
     }
@@ -174,9 +192,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final svcName =
-        _serviceFor(kind).name[0].toUpperCase() +
-        _serviceFor(kind).name.substring(1);
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final instance = _instance;
+    final svcName = instance?.name;
+    final instances = _instances;
     final lib =
         ref.watch(libraryProvider(kind)).value?.items ?? const <MediaItem>[];
     final mine = term.isEmpty
@@ -184,11 +204,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         : lib
               .where((i) => i.title.toLowerCase().contains(term.toLowerCase()))
               .toList();
-    final results = remote ?? const <SearchResult>[];
+    final results = [
+      for (final item in remote ?? const <SearchResult>[])
+        if (item.serviceId == instance?.id) item,
+    ];
     final kinds = _kinds;
-    final noServices = (ref.watch(servicesProvider).value ?? const []).every(
-      (s) => !_kindOrder.any((k) => _serviceFor(k) == s.kind),
-    );
+    final noServices = instances.isEmpty;
     final switcher = kinds.length > 1
         ? Segmented<MediaKind>(
             value: kind,
@@ -310,10 +331,23 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ),
               ),
             if (switcher != null) ...[const SizedBox(height: 12), switcher],
+            if (instances.length > 1) ...[
+              const SizedBox(height: 12),
+              Select<String>(
+                label: 'Target server',
+                value: _instance?.id,
+                items: {for (final server in instances) server.id: server.name},
+                onChanged: (id) {
+                  setState(() => pickedServiceId = id);
+                  _scheduleSearch();
+                },
+              ),
+            ],
             if (noServices)
               CenterMessage(
                 'No services to add to',
-                body: 'Connect Sonarr, Radarr or Lidarr to search for shows, movies and music.',
+                body:
+                    'Connect Sonarr, Radarr or Lidarr to search for shows, movies and music.',
                 action: Btn(
                   'Add a service',
                   kind: BtnKind.primary,
@@ -351,6 +385,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                                       : 'Music'}${m.year != null ? ', ${m.year}' : ''}${m.totalCount > 0 && m.kind != MediaKind.movie ? ', ${m.haveCount} of ${m.totalCount} ${m.kind == MediaKind.series ? 'episodes' : 'tracks'}' : ''}',
                                   style: T.sec,
                                 ),
+                                if (instances.length > 1)
+                                  Text(
+                                    services
+                                            .where((s) => s.id == m.serviceId)
+                                            .firstOrNull
+                                            ?.name ??
+                                        m.serviceId,
+                                    style: T.meta,
+                                  ),
                               ],
                             ),
                           ),
@@ -365,7 +408,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ],
               ),
             ],
-            if (results.isNotEmpty) ...[
+            if (results.isNotEmpty && svcName != null) ...[
               SectionHeader('Add to $svcName'),
               RowList(children: [for (final r in results) resultRow(r)]),
             ],
@@ -408,41 +451,101 @@ class _AddSheetState extends ConsumerState<AddSheet> {
   @override
   void initState() {
     super.initState();
-    ref
-        .read(backendProvider)
-        .addContext(widget.result.serviceId)
-        .then((c) {
-          if (!mounted) return;
-          setState(() {
-            ctx = c;
-            quality = c.qualityProfiles.firstOrNull?.id;
-            metadata = c.metadataProfiles.firstOrNull?.id;
-            folder = c.rootFolders.firstOrNull?.path;
-          });
-        })
-        .catchError((Object e) {
-          if (mounted) setState(() => error = errorText(e));
-        });
+    _loadAddContext();
+  }
+
+  String get _preferencesKey => 'add.${widget.result.serviceId}';
+
+  Future<void> _loadAddContext() async {
+    final demo = ref.read(demoProvider);
+    try {
+      final options = await ref
+          .read(backendProvider)
+          .addContext(widget.result.serviceId);
+      String? savedFolder;
+      int? savedQuality;
+      int? savedMetadata;
+      try {
+        if (!demo) {
+          final settings = await SharedPreferences.getInstance();
+          savedFolder = settings.getString('$_preferencesKey.folder');
+          savedQuality = settings.getInt('$_preferencesKey.quality');
+          savedMetadata = settings.getInt('$_preferencesKey.metadata');
+        }
+      } catch (_) {
+        // Current server choices are available without local preferences.
+      }
+      if (!mounted) return;
+      setState(() {
+        ctx = options;
+        quality =
+            options.qualityProfiles
+                .where((p) => p.id == savedQuality)
+                .firstOrNull
+                ?.id ??
+            options.qualityProfiles.firstOrNull?.id;
+        metadata =
+            options.metadataProfiles
+                .where((p) => p.id == savedMetadata)
+                .firstOrNull
+                ?.id ??
+            options.metadataProfiles.firstOrNull?.id;
+        folder =
+            options.rootFolders
+                .where((f) => f.path == savedFolder)
+                .firstOrNull
+                ?.path ??
+            options.rootFolders.firstOrNull?.path;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => error = 'Couldn’t load this server’s profiles and folders.',
+        );
+    }
+  }
+
+  Future<void> _remember(AddRequest request) async {
+    try {
+      final settings = await SharedPreferences.getInstance();
+      await settings.setString(
+        '$_preferencesKey.folder',
+        request.rootFolderPath,
+      );
+      await settings.setInt(
+        '$_preferencesKey.quality',
+        request.qualityProfileId,
+      );
+      if (request.metadataProfileId case final id?) {
+        await settings.setInt('$_preferencesKey.metadata', id);
+      }
+    } catch (_) {
+      // A preference write must not turn a successful add into a failed one.
+    }
   }
 
   Future<void> _submit() async {
+    if (busy ||
+        quality == null ||
+        folder == null ||
+        widget.result.alreadyAdded) {
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
     });
+    final demo = ref.read(demoProvider);
     try {
-      final m = await ref
-          .read(backendProvider)
-          .add(
-            widget.result,
-            AddRequest(
-              qualityProfileId: quality!,
-              metadataProfileId: metadata,
-              rootFolderPath: folder!,
-              monitored: monitored,
-              searchNow: searchNow,
-            ),
-          );
+      final request = AddRequest(
+        qualityProfileId: quality!,
+        metadataProfileId: metadata,
+        rootFolderPath: folder!,
+        monitored: monitored,
+        searchNow: searchNow,
+      );
+      final m = await ref.read(backendProvider).add(widget.result, request);
+      if (!demo) unawaited(_remember(request));
       if (mounted) Navigator.pop(context, m);
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
@@ -454,6 +557,12 @@ class _AddSheetState extends ConsumerState<AddSheet> {
   @override
   Widget build(BuildContext context) {
     final r = widget.result;
+    final serverName =
+        (ref.watch(servicesProvider).value ?? const <ServiceConfig>[])
+            .where((s) => s.id == r.serviceId)
+            .firstOrNull
+            ?.name ??
+        r.serviceId;
     final c = ctx;
     final noun = kindNoun(r.kind);
     String free(RootFolder f) => f.freeSpace == null
@@ -500,6 +609,8 @@ class _AddSheetState extends ConsumerState<AddSheet> {
               ],
             ),
             const SizedBox(height: 16),
+            Text('Add to $serverName', style: T.row),
+            const SizedBox(height: 12),
             if (c == null && error == null)
               const Padding(
                 padding: EdgeInsets.all(24),

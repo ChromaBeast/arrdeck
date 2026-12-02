@@ -65,6 +65,23 @@ async fn qbit() -> MockServer {
 }
 
 #[tokio::test]
+async fn service_errors_do_not_echo_response_bodies() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/system/status"))
+        .respond_with(ResponseTemplate::new(502).set_body_string("token=fixture-secret"))
+        .mount(&server)
+        .await;
+
+    let error = ArrDeck::test_connection(cfg("sonarr", ServiceKind::Sonarr, &server.uri()))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("HTTP 502"));
+    assert!(!error.contains("fixture-secret"));
+}
+
+#[tokio::test]
 async fn library_is_parsed_and_merged() {
     let s = sonarr().await;
     let deck = ArrDeck::new();

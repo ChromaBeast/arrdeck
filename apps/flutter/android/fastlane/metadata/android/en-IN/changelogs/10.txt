@@ -1,0 +1,1 @@
+Connect services with clearer guidance, choose the right server when adding a title, and see recent download and import activity. Queue and Library have new filters and wider layouts. Download notifications and widgets now open the relevant item when available.

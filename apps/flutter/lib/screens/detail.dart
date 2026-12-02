@@ -32,8 +32,9 @@ final jellyfinTitleProvider = FutureProvider.autoDispose
     });
 
 class DetailPage extends ConsumerStatefulWidget {
-  const DetailPage({super.key, required this.item});
+  const DetailPage({super.key, required this.item, this.onClose});
   final MediaItem item;
+  final VoidCallback? onClose;
   @override
   ConsumerState<DetailPage> createState() => _DetailPageState();
 }
@@ -92,7 +93,8 @@ class _DetailPageState extends ConsumerState<DetailPage> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final wide = isWide(context);
+    final embedded = widget.onClose != null;
+    final wide = !embedded && isWide(context);
     final jf = ref.watch(jellyfinTitleProvider(item)).value;
     final resume = item.kind == MediaKind.movie && jf != null && !jf.played
         ? jf.positionSecs.toInt()
@@ -219,8 +221,11 @@ class _DetailPageState extends ConsumerState<DetailPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const BackLink('Library'),
-                if (wide)
+                BackLink(
+                  embedded ? 'Close details' : 'Library',
+                  onTap: widget.onClose,
+                ),
+                if (wide || embedded)
                   RefreshIcon(onTap: refresh)
                 else
                   const Icon(Icons.more_horiz, size: 22, color: C.accent),

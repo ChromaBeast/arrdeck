@@ -1,0 +1,67 @@
+# ArrDeck UI and usability roadmap for 2027
+
+Help people who already run a self-hosted media stack connect one service, see what needs attention, and finish routine tasks from ArrDeck. On a phone, a quick check should surface the next action. On a desktop, an operator should be able to work through a busy queue without losing their place. The quarters below are proposed planning windows. Move to the next milestone when its checks pass.
+
+## Who we are designing for
+
+| Audience | Typical task | What they need from ArrDeck |
+| --- | --- | --- |
+| First-time ArrDeck users with an existing server | Connect Sonarr, Radarr, Lidarr, or Jellyfin and see useful data | Service-specific setup guidance, a working connection check, and a clear first action |
+| Daily media-stack operators | Add a title, check progress, and recover a failed download or import | Fast navigation, plain-language statuses, and a direct path from a problem to the available fix |
+| Multi-instance operators | Route a title to the right library or inspect a queue shared across services | Visible instance names, stable filters, and precise control over actions and their consequences |
+| Household Jellyfin viewers and requesters | Find a title, resume playback, or check a request on an existing connected service | A clear distinction between what they can watch, what they can request, and what requires operator access |
+
+## Where the app starts
+
+- ArrDeck already uses a restrained dark palette, blue accent, and Schibsted Grotesk. It has phone tabs, a wide sidebar, and a desktop queue table. Keep that visual identity and make the type, spacing, focus, and status treatments consistent across screens. [Theme](../apps/flutter/lib/theme.dart) · [App shell](../apps/flutter/lib/screens/shell.dart) · [Current phone screenshot](play-store/Screenshot-1.png)
+- The welcome screen already offers demo data and a connection test. Search and add already loads settings for the selected service, and Queue already offers recovery actions. The first release of this work should make those entry points easier to find and make the destination and outcome of each action clear. [Services](../apps/flutter/lib/screens/services.dart) · [Search and add](../apps/flutter/lib/screens/search.dart) · [Queue](../apps/flutter/lib/screens/queue.dart)
+- The demo fixtures, widget tests, and Rust mock-server tests give us a starting point for reproducible scenarios. The Play launch plan supplies Android distribution gates, and the Jellyfin notes identify behaviors that need real-server testing. [Flutter tests](../apps/flutter/test/) · [Rust integration tests](../crates/arr-core/tests/mock_servers.rs) · [Play launch plan](google-play-launch-plan.md) · [Jellyfin playback notes](jellyfin-playback.md)
+
+## What the refresh should look and feel like
+
+- **Hierarchy.** Give each screen one obvious primary action where a task calls for it. Overview leads with actionable problems when present and active downloads otherwise. Use level surfaces, readable secondary text, and status labels with icons. Use artwork in Library and title details, with stable placeholders for missing or slow images. Use aligned numbers and steady row sizes for queue speeds, time estimates, and progress.
+- **Adaptive layouts.** Keep labeled tabs on phones. Use a navigation rail where it leaves enough room for content, and a sidebar with list and detail panes on wider windows. Use a compact queue table for pointer and keyboard users. Preserve selection, scroll position, and filters on back navigation and resize. Use native back behavior, safe-area insets, and system text and motion preferences.
+- **Shared components.** Build on the existing Flutter theme and UI components. Add semantic tokens for surfaces, type, spacing, focus, and status. Ship an accessible dark theme first, then offer System, Light, and Dark settings once each theme passes the same checks. Keep motion short and tied to a state change. Give reduced-motion users equivalent feedback.
+- **Reliable feedback.** Define common patterns for loading, refreshing, empty, unconfigured, stale, partial failure, and full failure states. Keep successful results visible when one service fails. Show the affected service, last successful refresh where available, and a scoped retry or edit action. Label cached data explicitly and require live confirmation for consequential actions.
+
+## Delivery sequence
+
+| Window | Work to ship | Acceptance check |
+| --- | --- | --- |
+| **Q1 · First connection and UI foundations** | Establish a visual and task-completion baseline using demo fixtures and fresh installs. Refine the welcome flow around **Connect a service** and **Explore demo**. Explain where to find the URL and credentials for each service, handle reverse-proxy paths, and give distinct next actions for authentication, reachability, and certificate errors. After saving one service, land on a useful screen for that service. Add shared form, status, focus, and feedback components. Distinguish a saved-configuration read failure from first run. | A new ArrDeck user connects one service and sees data without help. A bad URL or credential can be corrected in place. A configuration read failure exposes recovery without replacing saved services. Demo actions stay in the demo environment. |
+| **Q2 · The add-to-import workflow** | Make **Add title** easy to reach from the shell. Show the target server, profile, and folder before submitting, and keep defaults scoped to that server. Show an existing title on the relevant instance and prevent duplicate submissions. In Overview and Queue, distinguish downloading, waiting to import, imported, and blocked. Open the exact affected item from Overview and explain the next supported action. For removal, name the item, service, and effect on files and blocklisting. Keep destructive options off by default. | A user adds a title to the intended instance, follows progress, recovers a blocked import using a supported action, and verifies the completed import. Repeat with duplicate titles on two instances and another service offline. Confirm that cancellation sends no destructive request. |
+| **Q3 · Tablet, desktop, and large libraries** | Roll out adaptive list and detail layouts for Queue and Library. Add useful filters by media type, service, and status, and remember the user's view and density locally. Make keyboard navigation, visible focus, and shortcuts for search and refresh discoverable on desktop. Measure large lists and artwork loading before tuning virtualization, caching, and refresh behavior. Extend the shared theme and accessibility checks to Calendar and Services. | Core tasks work on a small phone, a tablet in split view, and narrow and wide desktop windows. A keyboard-only operator can filter the queue, inspect an item, and return to the same row. Refresh and resize keep the active view, selection, and filters. |
+| **Q4 · Playback, requests, and release validation** | Make **Continue watching** and **Play** obvious for available Jellyfin items. Clarify resume progress, the target device for remote controls, and recovery for expired sessions or unsupported playback. Improve request status and approvals where the connected account supports them. Make notification and widget links open the relevant item, with a useful fallback when it has gone away. Validate the full experience and update help and store imagery from tested builds. | Verify local playback and resume on a real Jellyfin fixture, then exercise a playback failure and recovery. Confirm request and remote controls match the permissions and capabilities of each connected service. Verify link behavior from a cold start and with a missing item. |
+
+This plan prioritizes the first connection and the add-to-import workflow. Desktop bulk operations, new integrations, server-side push, and new widget types can follow evidence that the main workflows are dependable. Follow the existing Play plan for Android distribution and signing. [Play launch plan](google-play-launch-plan.md)
+
+## How we will measure readiness
+
+The numbers below are proposed targets. Record the current baseline in Q1 and use the same devices, fixtures, and task prompts for the release-candidate comparison.
+
+| Area | Proposed release target | Evidence |
+| --- | --- | --- |
+| First connection | At least 8 of 10 first-time participants connect one provided service and reach useful data within 3 minutes, with the endpoint and credential available | Moderated fresh-install sessions. Include at least one recoverable error in a follow-up task. |
+| Daily operations | At least 8 of 10 operators add to the intended instance and identify the available fix for a blocked import without a hint | Moderated tasks with single- and multi-instance fixtures. Track wrong-instance selections, retries, and time on task. Record completion separately for each task. |
+| Accessibility | All core actions work with touch, keyboard, and the platform screen reader where applicable. At 200% text size, labels and confirmation actions stay reachable. Target WCAG 2.2 AA contrast for UI text and controls, with 44 pt iOS and 48 dp Android touch targets. | Widget checks and manual passes with VoiceOver, TalkBack, and desktop keyboard and screen readers. Verify meaningful labels, focus order, and status announcements that avoid reading every progress update. [WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
+| Responsiveness | Aim for a first usable Overview within 2 seconds on a warm launch with data already available. With an offline service, healthy data remains usable while recovery is in progress. | Profile release builds on a mid-range phone and a desktop. Use a fixed fixture of 5,000 library entries and 200 queue items for repeatable scroll and filter checks. Record local render timings and server response timings separately. |
+| Safety and privacy | Zero known release-blocking cases of unintended deletion, credentials in diagnostics, lost saved configuration, or a core task blocked by assistive technology | Run upgrade and restart checks, exercise each destructive confirmation and cancellation path, and inspect representative errors and support diagnostics. |
+
+Use the demo fixtures to compare compact, tablet, and desktop layouts and add scenarios for partial outages, duplicate titles, and blocked imports. Expand the existing Flutter widget suite and Rust mock-server tests for those regressions. Validate the same flows on supported Android, iOS/iPadOS, macOS, and Windows builds, with real test endpoints for setup and Jellyfin playback. Use moderated sessions and opt-in feedback for usability evidence. Keep product telemetry out of the app and store credentials in platform secure storage. [Privacy policy](privacy-policy.md)
+
+## First implementation slice
+
+1. Capture the existing welcome, Overview, and Queue screens at phone, tablet, and desktop sizes. Record first connection, add, and recovery task baselines.
+2. Prototype the connection flow and one Queue recovery flow with the shared form, status, and error patterns. Test them with a new user and a multi-instance operator before applying the patterns across the app.
+3. Ship the connection slice with regression coverage for a bad URL, rejected credentials, configuration read failures, and a successful single-service start. Use beta feedback to prioritize the next Queue and add-to-library changes.
+
+## Implementation and release status
+
+| Area | Changes in the working tree | Release evidence still needed |
+| --- | --- | --- |
+| Connection | Secure-storage recovery, URL validation, distinct connection errors, and a library shortcut after saving an initial Sonarr, Radarr, or Lidarr connection | Fresh install, upgrade, and reconnect on supported platforms. Measure first-connection tasks with users. |
+| Add and import | Explicit target server, remembered add settings per instance, exact download actions from Overview, a 24-hour activity view, live removal checks, and optional file deletion for items managed directly by a downloader | Exercise duplicate titles, blocked imports, retained files, and partial outages with connected test services. Measure operator tasks with users. |
+| Accessibility and layouts | Higher-contrast dark theme, focus and status feedback, touch navigation, compact rail, desktop keyboard shortcuts, and wide detail panes. Library retains sort, availability, and artwork density locally. | Run screen reader, large-text, and keyboard checks on each platform and profile the large fixtures. Add System and Light appearances after the contrast and accessibility checks. |
+| Playback and links | Playback retry, service-scoped remote session controls, request permission guidance, and download routing from notifications and Android and iOS widgets. A missing or ambiguous target falls back to Queue. | Build native targets and test cold and warm launches, a real Jellyfin fixture, and controls under different account permissions. Capture help and store imagery from tested builds. |
+
+Rust integration tests cover service failures with a mock stack, including redaction of HTTP response bodies. Flutter regression tests cover setup recovery, instance selection, queue navigation, and notification routes. Flutter analysis, the widget suite, and native builds require the Flutter SDK and artifacts in the cloud environment. The product metrics above still need baseline measurements and participant sessions.

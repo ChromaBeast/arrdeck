@@ -71,6 +71,8 @@ cargo run -p uniffi-bindgen -- generate --library target/release/libarr_core.dyl
 
 ## Roadmap
 
+See the [2027 UI and usability roadmap](docs/ui-usability-roadmap-2027.md) for the proposed design and workflow improvements.
+
 1. ~~Rust core + CLI~~
 2. ~~Flutter app for iOS, Android, macOS and Windows: onboarding and the five MVP screens~~
 3. ~~Jellyfin playback, Prowlarr indexers, Jellyseerr requests, notifications for grabs and imports, widgets and Live Activities~~

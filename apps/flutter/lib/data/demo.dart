@@ -63,7 +63,8 @@ class DemoBackend implements Backend {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (c.id == 'sab' || (c.apiKey ?? '').contains('bad')) {
       throw const ApiError(
-        message: 'SABnzbd rejected the credentials. Check the API key or username and password.',
+        message:
+            'SABnzbd rejected the credentials. Check the API key or username and password.',
       );
     }
     return ServiceInfo(
@@ -191,7 +192,8 @@ class DemoBackend implements Backend {
       QueueStatus.failed,
       1,
       (1.9 * _gb).toInt(),
-      msg: 'Import failed: no video file in the download. Remove it and pick another release.',
+      msg:
+          'Import failed: no video file in the download. Remove it and pick another release.',
       media: 'copper',
     ),
     _q(
@@ -266,8 +268,11 @@ class DemoBackend implements Backend {
     item.progress > 0 ? QueueStatus.downloading : QueueStatus.queued,
   );
   @override
-  Future<void> remove(QueueItem item, {bool blocklist = false}) async =>
-      _queue.removeWhere((i) => i.id == item.id);
+  Future<void> remove(
+    QueueItem item, {
+    bool blocklist = false,
+    bool deleteFiles = true,
+  }) async => _queue.removeWhere((i) => i.id == item.id);
   @override
   Future<void> retryImport(QueueItem item) async => _setQueueStatus(
     item,
@@ -463,7 +468,8 @@ class DemoBackend implements Backend {
       6,
       10,
       year: 2025,
-      overview: 'A harbour pilot keeps the lights burning while the town she grew up in slowly leaves for the city.',
+      overview:
+          'A harbour pilot keeps the lights burning while the town she grew up in slowly leaves for the city.',
     ),
     _m('paper', MediaKind.series, 'Paper Moons', 0, 12, year: 2026),
     _m(
@@ -561,9 +567,9 @@ class DemoBackend implements Backend {
         ('The Lanternmen', 2014, 'Rock'),
       ],
     };
-    final have = (await library(kind)).items
-        .map((i) => i.title.toLowerCase())
-        .toSet();
+    final have = (await library(
+      kind,
+    )).items.map((i) => i.title.toLowerCase()).toSet();
     final t = term.toLowerCase();
     return [
       for (final (title, year, note) in all)

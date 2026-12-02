@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../src/rust/api/models.dart';
 import '../ui/nav.dart' show prettySub;
 import 'backend.dart';
+import 'download_links.dart';
 
 /// Which events become notifications. Stored in SharedPreferences so the
 /// background task can read them too.
@@ -59,9 +60,10 @@ class NotifyPrefs {
 /// One notification to post.
 @immutable
 class Note {
-  const Note(this.id, this.title, this.body);
+  const Note(this.id, this.title, this.body, {this.link});
   final int id;
   final String title, body;
+  final Uri? link;
 }
 
 /// Turns activity into notifications: one per event, collapsed into a single
@@ -82,7 +84,14 @@ List<Note> notesFor(
       if (grabs > 0) '$grabs grabbed',
       if (fails > 0) '$fails failed',
     ];
-    return [Note(_summaryId, '$n new download events', parts.join(', '))];
+    return [
+      Note(
+        _summaryId,
+        '$n new download events',
+        parts.join(', '),
+        link: downloadLink(),
+      ),
+    ];
   }
   return [
     for (final e in wanted)
@@ -97,6 +106,11 @@ List<Note> notesFor(
           prettySub(e.mediaKind, e.subtitle),
           ?e.quality,
         ].where((s) => s.isNotEmpty).join(', '),
+        link: downloadLink(
+          serviceId: e.serviceId,
+          title: e.title,
+          kind: e.mediaKind.name,
+        ),
       ),
   ];
 }
@@ -127,8 +141,9 @@ Future<int> checkActivity(
     await prefs.setInt(_sinceKey, now.millisecondsSinceEpoch ~/ 1000);
     return 0;
   }
-  final from = DateTime.fromMillisecondsSinceEpoch(since * 1000)
-      .subtract(_overlap);
+  final from = DateTime.fromMillisecondsSinceEpoch(
+    since * 1000,
+  ).subtract(_overlap);
   final res = await backend.activity(from);
   final seen = (prefs.getStringList(_seenKey) ?? const []).toSet();
   final fresh = res.events
@@ -174,7 +189,12 @@ bool get notificationsSupported =>
 bool get backgroundChecksSupported =>
     !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-Future<void> initNotifications() async {
+void _openNotification(NotificationResponse? response) {
+  final payload = response?.payload;
+  if (payload != null) receiveDownloadLink(Uri.tryParse(payload));
+}
+
+Future<void> initNotifications({bool handleLaunch = false}) async {
   if (_ready || !notificationsSupported) return;
   const darwin = DarwinInitializationSettings(
     requestAlertPermission: false,
@@ -182,6 +202,7 @@ Future<void> initNotifications() async {
     requestSoundPermission: false,
   );
   await _plugin.initialize(
+    onDidReceiveNotificationResponse: _openNotification,
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: darwin,
@@ -195,6 +216,12 @@ Future<void> initNotifications() async {
     ),
   );
   _ready = true;
+  if (handleLaunch) {
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      _openNotification(launch?.notificationResponse);
+    }
+  }
 }
 
 /// Asks the OS for permission. Returns false if the user said no.
@@ -233,6 +260,7 @@ Future<void> showNote(Note n) async {
     id: n.id,
     title: n.title,
     body: n.body.isEmpty ? null : n.body,
+    payload: n.link?.toString(),
     notificationDetails: const NotificationDetails(
       android: AndroidNotificationDetails(
         'downloads',

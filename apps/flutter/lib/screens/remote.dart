@@ -38,9 +38,15 @@ class _RemotePageState extends ConsumerState<RemotePage> {
       await ref
           .read(backendProvider)
           .remoteControl(widget.serviceId, widget.sessionId, c);
-      ref.invalidate(dashboardProvider);
-    } catch (e) {
-      if (mounted) toast(context, errorText(e), error: true);
+      if (mounted) ref.invalidate(dashboardProvider);
+    } catch (_) {
+      if (mounted) {
+        toast(
+          context,
+          'Couldn’t control this device. Check its connection and permissions.',
+          error: true,
+        );
+      }
     }
   }
 
@@ -48,7 +54,11 @@ class _RemotePageState extends ConsumerState<RemotePage> {
   Widget build(BuildContext context) {
     final d = ref.watch(dashboardProvider).value;
     final n = d?.nowPlaying
-        .where((x) => x.sessionId == widget.sessionId)
+        .where(
+          (x) =>
+              x.sessionId == widget.sessionId &&
+              x.serviceId == widget.serviceId,
+        )
         .firstOrNull;
     final wide = isWide(context);
 

@@ -23,15 +23,52 @@ final queueFilterProvider = NotifierProvider<QueueFilterNotifier, QueueFilter>(
   QueueFilterNotifier.new,
 );
 
-class QueuePage extends ConsumerWidget {
+final _queueActivityProvider = FutureProvider.autoDispose<ActivityResponse>(
+  (ref) => ref
+      .watch(backendProvider)
+      .activity(DateTime.now().subtract(const Duration(hours: 24))),
+);
+
+final queueServiceProvider = NotifierProvider<QueueServiceFilter, String>(
+  QueueServiceFilter.new,
+);
+
+class QueueServiceFilter extends Notifier<String> {
+  @override
+  String build() => '';
+  void set(String id) => state = id;
+}
+
+class QueuePage extends ConsumerStatefulWidget {
   const QueuePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<QueuePage> createState() => _QueuePageState();
+}
+
+class _QueuePageState extends ConsumerState<QueuePage> {
+  String? _selected;
+
+  @override
+  Widget build(BuildContext context) {
     final wide = isWide(context);
+    final split = MediaQuery.sizeOf(context).width >= 1480;
     final q = ref.watch(queueProvider);
     final filter = ref.watch(queueFilterProvider);
-    final all = sortQueue(q.value?.items ?? const <QueueItem>[]);
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final selectedService = ref.watch(queueServiceProvider);
+    final serviceId = services.any((s) => s.id == selectedService)
+        ? selectedService
+        : '';
+    final all = sortQueue([
+      for (final item in q.value?.items ?? const <QueueItem>[])
+        if (serviceId.isEmpty ||
+            item.serviceId == serviceId ||
+            item.arrLink?.serviceId == serviceId ||
+            item.downloaderLink?.serviceId == serviceId)
+          item,
+    ]);
     final active = all.where(isActive).toList();
     final problems = all.where(isProblem).toList();
     final shown = switch (filter) {
@@ -44,7 +81,9 @@ class QueuePage extends ConsumerWidget {
         : fmtSpeed(q.value!.totalSpeedBps.toInt());
     final summary = q.value == null
         ? null
-        : '${pluralize(all.length, 'download')}, $speed';
+        : serviceId.isEmpty
+        ? '${pluralize(all.length, 'download')}, $speed'
+        : pluralize(all.length, 'download');
     final failures = q.value?.errors ?? const <ServiceFailure>[];
     final actions = QueueActions(context, ref);
 
@@ -107,7 +146,14 @@ class QueuePage extends ConsumerWidget {
         ),
       );
     } else if (wide) {
-      body = _Table(items: shown, actions: actions);
+      body = _Table(
+        items: shown,
+        actions: actions,
+        selectedId: split ? _selected : null,
+        inspect: split
+            ? (item) => setState(() => _selected = item.id)
+            : actions.sheet,
+      );
     } else {
       body = RowList(
         children: [
@@ -123,7 +169,13 @@ class QueuePage extends ConsumerWidget {
     }
 
     final pausable = active.where(canPause).toList();
-    return PageBody(
+    final activity = Btn(
+      'Activity',
+      compact: true,
+      onTap: () => openPage(context, const _QueueActivityPage()),
+    );
+    final page = PageBody(
+      key: const PageStorageKey('queue'),
       wide: wide,
       onRefresh: () async {
         ref.invalidate(queueProvider);
@@ -137,6 +189,8 @@ class QueuePage extends ConsumerWidget {
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    activity,
+                    const SizedBox(width: 8),
                     RefreshIcon(onTap: () => ref.invalidate(queueProvider)),
                     const SizedBox(width: 8),
                     Btn(
@@ -156,8 +210,14 @@ class QueuePage extends ConsumerWidget {
                     ),
                   ],
                 )
-              : null,
+              : activity,
         ),
+        if (q.hasValue && q.hasError)
+          CenterMessage(
+            'Showing the last loaded queue',
+            body: 'A refresh failed. Retry for the current download status.',
+            action: Btn('Retry', onTap: () => ref.invalidate(queueProvider)),
+          ),
         for (final f in failures) ...[
           const SizedBox(height: 8),
           ProblemPanel(
@@ -171,14 +231,141 @@ class QueuePage extends ConsumerWidget {
             children: [
               SizedBox(width: 360, child: seg),
               const Spacer(),
-              if (speed.isNotEmpty) Text('$speed down', style: T.sec),
+              if (speed.isNotEmpty && serviceId.isEmpty)
+                Text('$speed down', style: T.sec),
             ],
           )
         else
           seg,
+        if (services.length > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: wide ? 320 : double.infinity,
+            child: Select<String>(
+              label: 'Filter by service',
+              value: serviceId,
+              items: {
+                '': 'All services',
+                for (final s in services) s.id: s.name,
+              },
+              onChanged: ref.read(queueServiceProvider.notifier).set,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         body,
       ],
+    );
+    final selected = shown.where((item) => item.id == _selected).firstOrNull;
+    return Row(
+      children: [
+        Expanded(child: page),
+        if (split) ...[
+          const VerticalDivider(width: 1, thickness: 1, color: C.line),
+          SizedBox(
+            width: 340,
+            child: selected == null
+                ? const CenterMessage(
+                    'Select a download',
+                    body: 'See its progress and available actions.',
+                  )
+                : _QueueSheet(
+                    key: ValueKey(selected.id),
+                    item: selected,
+                    actions: actions,
+                    onAction: (action) => action(selected),
+                  ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _QueueActivityPage extends ConsumerWidget {
+  const _QueueActivityPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activity = ref.watch(_queueActivityProvider);
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final events = [...?activity.value?.events]
+      ..sort((a, b) => b.at.compareTo(a.at));
+    void refresh() => ref.invalidate(_queueActivityProvider);
+    return Scaffold(
+      body: SafeArea(
+        child: PageBody(
+          wide: isWide(context),
+          children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: BackLink('Queue'),
+            ),
+            const SizedBox(height: 12),
+            PageTitle(
+              'Download activity',
+              subtitle: 'Last 24 hours',
+              trailing: RefreshIcon(onTap: refresh),
+            ),
+            if (activity.isLoading && events.isEmpty)
+              const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading activity',
+                ),
+              ),
+            if (activity.hasError)
+              CenterMessage(
+                'Couldn’t refresh activity',
+                action: Btn('Try again', onTap: refresh),
+              ),
+            for (final failure
+                in activity.value?.errors ?? const <ServiceFailure>[])
+              ProblemPanel(failure: failure, onFix: refresh),
+            if (activity.hasValue && events.isEmpty)
+              const CenterMessage(
+                'No recent download activity',
+                body:
+                    'Grabs, imports, and failures from your connected media services appear here.',
+              ),
+            for (final event in events)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(event.title, style: T.row),
+                    Text(
+                      [
+                        switch (event.kind) {
+                          ActivityKind.grabbed => 'Release grabbed',
+                          ActivityKind.imported => 'Imported',
+                          ActivityKind.failed => 'Download failed',
+                        },
+                        services
+                                .where((s) => s.id == event.serviceId)
+                                .firstOrNull
+                                ?.name ??
+                            event.serviceId,
+                        prettySub(event.mediaKind, event.subtitle),
+                        MaterialLocalizations.of(context).formatTimeOfDay(
+                          TimeOfDay.fromDateTime(
+                            DateTime.fromMillisecondsSinceEpoch(
+                              event.at * 1000,
+                            ),
+                          ),
+                          alwaysUse24HourFormat:
+                              MediaQuery.alwaysUse24HourFormatOf(context),
+                        ),
+                      ].where((part) => part.isNotEmpty).join(' · '),
+                      style: T.sec,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -192,8 +379,9 @@ class QueueActions {
   Future<void> _run(Future<void> Function() action, {String? done}) async {
     try {
       await action();
+      if (!context.mounted) return;
       ref.invalidate(queueProvider);
-      if (done != null && context.mounted) toast(context, done);
+      if (done != null) toast(context, done);
     } catch (e) {
       if (context.mounted) toast(context, errorText(e), error: true);
     }
@@ -238,9 +426,16 @@ class QueueActions {
   }
 
   Future<void> remove(QueueItem i) async {
-    // A failed release would only fail again, so suggest blocklisting it.
-    var blocklist = i.status == QueueStatus.failed;
-    final arr = i.arrLink == null ? null : _arrName(i.mediaKind);
+    if (i.arrLink == null && i.downloaderLink == null) return;
+    var blocklist = false;
+    var deleteFiles = false;
+    final services =
+        ref.read(servicesProvider).value ?? const <ServiceConfig>[];
+    final serviceId = i.arrLink?.serviceId ?? i.downloaderLink!.serviceId;
+    final service =
+        services.where((s) => s.id == serviceId).firstOrNull?.name ??
+        (i.arrLink != null ? _arrName(i.mediaKind) : i.clientName ?? serviceId);
+    final managesFiles = i.arrLink != null;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -259,11 +454,22 @@ class QueueActions {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 360),
                   child: Text(
-                    'The download and its files are deleted. This can’t be undone.',
+                    managesFiles
+                        ? '$service will remove the download from its client and may delete its files. This can’t be undone.'
+                        : 'Remove the download from $service. Choose whether to also delete its files.',
                     style: T.sec,
                   ),
                 ),
-                if (arr != null) ...[
+                if (!managesFiles) ...[
+                  const SizedBox(height: 16),
+                  ToggleRow(
+                    title: 'Delete downloaded files',
+                    subtitle: 'File deletion can’t be undone.',
+                    value: deleteFiles,
+                    onChanged: (v) => set(() => deleteFiles = v),
+                  ),
+                ],
+                if (managesFiles) ...[
                   const SizedBox(height: 16),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 360),
@@ -278,7 +484,7 @@ class QueueActions {
                                 style: T.secText,
                               ),
                               Text(
-                                '$arr can then pick a different one.',
+                                '$service can then pick a different one.',
                                 style: T.meta,
                               ),
                             ],
@@ -318,11 +524,31 @@ class QueueActions {
         ),
       ),
     );
-    if (ok != true) return;
-    await _run(
-      () => ref.read(backendProvider).remove(i, blocklist: blocklist),
-      done: 'Removed ${i.title}',
-    );
+    if (ok != true || !context.mounted) return;
+    final backend = ref.read(backendProvider);
+    await _run(() async {
+      final live = await backend.queue();
+      final current = live.items
+          .where(
+            (item) =>
+                item.id == i.id &&
+                item.serviceId == i.serviceId &&
+                item.arrLink?.queueId == i.arrLink?.queueId &&
+                item.arrLink?.serviceId == i.arrLink?.serviceId &&
+                item.downloaderLink == i.downloaderLink,
+          )
+          .firstOrNull;
+      if (current == null) {
+        throw StateError(
+          'This download changed. Refresh Queue and review it again.',
+        );
+      }
+      await backend.remove(
+        current,
+        blocklist: blocklist,
+        deleteFiles: managesFiles || deleteFiles,
+      );
+    }, done: 'Removed ${i.title}');
   }
 
   /// Phone: everything about one download, with its actions as big buttons.
@@ -347,6 +573,7 @@ String _arrName(MediaKind? k) => switch (k) {
 
 class _QueueSheet extends StatelessWidget {
   const _QueueSheet({
+    super.key,
     required this.item,
     required this.onAction,
     required this.actions,
@@ -524,9 +751,16 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _Table extends StatelessWidget {
-  const _Table({required this.items, required this.actions});
+  const _Table({
+    required this.items,
+    required this.actions,
+    required this.inspect,
+    this.selectedId,
+  });
   final List<QueueItem> items;
   final QueueActions actions;
+  final ValueChanged<QueueItem> inspect;
+  final String? selectedId;
 
   static const actionsWidth = 4 * 40.0;
 
@@ -552,7 +786,13 @@ class _Table extends StatelessWidget {
           head,
           for (final i in items) ...[
             const Divider(height: 1, thickness: 1, color: C.line),
-            _TableRow(item: i, actions: actions),
+            _TableRow(
+              key: ValueKey(i.id),
+              item: i,
+              actions: actions,
+              inspect: () => inspect(i),
+              selected: i.id == selectedId,
+            ),
           ],
         ],
       ),
@@ -561,9 +801,17 @@ class _Table extends StatelessWidget {
 }
 
 class _TableRow extends StatelessWidget {
-  const _TableRow({required this.item, required this.actions});
+  const _TableRow({
+    super.key,
+    required this.item,
+    required this.actions,
+    required this.inspect,
+    required this.selected,
+  });
   final QueueItem item;
   final QueueActions actions;
+  final VoidCallback inspect;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -628,7 +876,9 @@ class _TableRow extends StatelessWidget {
     return Semantics(
       container: true,
       label: queueSemantics(item),
-      child: Padding(
+      selected: selected,
+      child: Container(
+        color: selected ? C.raised : null,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           children: [
@@ -649,11 +899,14 @@ class _TableRow extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              item.title,
-                              style: T.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            Tappable(
+                              onTap: inspect,
+                              child: Text(
+                                item.title,
+                                style: T.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             Text(
                               prettySub(item.mediaKind, item.subtitle),
