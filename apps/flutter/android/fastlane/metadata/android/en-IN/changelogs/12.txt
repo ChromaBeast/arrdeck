@@ -1,0 +1,1 @@
+Discover movies and shows to watch next: browse trending, popular and upcoming titles, see what you already have, and send a title to Sonarr or Radarr (or request it in Jellyseerr) in one step. Also fixes the app getting stuck when saved services couldn't be read.
