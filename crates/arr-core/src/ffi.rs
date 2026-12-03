@@ -143,6 +143,18 @@ impl ArrDeckClient {
         self.deck.request_media(&item).await
     }
 
+    pub async fn discover_home(&self) -> DiscoverResponse {
+        self.deck.discover_home().await
+    }
+
+    pub async fn discover_lookup(
+        &self,
+        service_id: String,
+        title: DiscoverTitle,
+    ) -> Result<SearchResult, ArrError> {
+        self.deck.discover_lookup(&service_id, &title).await
+    }
+
     pub async fn activity(&self, since: i64) -> ActivityResponse {
         self.deck.activity(since).await
     }

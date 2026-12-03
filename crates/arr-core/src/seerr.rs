@@ -7,6 +7,36 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 const TMDB_POSTER: &str = "https://image.tmdb.org/t/p/w342";
+const TMDB_BACKDROP: &str = "https://image.tmdb.org/t/p/w1280";
+
+/// Rows of the Discover screen: id, title and Jellyseerr discover endpoint.
+const SECTIONS: &[(&str, &str, &str)] = &[
+    ("trending", "Trending now", "/discover/trending"),
+    ("popular-movies", "Popular movies", "/discover/movies"),
+    ("popular-series", "Popular series", "/discover/tv"),
+    (
+        "upcoming-movies",
+        "Upcoming movies",
+        "/discover/movies/upcoming",
+    ),
+    (
+        "upcoming-series",
+        "Upcoming series",
+        "/discover/tv/upcoming",
+    ),
+    ("genre-movie-28", "Action", "/discover/movies/genre/28"),
+    ("genre-movie-35", "Comedy", "/discover/movies/genre/35"),
+    (
+        "genre-tv-10765",
+        "Sci-fi and fantasy series",
+        "/discover/tv/genre/10765",
+    ),
+    (
+        "genre-movie-99",
+        "Documentaries",
+        "/discover/movies/genre/99",
+    ),
+];
 
 #[derive(Clone)]
 pub(crate) struct SeerrClient {
@@ -187,6 +217,75 @@ impl SeerrClient {
                 })
             })
             .collect())
+    }
+
+    /// Trending, popular, upcoming and genre rows from Jellyseerr's discover endpoints
+    /// (TMDB data, so no key beyond Jellyseerr's own). Empty rows are dropped; fails only
+    /// when every row failed.
+    pub async fn discover_rows(&self) -> Result<Vec<DiscoverRow>, ArrError> {
+        let results = join_all(SECTIONS.iter().map(|(_, _, path)| {
+            self.http
+                .json(self.req(Method::GET, path).query(&[("page", "1")]))
+        }))
+        .await;
+        let mut rows = Vec::new();
+        let mut first_error = None;
+        for ((id, title, _), r) in SECTIONS.iter().zip(results) {
+            match r {
+                Ok(v) => {
+                    let items: Vec<DiscoverTitle> = array(&v, "results")
+                        .iter()
+                        .filter_map(|x| self.discover_title(x))
+                        .collect();
+                    if !items.is_empty() {
+                        rows.push(DiscoverRow {
+                            id: (*id).to_string(),
+                            title: (*title).to_string(),
+                            items,
+                        });
+                    }
+                }
+                Err(e) => {
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        match first_error {
+            Some(e) if rows.is_empty() => Err(e),
+            _ => Ok(rows),
+        }
+    }
+
+    fn discover_title(&self, x: &Value) -> Option<DiscoverTitle> {
+        // Trending also lists people; only movies and shows can be added.
+        let kind = media_kind(&str_of(x, "mediaType")?)?;
+        let info = x.get("mediaInfo");
+        Some(DiscoverTitle {
+            kind,
+            tmdb_id: int(x, "id")?,
+            tvdb_id: info.and_then(|m| int(m, "tvdbId")).filter(|id| *id > 0),
+            title: title_of(x)?,
+            year: year_of(x),
+            overview: str_of(x, "overview"),
+            poster_url: poster_of(x),
+            backdrop_url: str_of(x, "backdropPath").map(|p| format!("{TMDB_BACKDROP}{p}")),
+            rating: num(x, "voteAverage").filter(|r| *r > 0.0),
+            state: match availability(info.and_then(|m| int(m, "status"))) {
+                Availability::Pending | Availability::Processing => DiscoverState::Requested,
+                Availability::Partial | Availability::Available => DiscoverState::Available,
+                Availability::Unknown => DiscoverState::Missing,
+            },
+            library_id: None,
+            seerr_id: Some(self.id.clone()),
+        })
+    }
+
+    /// The TVDB id of a show, which Sonarr needs to add it.
+    pub async fn tvdb_id(&self, tmdb_id: i64) -> Result<Option<i64>, ArrError> {
+        let v = self.details(MediaKind::Series, tmdb_id).await?;
+        Ok(v.get("externalIds")
+            .and_then(|e| int(e, "tvdbId"))
+            .filter(|id| *id > 0))
     }
 
     /// Requests a movie, or every season of a show.

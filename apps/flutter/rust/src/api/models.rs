@@ -4,7 +4,7 @@
 #![allow(unused_imports)]
 use flutter_rust_bridge::frb;
 
-pub use arr_core::{ServiceKind, ServiceConfig, ServiceInfo, ServiceFailure, MediaKind, MediaItem, LibraryResponse, QueueStatus, TransferProtocol, ArrLink, DownloaderLink, QueueItem, QueueResponse, CalendarEntry, CalendarResponse, SearchResult, Profile, RootFolder, AddContext, AddRequest, NowPlaying, LibraryStats, DashboardResponse, Release, Episode, TrackKind, MediaTrack, PlayMethod, SegmentKind, MediaSegment, Chapter, Trickplay, PlaybackInfo, PlaybackOptions, ReportEvent, PlaybackReport, JellyfinItem, ContinueWatching, RemoteCommand, Indexer, IndexersResponse, IndexerTest, RequestStatus, Availability, MediaRequest, RequestsResponse, DiscoverItem, ActivityKind, ActivityEvent, ActivityResponse};
+pub use arr_core::{ServiceKind, ServiceConfig, ServiceInfo, ServiceFailure, MediaKind, MediaItem, LibraryResponse, QueueStatus, TransferProtocol, ArrLink, DownloaderLink, QueueItem, QueueResponse, CalendarEntry, CalendarResponse, SearchResult, Profile, RootFolder, AddContext, AddRequest, NowPlaying, LibraryStats, DashboardResponse, Release, Episode, TrackKind, MediaTrack, PlayMethod, SegmentKind, MediaSegment, Chapter, Trickplay, PlaybackInfo, PlaybackOptions, ReportEvent, PlaybackReport, JellyfinItem, ContinueWatching, RemoteCommand, Indexer, IndexersResponse, IndexerTest, RequestStatus, Availability, MediaRequest, RequestsResponse, DiscoverItem, DiscoverState, DiscoverTitle, DiscoverRow, DiscoverResponse, ActivityKind, ActivityEvent, ActivityResponse};
 
 #[frb(mirror(ServiceKind))]
 pub enum _ServiceKind {
@@ -517,6 +517,44 @@ pub struct _DiscoverItem {
     pub overview: Option<String>,
     pub poster_url: Option<String>,
     pub availability: Availability,
+}
+
+#[frb(mirror(DiscoverState))]
+pub enum _DiscoverState {
+    Missing,
+    Requested,
+    Wanted,
+    Downloading,
+    Available,
+}
+
+#[frb(mirror(DiscoverTitle))]
+pub struct _DiscoverTitle {
+    pub kind: MediaKind,
+    pub tmdb_id: i64,
+    pub tvdb_id: Option<i64>,
+    pub title: String,
+    pub year: Option<i32>,
+    pub overview: Option<String>,
+    pub poster_url: Option<String>,
+    pub backdrop_url: Option<String>,
+    pub rating: Option<f64>,
+    pub state: DiscoverState,
+    pub library_id: Option<String>,
+    pub seerr_id: Option<String>,
+}
+
+#[frb(mirror(DiscoverRow))]
+pub struct _DiscoverRow {
+    pub id: String,
+    pub title: String,
+    pub items: Vec<DiscoverTitle>,
+}
+
+#[frb(mirror(DiscoverResponse))]
+pub struct _DiscoverResponse {
+    pub rows: Vec<DiscoverRow>,
+    pub errors: Vec<ServiceFailure>,
 }
 
 #[frb(mirror(ActivityKind))]

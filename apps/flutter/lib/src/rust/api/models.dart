@@ -380,6 +380,113 @@ class DiscoverItem {
           availability == other.availability;
 }
 
+class DiscoverResponse {
+  final List<DiscoverRow> rows;
+  final List<ServiceFailure> errors;
+
+  const DiscoverResponse({required this.rows, required this.errors});
+
+  @override
+  int get hashCode => rows.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DiscoverResponse &&
+          runtimeType == other.runtimeType &&
+          rows == other.rows &&
+          errors == other.errors;
+}
+
+class DiscoverRow {
+  final String id;
+  final String title;
+  final List<DiscoverTitle> items;
+
+  const DiscoverRow({
+    required this.id,
+    required this.title,
+    required this.items,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ title.hashCode ^ items.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DiscoverRow &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          items == other.items;
+}
+
+enum DiscoverState { missing, requested, wanted, downloading, available }
+
+class DiscoverTitle {
+  final MediaKind kind;
+  final PlatformInt64 tmdbId;
+  final PlatformInt64? tvdbId;
+  final String title;
+  final int? year;
+  final String? overview;
+  final String? posterUrl;
+  final String? backdropUrl;
+  final double? rating;
+  final DiscoverState state;
+  final String? libraryId;
+  final String? seerrId;
+
+  const DiscoverTitle({
+    required this.kind,
+    required this.tmdbId,
+    this.tvdbId,
+    required this.title,
+    this.year,
+    this.overview,
+    this.posterUrl,
+    this.backdropUrl,
+    this.rating,
+    required this.state,
+    this.libraryId,
+    this.seerrId,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      tmdbId.hashCode ^
+      tvdbId.hashCode ^
+      title.hashCode ^
+      year.hashCode ^
+      overview.hashCode ^
+      posterUrl.hashCode ^
+      backdropUrl.hashCode ^
+      rating.hashCode ^
+      state.hashCode ^
+      libraryId.hashCode ^
+      seerrId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DiscoverTitle &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          tmdbId == other.tmdbId &&
+          tvdbId == other.tvdbId &&
+          title == other.title &&
+          year == other.year &&
+          overview == other.overview &&
+          posterUrl == other.posterUrl &&
+          backdropUrl == other.backdropUrl &&
+          rating == other.rating &&
+          state == other.state &&
+          libraryId == other.libraryId &&
+          seerrId == other.seerrId;
+}
+
 class DownloaderLink {
   final String serviceId;
   final String nativeId;

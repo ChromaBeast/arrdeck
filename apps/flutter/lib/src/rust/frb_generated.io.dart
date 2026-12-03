@@ -62,7 +62,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DiscoverItem dco_decode_box_autoadd_discover_item(dynamic raw);
 
   @protected
+  DiscoverTitle dco_decode_box_autoadd_discover_title(dynamic raw);
+
+  @protected
   DownloaderLink dco_decode_box_autoadd_downloader_link(dynamic raw);
+
+  @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_i_32(dynamic raw);
@@ -140,6 +146,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DiscoverItem dco_decode_discover_item(dynamic raw);
 
   @protected
+  DiscoverResponse dco_decode_discover_response(dynamic raw);
+
+  @protected
+  DiscoverRow dco_decode_discover_row(dynamic raw);
+
+  @protected
+  DiscoverState dco_decode_discover_state(dynamic raw);
+
+  @protected
+  DiscoverTitle dco_decode_discover_title(dynamic raw);
+
+  @protected
   DownloaderLink dco_decode_downloader_link(dynamic raw);
 
   @protected
@@ -186,6 +204,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DiscoverItem> dco_decode_list_discover_item(dynamic raw);
+
+  @protected
+  List<DiscoverRow> dco_decode_list_discover_row(dynamic raw);
+
+  @protected
+  List<DiscoverTitle> dco_decode_list_discover_title(dynamic raw);
 
   @protected
   List<Episode> dco_decode_list_episode(dynamic raw);
@@ -267,6 +291,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DownloaderLink? dco_decode_opt_box_autoadd_downloader_link(dynamic raw);
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
@@ -418,9 +445,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DiscoverTitle sse_decode_box_autoadd_discover_title(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DownloaderLink sse_decode_box_autoadd_downloader_link(
     SseDeserializer deserializer,
   );
+
+  @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
@@ -516,6 +551,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DiscoverItem sse_decode_discover_item(SseDeserializer deserializer);
 
   @protected
+  DiscoverResponse sse_decode_discover_response(SseDeserializer deserializer);
+
+  @protected
+  DiscoverRow sse_decode_discover_row(SseDeserializer deserializer);
+
+  @protected
+  DiscoverState sse_decode_discover_state(SseDeserializer deserializer);
+
+  @protected
+  DiscoverTitle sse_decode_discover_title(SseDeserializer deserializer);
+
+  @protected
   DownloaderLink sse_decode_downloader_link(SseDeserializer deserializer);
 
   @protected
@@ -566,6 +613,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<DiscoverItem> sse_decode_list_discover_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DiscoverRow> sse_decode_list_discover_row(SseDeserializer deserializer);
+
+  @protected
+  List<DiscoverTitle> sse_decode_list_discover_title(
     SseDeserializer deserializer,
   );
 
@@ -663,6 +718,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DownloaderLink? sse_decode_opt_box_autoadd_downloader_link(
     SseDeserializer deserializer,
   );
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
@@ -829,10 +887,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_discover_title(
+    DiscoverTitle self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_downloader_link(
     DownloaderLink self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
@@ -961,6 +1028,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_discover_item(DiscoverItem self, SseSerializer serializer);
 
   @protected
+  void sse_encode_discover_response(
+    DiscoverResponse self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_discover_row(DiscoverRow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_discover_state(DiscoverState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_discover_title(DiscoverTitle self, SseSerializer serializer);
+
+  @protected
   void sse_encode_downloader_link(
     DownloaderLink self,
     SseSerializer serializer,
@@ -1023,6 +1105,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_discover_item(
     List<DiscoverItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_discover_row(
+    List<DiscoverRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_discover_title(
+    List<DiscoverTitle> self,
     SseSerializer serializer,
   );
 
@@ -1154,6 +1248,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     DownloaderLink? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);

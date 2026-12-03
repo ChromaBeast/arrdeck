@@ -215,6 +215,12 @@ final requestsProvider = StreamProvider.autoDispose<RequestsResponse>((ref) {
   return _poll(ref, b.requests, every: const Duration(seconds: 30));
 });
 
+/// Discover rows. Not polled: titles change slowly, and the user can pull to refresh.
+final discoverProvider = FutureProvider.autoDispose<DiscoverResponse>((ref) {
+  ref.watch(servicesProvider);
+  return ref.watch(backendProvider).discoverHome();
+});
+
 /// Number of problems across services and the queue, for the sidebar.
 final problemCountProvider = Provider.autoDispose<int>((ref) {
   final d = ref.watch(dashboardProvider).value;

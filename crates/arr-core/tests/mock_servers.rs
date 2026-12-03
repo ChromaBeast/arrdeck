@@ -1066,3 +1066,304 @@ async fn retry_import_scans_the_download_folder_in_sonarr() {
     let queue = deck.queue(false).await;
     deck.retry_import(&queue.items[0]).await.unwrap();
 }
+
+async fn json_get(s: &MockServer, p: &str, body: serde_json::Value) {
+    Mock::given(method("GET"))
+        .and(path(p))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(s)
+        .await;
+}
+
+#[tokio::test]
+async fn discover_home_marks_jellyseerr_rows_against_sonarr_and_radarr() {
+    let seerr = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/discover/trending"))
+        .and(query_param("page", "1"))
+        .and(header("X-Api-Key", "key"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "page": 1, "totalPages": 1, "results": [
+                {"id": 550, "mediaType": "movie", "title": "Night Owl", "releaseDate": "1999-10-15",
+                 "posterPath": "/p.jpg", "backdropPath": "/b.jpg", "voteAverage": 8.4},
+                {"id": 1399, "mediaType": "tv", "name": "Harbor Lights", "firstAirDate": "2011-04-17",
+                 "mediaInfo": {"tvdbId": 121361, "status": 5}},
+                {"id": 7, "mediaType": "person", "name": "Someone"},
+                {"id": 600, "mediaType": "movie", "title": "Glasswork", "mediaInfo": {"status": 2}},
+                {"id": 601, "mediaType": "movie", "title": "Copper Sun", "voteAverage": 0}
+            ]
+        })))
+        .mount(&seerr)
+        .await;
+    json_get(
+        &seerr,
+        "/api/v1/discover/movies",
+        json!({"results": [{"id": 601, "mediaType": "movie", "title": "Copper Sun"}]}),
+    )
+    .await;
+    // Every other row 404s: it's left out, and the screen still works.
+
+    let sonarr = MockServer::start().await;
+    json_get(
+        &sonarr,
+        "/api/v3/series",
+        json!([{"id": 1, "title": "Harbor Lights", "tvdbId": 121361, "tmdbId": 0,
+                "statistics": {"episodeFileCount": 3, "episodeCount": 10}}]),
+    )
+    .await;
+    json_get(
+        &sonarr,
+        "/api/v3/queue",
+        json!({"records": [{"id": 42, "title": "Harbor.Lights.S01E04", "status": "downloading",
+                            "seriesId": 1, "size": 10.0, "sizeleft": 5.0}]}),
+    )
+    .await;
+
+    let radarr = MockServer::start().await;
+    json_get(
+        &radarr,
+        "/api/v3/movie",
+        json!([{"id": 5, "title": "Night Owl", "tmdbId": 550, "hasFile": true}]),
+    )
+    .await;
+    json_get(&radarr, "/api/v3/queue", json!({"records": []})).await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/importlist/movie"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .expect(0)
+        .mount(&radarr)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![
+        cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri()),
+        cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
+        cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
+    ])
+    .unwrap();
+
+    let res = deck.discover_home().await;
+    assert!(res.errors.is_empty(), "{:?}", res.errors);
+    let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["trending", "popular-movies"],
+        "empty rows are dropped"
+    );
+    assert_eq!(res.rows[0].title, "Trending now");
+
+    let t = &res.rows[0].items;
+    assert_eq!(t.len(), 4, "people are skipped");
+    let owl = &t[0];
+    assert_eq!(owl.kind, MediaKind::Movie);
+    assert_eq!(owl.year, Some(1999));
+    assert_eq!(owl.rating, Some(8.4));
+    assert_eq!(
+        owl.backdrop_url.as_deref(),
+        Some("https://image.tmdb.org/t/p/w1280/b.jpg")
+    );
+    assert_eq!(owl.state, DiscoverState::Available, "Radarr has the file");
+    assert_eq!(owl.library_id.as_deref(), Some("radarr:5"));
+    assert_eq!(owl.seerr_id.as_deref(), Some("seerr"));
+
+    let harbor = &t[1];
+    assert_eq!(harbor.kind, MediaKind::Series);
+    assert_eq!(harbor.tvdb_id, Some(121361));
+    assert_eq!(
+        harbor.state,
+        DiscoverState::Downloading,
+        "matched by TVDB id, and in Sonarr's queue"
+    );
+    assert_eq!(harbor.library_id.as_deref(), Some("sonarr:1"));
+
+    assert_eq!(t[2].state, DiscoverState::Requested);
+    assert_eq!(t[2].library_id, None);
+    assert_eq!(t[3].state, DiscoverState::Missing);
+    assert_eq!(t[3].rating, None);
+}
+
+#[tokio::test]
+async fn discover_home_falls_back_to_radarr_lists() {
+    let radarr = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/importlist/movie"))
+        .and(query_param("includeTrending", "true"))
+        .and(query_param("includePopular", "true"))
+        .and(query_param("includeRecommendations", "true"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"tmdbId": 700, "title": "Nightjar", "year": 2024, "isTrending": true, "isPopular": true,
+             "isExisting": true, "remotePoster": "https://img/700.jpg",
+             "images": [{"coverType": "fanart", "remoteUrl": "https://img/700-fan.jpg"}],
+             "ratings": {"tmdb": {"value": 7.5, "votes": 100}}},
+            {"tmdbId": 701, "title": "Harbor Point", "year": 2011, "isRecommendation": true,
+             "ratings": {"value": 6.1}},
+            {"tmdbId": 702, "title": "Excluded", "isTrending": true, "isExcluded": true},
+            {"tmdbId": 703, "title": "The Last Lighthouse", "year": 2018, "lists": [1]}
+        ])))
+        .expect(1)
+        .mount(&radarr)
+        .await;
+    json_get(
+        &radarr,
+        "/api/v3/movie",
+        json!([{"id": 9, "title": "Nightjar", "tmdbId": 700, "hasFile": false}]),
+    )
+    .await;
+    json_get(&radarr, "/api/v3/queue", json!({"records": []})).await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("radarr", ServiceKind::Radarr, &radarr.uri())])
+        .unwrap();
+    let res = deck.discover_home().await;
+    assert!(res.errors.is_empty(), "{:?}", res.errors);
+    let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "radarr-trending",
+            "radarr-popular",
+            "radarr-recommended",
+            "radarr-lists"
+        ]
+    );
+    let trending = &res.rows[0].items;
+    assert_eq!(trending.len(), 1, "excluded titles are hidden");
+    let nightjar = &trending[0];
+    assert_eq!(
+        nightjar.state,
+        DiscoverState::Wanted,
+        "in Radarr, no file yet"
+    );
+    assert_eq!(nightjar.library_id.as_deref(), Some("radarr:9"));
+    assert_eq!(nightjar.rating, Some(7.5));
+    assert_eq!(nightjar.poster_url.as_deref(), Some("https://img/700.jpg"));
+    assert_eq!(
+        nightjar.backdrop_url.as_deref(),
+        Some("https://img/700-fan.jpg")
+    );
+    assert_eq!(res.rows[1].items[0].tmdb_id, 700);
+    assert_eq!(res.rows[2].items[0].rating, Some(6.1));
+    assert_eq!(res.rows[2].items[0].state, DiscoverState::Missing);
+    assert_eq!(res.rows[3].items[0].title, "The Last Lighthouse");
+}
+
+fn discovered(kind: MediaKind, tmdb_id: i64, title: &str) -> DiscoverTitle {
+    DiscoverTitle {
+        kind,
+        tmdb_id,
+        tvdb_id: None,
+        title: title.into(),
+        year: Some(2024),
+        overview: None,
+        poster_url: None,
+        backdrop_url: None,
+        rating: None,
+        state: DiscoverState::Missing,
+        library_id: None,
+        seerr_id: Some("seerr".into()),
+    }
+}
+
+#[tokio::test]
+async fn discover_lookup_then_add_monitors_and_searches() {
+    let radarr = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/movie/lookup/tmdb"))
+        .and(query_param("tmdbId", "601"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "title": "Copper Sun", "year": 2024, "tmdbId": 601,
+            "images": [{"coverType": "poster", "remoteUrl": "https://img/601.jpg"}]
+        })))
+        .mount(&radarr)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v3/movie"))
+        .and(body_string_contains("\"searchForMovie\":true"))
+        .and(body_string_contains("\"monitored\":true"))
+        .and(body_string_contains("\"tmdbId\":601"))
+        .respond_with(
+            ResponseTemplate::new(201).set_body_json(
+                json!({"id": 12, "title": "Copper Sun", "year": 2024, "tmdbId": 601}),
+            ),
+        )
+        .expect(1)
+        .mount(&radarr)
+        .await;
+
+    let seerr = MockServer::start().await;
+    json_get(
+        &seerr,
+        "/api/v1/tv/1400",
+        json!({"id": 1400, "name": "Quiet Orbit", "externalIds": {"tvdbId": 999}}),
+    )
+    .await;
+    let sonarr = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/series/lookup"))
+        .and(query_param("term", "tvdb:999"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!([{"title": "Quiet Orbit", "year": 2024, "tvdbId": 999}])),
+        )
+        .mount(&sonarr)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v3/series"))
+        .and(body_string_contains("\"searchForMissingEpisodes\":true"))
+        .and(body_string_contains("\"monitor\":\"all\""))
+        .and(body_string_contains("\"tvdbId\":999"))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(json!({"id": 3, "title": "Quiet Orbit", "tvdbId": 999})),
+        )
+        .expect(1)
+        .mount(&sonarr)
+        .await;
+
+    let deck = ArrDeck::new();
+    deck.set_services(vec![
+        cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
+        cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
+        cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri()),
+    ])
+    .unwrap();
+    let request = AddRequest {
+        quality_profile_id: 1,
+        metadata_profile_id: None,
+        root_folder_path: "/data".into(),
+        monitored: true,
+        search_now: true,
+    };
+
+    let movie = discovered(MediaKind::Movie, 601, "Copper Sun");
+    let found = deck.discover_lookup("radarr", &movie).await.unwrap();
+    assert_eq!(found.service_id, "radarr");
+    assert_eq!(found.poster_url.as_deref(), Some("https://img/601.jpg"));
+    assert!(!found.already_added);
+    let added = deck.add(&found, &request).await.unwrap();
+    assert_eq!(added.id, "radarr:12");
+
+    // The listing had no TVDB id, so it comes from Jellyseerr's details.
+    let show = discovered(MediaKind::Series, 1400, "Quiet Orbit");
+    let found = deck.discover_lookup("sonarr", &show).await.unwrap();
+    assert_eq!(found.remote_id, "999");
+    deck.add(&found, &request).await.unwrap();
+
+    let err = deck.discover_lookup("sonarr", &movie).await.unwrap_err();
+    assert!(matches!(err, ArrError::Unsupported { .. }), "{err:?}");
+
+    // No TVDB id anywhere and two same-named shows without years: don't guess.
+    Mock::given(method("GET"))
+        .and(path("/api/v3/series/lookup"))
+        .and(query_param("term", "Echo"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"title": "Echo", "tvdbId": 1},
+            {"title": "Echo", "tvdbId": 2}
+        ])))
+        .mount(&sonarr)
+        .await;
+    let mut echo = discovered(MediaKind::Series, 1500, "Echo");
+    echo.year = None;
+    let err = deck.discover_lookup("sonarr", &echo).await.unwrap_err();
+    assert!(matches!(err, ArrError::NotFound { .. }), "{err:?}");
+}

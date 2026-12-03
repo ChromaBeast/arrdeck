@@ -225,6 +225,21 @@ pub async fn request_media(item: DiscoverItem) -> Result<(), ApiError> {
     Ok(run(async move { DECK.request_media(&item).await }).await?)
 }
 
+// -- Discover ---------------------------------------------------------------
+
+/// Themed rows of titles to browse, each marked with where it already is.
+pub async fn discover_home() -> DiscoverResponse {
+    run(DECK.discover_home()).await
+}
+
+/// The Sonarr / Radarr lookup result for a discovered title; add it with [`add`].
+pub async fn discover_lookup(
+    service_id: String,
+    title: DiscoverTitle,
+) -> Result<SearchResult, ApiError> {
+    Ok(run(async move { DECK.discover_lookup(&service_id, &title).await }).await?)
+}
+
 // -- Activity ---------------------------------------------------------------
 
 /// Grabs, imports and failures after `since` (Unix seconds), oldest first.

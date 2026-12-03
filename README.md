@@ -10,6 +10,7 @@ All the logic lives in one Rust core. A single Flutter app (`apps/flutter`) runs
 - **Library**: every series, movie and artist across all *arr instances, with completion and size.
 - **Queue**: one list for every download. Torrents and NZBs are matched to the *arr that grabbed them, so rows show "Severance · S02E03" instead of the release name. You can pause, resume, remove, or remove and blocklist.
 - **Calendar**: upcoming episodes, movie releases (cinema, digital, physical) and albums.
+- **Discover**: browse trending, popular, upcoming and genre rows of movies and shows, with titles you already have or are downloading marked. Send one to Sonarr or Radarr (monitored, searching straight away), or request it in Jellyseerr if that's all you use. With Jellyseerr / Overseerr you get trending, popular, upcoming and genre rows for movies and shows; with only Radarr you get its own Discover lists (trending, popular, recommended and your import lists, movies only). Either way no extra API key is needed.
 - **Search and add**: look up new titles and add them with a quality profile, root folder and "search now". Interactive search lets you pick a specific release.
 - **Jellyfin**: play movies and episodes in the app, and remote-control other sessions.
 - **Indexers (Prowlarr)**: every indexer with its health and stats, switch indexers on and off, test them all, and run a manual search across them.

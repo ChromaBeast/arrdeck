@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1287206573;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 515540611;
 
 // Section: executor
 
@@ -401,6 +401,79 @@ fn wire__crate__api__arr__discover_impl(
                 transform_result_sse::<_, crate::api::arr::ApiError>(
                     (move || async move {
                         let output_ok = crate::api::arr::discover(api_service_id, api_term).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__arr__discover_home_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "discover_home",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let output_ok = Ok::<_, ()>(crate::api::arr::discover_home().await)?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__arr__discover_lookup_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "discover_lookup",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_service_id = <String>::sse_decode(&mut deserializer);
+            let api_title = <crate::api::models::DiscoverTitle>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::arr::ApiError>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::arr::discover_lookup(api_service_id, api_title).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1595,6 +1668,32 @@ const _: fn() = || {
         let _: crate::api::models::Availability = DiscoverItem.availability;
     }
     {
+        let DiscoverResponse = None::<crate::api::models::DiscoverResponse>.unwrap();
+        let _: Vec<crate::api::models::DiscoverRow> = DiscoverResponse.rows;
+        let _: Vec<crate::api::models::ServiceFailure> = DiscoverResponse.errors;
+    }
+    {
+        let DiscoverRow = None::<crate::api::models::DiscoverRow>.unwrap();
+        let _: String = DiscoverRow.id;
+        let _: String = DiscoverRow.title;
+        let _: Vec<crate::api::models::DiscoverTitle> = DiscoverRow.items;
+    }
+    {
+        let DiscoverTitle = None::<crate::api::models::DiscoverTitle>.unwrap();
+        let _: crate::api::models::MediaKind = DiscoverTitle.kind;
+        let _: i64 = DiscoverTitle.tmdb_id;
+        let _: Option<i64> = DiscoverTitle.tvdb_id;
+        let _: String = DiscoverTitle.title;
+        let _: Option<i32> = DiscoverTitle.year;
+        let _: Option<String> = DiscoverTitle.overview;
+        let _: Option<String> = DiscoverTitle.poster_url;
+        let _: Option<String> = DiscoverTitle.backdrop_url;
+        let _: Option<f64> = DiscoverTitle.rating;
+        let _: crate::api::models::DiscoverState = DiscoverTitle.state;
+        let _: Option<String> = DiscoverTitle.library_id;
+        let _: Option<String> = DiscoverTitle.seerr_id;
+    }
+    {
         let DownloaderLink = None::<crate::api::models::DownloaderLink>.unwrap();
         let _: String = DownloaderLink.service_id;
         let _: String = DownloaderLink.native_id;
@@ -2174,6 +2273,79 @@ impl SseDecode for crate::api::models::DiscoverItem {
     }
 }
 
+impl SseDecode for crate::api::models::DiscoverResponse {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_rows = <Vec<crate::api::models::DiscoverRow>>::sse_decode(deserializer);
+        let mut var_errors = <Vec<crate::api::models::ServiceFailure>>::sse_decode(deserializer);
+        return crate::api::models::DiscoverResponse {
+            rows: var_rows,
+            errors: var_errors,
+        };
+    }
+}
+
+impl SseDecode for crate::api::models::DiscoverRow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_items = <Vec<crate::api::models::DiscoverTitle>>::sse_decode(deserializer);
+        return crate::api::models::DiscoverRow {
+            id: var_id,
+            title: var_title,
+            items: var_items,
+        };
+    }
+}
+
+impl SseDecode for crate::api::models::DiscoverState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::models::DiscoverState::Missing,
+            1 => crate::api::models::DiscoverState::Requested,
+            2 => crate::api::models::DiscoverState::Wanted,
+            3 => crate::api::models::DiscoverState::Downloading,
+            4 => crate::api::models::DiscoverState::Available,
+            _ => unreachable!("Invalid variant for DiscoverState: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::models::DiscoverTitle {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::models::MediaKind>::sse_decode(deserializer);
+        let mut var_tmdbId = <i64>::sse_decode(deserializer);
+        let mut var_tvdbId = <Option<i64>>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_year = <Option<i32>>::sse_decode(deserializer);
+        let mut var_overview = <Option<String>>::sse_decode(deserializer);
+        let mut var_posterUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_backdropUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_rating = <Option<f64>>::sse_decode(deserializer);
+        let mut var_state = <crate::api::models::DiscoverState>::sse_decode(deserializer);
+        let mut var_libraryId = <Option<String>>::sse_decode(deserializer);
+        let mut var_seerrId = <Option<String>>::sse_decode(deserializer);
+        return crate::api::models::DiscoverTitle {
+            kind: var_kind,
+            tmdb_id: var_tmdbId,
+            tvdb_id: var_tvdbId,
+            title: var_title,
+            year: var_year,
+            overview: var_overview,
+            poster_url: var_posterUrl,
+            backdrop_url: var_backdropUrl,
+            rating: var_rating,
+            state: var_state,
+            library_id: var_libraryId,
+            seerr_id: var_seerrId,
+        };
+    }
+}
+
 impl SseDecode for crate::api::models::DownloaderLink {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2427,6 +2599,32 @@ impl SseDecode for Vec<crate::api::models::DiscoverItem> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::models::DiscoverItem>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::models::DiscoverRow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::models::DiscoverRow>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::models::DiscoverTitle> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::models::DiscoverTitle>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -2864,6 +3062,17 @@ impl SseDecode for Option<crate::api::models::DownloaderLink> {
             return Some(<crate::api::models::DownloaderLink>::sse_decode(
                 deserializer,
             ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -3507,35 +3716,37 @@ fn pde_ffi_dispatcher_primary_impl(
         8 => wire__crate__api__arr__decline_request_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__arr__delete_request_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__arr__discover_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__arr__episodes_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__arr__grab_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__arr__indexer_search_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__arr__indexers_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__arr__init_app_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__arr__item_tracks_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__arr__jellyfin_title_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__arr__library_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__arr__next_episode_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__arr__pause_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__arr__play_item_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__arr__playback_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__arr__queue_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__arr__releases_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__arr__remote_control_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__arr__remove_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__arr__report_playback_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__arr__request_media_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__arr__requests_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__arr__resume_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__arr__retry_import_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__arr__search_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__arr__search_missing_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__arr__set_favorite_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__arr__set_indexer_enabled_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__arr__set_played_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__arr__set_services_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__arr__test_connection_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__arr__test_indexers_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__arr__discover_home_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__arr__discover_lookup_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__arr__episodes_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__arr__grab_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__arr__indexer_search_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__arr__indexers_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__arr__init_app_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__arr__item_tracks_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__arr__jellyfin_title_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__arr__library_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__arr__next_episode_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__arr__pause_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__arr__play_item_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__arr__playback_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__arr__queue_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__arr__releases_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__arr__remote_control_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__arr__remove_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__arr__report_playback_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__arr__request_media_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__arr__requests_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__arr__resume_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__arr__retry_import_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__arr__search_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__arr__search_missing_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__arr__set_favorite_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__arr__set_indexer_enabled_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__arr__set_played_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__arr__set_services_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__arr__test_connection_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__arr__test_indexers_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3873,6 +4084,104 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::DiscoverIt
     for crate::api::models::DiscoverItem
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::models::DiscoverItem> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::DiscoverResponse> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.rows.into_into_dart().into_dart(),
+            self.0.errors.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::models::DiscoverResponse>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::DiscoverResponse>>
+    for crate::api::models::DiscoverResponse
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::models::DiscoverResponse> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::DiscoverRow> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.items.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::models::DiscoverRow>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::DiscoverRow>>
+    for crate::api::models::DiscoverRow
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::models::DiscoverRow> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::DiscoverState> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::models::DiscoverState::Missing => 0.into_dart(),
+            crate::api::models::DiscoverState::Requested => 1.into_dart(),
+            crate::api::models::DiscoverState::Wanted => 2.into_dart(),
+            crate::api::models::DiscoverState::Downloading => 3.into_dart(),
+            crate::api::models::DiscoverState::Available => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::models::DiscoverState>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::DiscoverState>>
+    for crate::api::models::DiscoverState
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::models::DiscoverState> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::DiscoverTitle> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.kind.into_into_dart().into_dart(),
+            self.0.tmdb_id.into_into_dart().into_dart(),
+            self.0.tvdb_id.into_into_dart().into_dart(),
+            self.0.title.into_into_dart().into_dart(),
+            self.0.year.into_into_dart().into_dart(),
+            self.0.overview.into_into_dart().into_dart(),
+            self.0.poster_url.into_into_dart().into_dart(),
+            self.0.backdrop_url.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
+            self.0.state.into_into_dart().into_dart(),
+            self.0.library_id.into_into_dart().into_dart(),
+            self.0.seerr_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::models::DiscoverTitle>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::DiscoverTitle>>
+    for crate::api::models::DiscoverTitle
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::models::DiscoverTitle> {
         self.into()
     }
 }
@@ -5044,6 +5353,60 @@ impl SseEncode for crate::api::models::DiscoverItem {
     }
 }
 
+impl SseEncode for crate::api::models::DiscoverResponse {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::api::models::DiscoverRow>>::sse_encode(self.rows, serializer);
+        <Vec<crate::api::models::ServiceFailure>>::sse_encode(self.errors, serializer);
+    }
+}
+
+impl SseEncode for crate::api::models::DiscoverRow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <Vec<crate::api::models::DiscoverTitle>>::sse_encode(self.items, serializer);
+    }
+}
+
+impl SseEncode for crate::api::models::DiscoverState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::models::DiscoverState::Missing => 0,
+                crate::api::models::DiscoverState::Requested => 1,
+                crate::api::models::DiscoverState::Wanted => 2,
+                crate::api::models::DiscoverState::Downloading => 3,
+                crate::api::models::DiscoverState::Available => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::models::DiscoverTitle {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::models::MediaKind>::sse_encode(self.kind, serializer);
+        <i64>::sse_encode(self.tmdb_id, serializer);
+        <Option<i64>>::sse_encode(self.tvdb_id, serializer);
+        <String>::sse_encode(self.title, serializer);
+        <Option<i32>>::sse_encode(self.year, serializer);
+        <Option<String>>::sse_encode(self.overview, serializer);
+        <Option<String>>::sse_encode(self.poster_url, serializer);
+        <Option<String>>::sse_encode(self.backdrop_url, serializer);
+        <Option<f64>>::sse_encode(self.rating, serializer);
+        <crate::api::models::DiscoverState>::sse_encode(self.state, serializer);
+        <Option<String>>::sse_encode(self.library_id, serializer);
+        <Option<String>>::sse_encode(self.seerr_id, serializer);
+    }
+}
+
 impl SseEncode for crate::api::models::DownloaderLink {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5213,6 +5576,26 @@ impl SseEncode for Vec<crate::api::models::DiscoverItem> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::models::DiscoverItem>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::models::DiscoverRow> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::models::DiscoverRow>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::models::DiscoverTitle> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::models::DiscoverTitle>::sse_encode(item, serializer);
         }
     }
 }
@@ -5535,6 +5918,16 @@ impl SseEncode for Option<crate::api::models::DownloaderLink> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::models::DownloaderLink>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
         }
     }
 }

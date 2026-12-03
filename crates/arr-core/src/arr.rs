@@ -55,6 +55,14 @@ pub(crate) struct ArrClient {
     api_key: String,
 }
 
+/// One series / movie an *arr already has, by its remote ids.
+pub(crate) struct Owned {
+    pub native_id: i64,
+    pub tmdb_id: Option<i64>,
+    pub tvdb_id: Option<i64>,
+    pub has_files: bool,
+}
+
 /// A queue row plus the download-client id used to match it to qBittorrent / SABnzbd.
 pub(crate) struct ArrQueueRecord {
     pub item: QueueItem,
@@ -514,30 +522,147 @@ impl ArrClient {
             .await?;
         Ok(array_of(&v)
             .iter()
+            .filter_map(|x| self.search_result(x))
+            .collect())
+    }
+
+    fn search_result(&self, x: &Value) -> Option<SearchResult> {
+        let title = match self.flavor {
+            Flavor::Lidarr => str_of(x, "artistName"),
+            _ => str_of(x, "title"),
+        }?;
+        let remote_id = match self.flavor {
+            Flavor::Sonarr => int(x, "tvdbId").map(|i| i.to_string()),
+            Flavor::Radarr => int(x, "tmdbId").map(|i| i.to_string()),
+            Flavor::Lidarr => str_of(x, "foreignArtistId"),
+        }
+        .unwrap_or_default();
+        Some(SearchResult {
+            service_id: self.id.clone(),
+            kind: self.flavor.media_kind(),
+            title,
+            year: int(x, "year").filter(|y| *y > 0).map(|y| y as i32),
+            overview: str_of(x, "overview"),
+            poster_url: self.image(x, &["poster", "cover"]),
+            remote_id,
+            already_added: int(x, "id").is_some_and(|id| id > 0),
+            payload: x.to_string(),
+        })
+    }
+
+    /// Radarr's lookup of one movie by TMDB id, ready for [`ArrClient::add`].
+    pub async fn lookup_movie(&self, tmdb_id: i64) -> Result<Option<SearchResult>, ArrError> {
+        let rb = self
+            .req(Method::GET, "/movie/lookup/tmdb")
+            .query(&[("tmdbId", tmdb_id.to_string())]);
+        let v = self.http.json(rb).await?;
+        Ok(self.search_result(&v))
+    }
+
+    // -- Discover -----------------------------------------------------------
+
+    /// Every series / movie in this *arr by TMDB and TVDB id, to mark titles the user already has.
+    pub async fn owned(&self) -> Result<Vec<Owned>, ArrError> {
+        let path = format!("/{}", self.flavor.resource());
+        let v = self.http.json(self.req(Method::GET, &path)).await?;
+        let list = v
+            .as_array()
+            .ok_or_else(|| self.http.parse_err("expected a list"))?;
+        Ok(list
+            .iter()
             .filter_map(|x| {
-                let title = match self.flavor {
-                    Flavor::Lidarr => str_of(x, "artistName"),
-                    _ => str_of(x, "title"),
-                }?;
-                let remote_id = match self.flavor {
-                    Flavor::Sonarr => int(x, "tvdbId").map(|i| i.to_string()),
-                    Flavor::Radarr => int(x, "tmdbId").map(|i| i.to_string()),
-                    Flavor::Lidarr => str_of(x, "foreignArtistId"),
-                }
-                .unwrap_or_default();
-                Some(SearchResult {
-                    service_id: self.id.clone(),
-                    kind: self.flavor.media_kind(),
-                    title,
-                    year: int(x, "year").filter(|y| *y > 0).map(|y| y as i32),
-                    overview: str_of(x, "overview"),
-                    poster_url: self.image(x, &["poster", "cover"]),
-                    remote_id,
-                    already_added: int(x, "id").is_some_and(|id| id > 0),
-                    payload: x.to_string(),
+                let stats = x.get("statistics");
+                Some(Owned {
+                    native_id: int(x, "id")?,
+                    tmdb_id: int(x, "tmdbId").filter(|id| *id > 0),
+                    tvdb_id: int(x, "tvdbId").filter(|id| *id > 0),
+                    has_files: match self.flavor {
+                        Flavor::Radarr => boolean(x, "hasFile").unwrap_or(false),
+                        Flavor::Sonarr => {
+                            stats.and_then(|s| uint(s, "episodeFileCount")).unwrap_or(0) > 0
+                        }
+                        Flavor::Lidarr => {
+                            stats.and_then(|s| uint(s, "trackFileCount")).unwrap_or(0) > 0
+                        }
+                    },
                 })
             })
             .collect())
+    }
+
+    /// Radarr's own Discover lists: TMDB trending and popular (Radarr 5+), recommendations
+    /// from the user's library, and the user's import lists. No key beyond Radarr's.
+    pub async fn discover_rows(&self) -> Result<Vec<DiscoverRow>, ArrError> {
+        if self.flavor != Flavor::Radarr {
+            return Ok(Vec::new());
+        }
+        let rb = self.req(Method::GET, "/importlist/movie").query(&[
+            ("includeRecommendations", "true"),
+            ("includeTrending", "true"),
+            ("includePopular", "true"),
+        ]);
+        let v = self.http.json(rb).await?;
+        let mut rows: Vec<DiscoverRow> = [
+            ("radarr-trending", "Trending movies"),
+            ("radarr-popular", "Popular movies"),
+            ("radarr-recommended", "Recommended for you"),
+            ("radarr-lists", "From your lists"),
+        ]
+        .iter()
+        .map(|(id, title)| DiscoverRow {
+            id: (*id).to_string(),
+            title: (*title).to_string(),
+            items: Vec::new(),
+        })
+        .collect();
+        for x in array_of(&v) {
+            if boolean(x, "isExcluded").unwrap_or(false) {
+                continue;
+            }
+            let Some(title) = self.discover_title(x) else {
+                continue;
+            };
+            let flags = [
+                boolean(x, "isTrending").unwrap_or(false),
+                boolean(x, "isPopular").unwrap_or(false),
+                boolean(x, "isRecommendation").unwrap_or(false),
+            ];
+            let from_list = !flags.contains(&true);
+            for (row, on) in rows.iter_mut().zip(flags.into_iter().chain([from_list])) {
+                if on && row.items.len() < 40 {
+                    row.items.push(title.clone());
+                }
+            }
+        }
+        rows.retain(|r| !r.items.is_empty());
+        Ok(rows)
+    }
+
+    fn discover_title(&self, x: &Value) -> Option<DiscoverTitle> {
+        let ratings = x.get("ratings");
+        Some(DiscoverTitle {
+            kind: MediaKind::Movie,
+            tmdb_id: int(x, "tmdbId").filter(|id| *id > 0)?,
+            tvdb_id: None,
+            title: str_of(x, "title")?,
+            year: int(x, "year").filter(|y| *y > 0).map(|y| y as i32),
+            overview: str_of(x, "overview"),
+            poster_url: str_of(x, "remotePoster").or_else(|| self.image(x, &["poster"])),
+            backdrop_url: self.image(x, &["fanart"]),
+            // Radarr 5 nests scores per source; older versions have one TMDB score.
+            rating: ratings
+                .and_then(|r| r.get("tmdb"))
+                .and_then(|t| num(t, "value"))
+                .or_else(|| ratings.and_then(|r| num(r, "value")))
+                .filter(|r| *r > 0.0),
+            state: if boolean(x, "isExisting").unwrap_or(false) {
+                DiscoverState::Wanted
+            } else {
+                DiscoverState::Missing
+            },
+            library_id: None,
+            seerr_id: None,
+        })
     }
 
     pub async fn add_context(&self) -> Result<AddContext, ArrError> {

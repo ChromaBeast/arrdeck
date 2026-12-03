@@ -785,6 +785,65 @@ pub struct DiscoverItem {
 }
 
 // ---------------------------------------------------------------------------
+// Discover (browse titles the user doesn't have yet)
+// ---------------------------------------------------------------------------
+
+/// Where a discovered title already is in the user's stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum DiscoverState {
+    /// Not in Sonarr / Radarr and nobody has requested it.
+    Missing,
+    /// Requested in Jellyseerr, not (yet) in a connected Sonarr / Radarr.
+    Requested,
+    /// In Sonarr / Radarr with nothing on disk and nothing downloading.
+    Wanted,
+    /// In the Sonarr / Radarr download queue.
+    Downloading,
+    /// On disk, all or some of it.
+    Available,
+}
+
+/// A movie or show to browse, with where it already is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct DiscoverTitle {
+    /// Series or Movie.
+    pub kind: MediaKind,
+    pub tmdb_id: i64,
+    pub tvdb_id: Option<i64>,
+    pub title: String,
+    pub year: Option<i32>,
+    pub overview: Option<String>,
+    pub poster_url: Option<String>,
+    pub backdrop_url: Option<String>,
+    /// TMDB user score out of 10.
+    pub rating: Option<f64>,
+    pub state: DiscoverState,
+    /// The [`MediaItem::id`] when it's already in Sonarr / Radarr.
+    pub library_id: Option<String>,
+    /// The Jellyseerr server that listed it, which can also take a request for it.
+    pub seerr_id: Option<String>,
+}
+
+/// One themed row ("Trending now", "Popular movies", ...).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct DiscoverRow {
+    pub id: String,
+    pub title: String,
+    pub items: Vec<DiscoverTitle>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct DiscoverResponse {
+    pub rows: Vec<DiscoverRow>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+// ---------------------------------------------------------------------------
 // Activity (for grab / import notifications)
 // ---------------------------------------------------------------------------
 
