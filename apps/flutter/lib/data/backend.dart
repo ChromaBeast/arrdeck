@@ -73,6 +73,10 @@ abstract class Backend {
   Future<List<DiscoverItem>> discover(String serviceId, String term);
   Future<void> requestMedia(DiscoverItem item);
 
+  // Discover
+  Future<DiscoverResponse> discoverHome();
+  Future<SearchResult> discoverLookup(String serviceId, DiscoverTitle title);
+
   /// Grabs, imports and failures after [since], oldest first.
   Future<ActivityResponse> activity(DateTime since);
 }
@@ -205,6 +209,12 @@ class RustBackend implements Backend {
       api.discover(serviceId: serviceId, term: term);
   @override
   Future<void> requestMedia(DiscoverItem item) => api.requestMedia(item: item);
+
+  @override
+  Future<DiscoverResponse> discoverHome() => api.discoverHome();
+  @override
+  Future<SearchResult> discoverLookup(String serviceId, DiscoverTitle title) =>
+      api.discoverLookup(serviceId: serviceId, title: title);
 
   @override
   Future<ActivityResponse> activity(DateTime since) =>

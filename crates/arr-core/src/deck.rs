@@ -1,7 +1,7 @@
 //! [`ArrDeck`]: the one object every app talks to.
 
 use crate::{
-    arr::{ArrClient, ArrQueueRecord, Flavor},
+    arr::{ArrClient, ArrQueueRecord, Flavor, Owned},
     error::ArrError,
     jellyfin::JellyfinClient,
     json::now,
@@ -12,7 +12,11 @@ use crate::{
     seerr::SeerrClient,
 };
 use futures::future::join_all;
-use std::{cmp::Ordering, collections::HashSet, sync::RwLock};
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+    sync::RwLock,
+};
 
 #[derive(Clone)]
 enum Service {
@@ -746,6 +750,134 @@ impl ArrDeck {
             .await
     }
 
+    // -- Discover -----------------------------------------------------------
+
+    /// Rows of movies and shows to browse, each marked with where it already is.
+    ///
+    /// Rows come from the first Jellyseerr that answers (its TMDB-backed discover
+    /// endpoints), or else from Radarr's own Discover lists. Every Sonarr / Radarr
+    /// library and queue is checked so titles the user has, or is downloading,
+    /// aren't offered again.
+    pub async fn discover_home(&self) -> DiscoverResponse {
+        let seerrs = self.seerrs();
+        let arrs: Vec<ArrClient> = self
+            .arrs(None)
+            .into_iter()
+            .filter(|a| a.flavor != Flavor::Lidarr)
+            .collect();
+
+        let seerr_rows = async {
+            let mut errors = Vec::new();
+            for s in &seerrs {
+                match s.discover_rows().await {
+                    Ok(rows) if !rows.is_empty() => return (rows, errors),
+                    Ok(_) => {}
+                    Err(e) => errors.push(failure(&s.id, &s.name, e)),
+                }
+            }
+            (Vec::new(), errors)
+        };
+        let ((mut rows, mut errors), owned, queues) = futures::join!(
+            seerr_rows,
+            join_all(arrs.iter().map(|a| a.owned())),
+            join_all(arrs.iter().map(|a| a.queue())),
+        );
+
+        if rows.is_empty() {
+            for a in arrs.iter().filter(|a| a.flavor == Flavor::Radarr) {
+                match a.discover_rows().await {
+                    Ok(r) if !r.is_empty() => {
+                        rows = r;
+                        break;
+                    }
+                    Ok(_) => {}
+                    Err(e) => errors.push(failure(&a.id, &a.name, e)),
+                }
+            }
+        }
+
+        let mut holdings = Holdings::default();
+        for ((a, owned), queue) in arrs.iter().zip(owned).zip(queues) {
+            let downloading: HashSet<i64> = match queue {
+                Ok(records) => records
+                    .iter()
+                    .filter_map(|r| r.item.arr_link.as_ref()?.media_id)
+                    .collect(),
+                Err(e) => {
+                    errors.push(failure(&a.id, &a.name, e));
+                    HashSet::new()
+                }
+            };
+            match owned {
+                Ok(list) => holdings.add(a, &list, &downloading),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        for row in &mut rows {
+            for t in &mut row.items {
+                holdings.mark(t);
+            }
+        }
+        let mut seen = HashSet::new();
+        errors.retain(|e| seen.insert(e.service_id.clone()));
+        DiscoverResponse { rows, errors }
+    }
+
+    /// The Sonarr / Radarr lookup result for a discovered title, to add with [`ArrDeck::add`]
+    /// (which also sets monitoring and starts the search).
+    pub async fn discover_lookup(
+        &self,
+        service_id: &str,
+        title: &DiscoverTitle,
+    ) -> Result<SearchResult, ArrError> {
+        let arr = self.find_arr(service_id)?;
+        if arr.flavor.media_kind() != title.kind {
+            return Err(ArrError::unsupported(format!(
+                "{} can't add {}",
+                arr.name,
+                if title.kind == MediaKind::Movie {
+                    "movies"
+                } else {
+                    "TV shows"
+                }
+            )));
+        }
+        let not_found = || ArrError::NotFound {
+            message: format!("{} couldn't find {}", arr.name, title.title),
+        };
+        if arr.flavor == Flavor::Radarr {
+            return arr.lookup_movie(title.tmdb_id).await?.ok_or_else(not_found);
+        }
+        // Sonarr looks shows up by TVDB id; Jellyseerr knows it when the listing didn't.
+        let mut tvdb = title.tvdb_id;
+        if tvdb.is_none() {
+            if let Some(seerr) = title
+                .seerr_id
+                .as_deref()
+                .and_then(|id| self.find_seerr(id).ok())
+            {
+                tvdb = seerr.tvdb_id(title.tmdb_id).await.ok().flatten();
+            }
+        }
+        if let Some(id) = tvdb {
+            if let Some(r) = arr.lookup(&format!("tvdb:{id}")).await?.into_iter().next() {
+                return Ok(r);
+            }
+        }
+        // Last resort: a title search, matched on TMDB id or exact title and year.
+        let found = arr.lookup(&title.title).await?;
+        found
+            .into_iter()
+            .find(|r| {
+                let tmdb = serde_json::from_str::<serde_json::Value>(&r.payload)
+                    .ok()
+                    .and_then(|p| p.get("tmdbId").and_then(|v| v.as_i64()));
+                tmdb == Some(title.tmdb_id)
+                    || (r.title.eq_ignore_ascii_case(&title.title) && r.year == title.year)
+            })
+            .ok_or_else(not_found)
+    }
+
     // -- Activity -----------------------------------------------------------
 
     /// Grabs, imports and failed downloads in every *arr after `since` (Unix seconds), oldest first.
@@ -811,6 +943,68 @@ impl ArrDeck {
             now_playing,
             stats,
             errors,
+        }
+    }
+}
+
+/// What the user already has, keyed by remote id, for marking discovered titles.
+#[derive(Default)]
+struct Holdings {
+    movies: HashMap<i64, Held>,
+    series_tmdb: HashMap<i64, Held>,
+    series_tvdb: HashMap<i64, Held>,
+}
+
+#[derive(Clone)]
+struct Held {
+    library_id: String,
+    state: DiscoverState,
+}
+
+impl Holdings {
+    fn add(&mut self, arr: &ArrClient, owned: &[Owned], downloading: &HashSet<i64>) {
+        for o in owned {
+            let held = Held {
+                library_id: format!("{}:{}", arr.id, o.native_id),
+                state: if downloading.contains(&o.native_id) {
+                    DiscoverState::Downloading
+                } else if o.has_files {
+                    DiscoverState::Available
+                } else {
+                    DiscoverState::Wanted
+                },
+            };
+            let (by_tmdb, by_tvdb) = match arr.flavor {
+                Flavor::Radarr => (&mut self.movies, None),
+                Flavor::Sonarr => (&mut self.series_tmdb, Some(&mut self.series_tvdb)),
+                Flavor::Lidarr => continue,
+            };
+            if let Some(id) = o.tmdb_id {
+                by_tmdb.entry(id).or_insert_with(|| held.clone());
+            }
+            if let (Some(map), Some(id)) = (by_tvdb, o.tvdb_id) {
+                map.entry(id).or_insert(held);
+            }
+        }
+    }
+
+    /// Sets the title's state from Sonarr / Radarr. Titles they don't have keep the
+    /// state their listing gave (requested in Jellyseerr, on the media server, ...).
+    fn mark(&self, t: &mut DiscoverTitle) {
+        let held = match t.kind {
+            MediaKind::Movie => self.movies.get(&t.tmdb_id),
+            MediaKind::Series => t
+                .tvdb_id
+                .and_then(|id| self.series_tvdb.get(&id))
+                .or_else(|| self.series_tmdb.get(&t.tmdb_id)),
+            MediaKind::Artist => None,
+        };
+        if let Some(h) = held {
+            t.library_id = Some(h.library_id.clone());
+            // Jellyseerr may know it's on the media server even when Sonarr has no files.
+            if !(h.state == DiscoverState::Wanted && t.state == DiscoverState::Available) {
+                t.state = h.state;
+            }
         }
     }
 }

@@ -218,6 +218,19 @@ Future<List<DiscoverItem>> discover({
 Future<void> requestMedia({required DiscoverItem item}) =>
     RustLib.instance.api.crateApiArrRequestMedia(item: item);
 
+/// Themed rows of titles to browse, each marked with where it already is.
+Future<DiscoverResponse> discoverHome() =>
+    RustLib.instance.api.crateApiArrDiscoverHome();
+
+/// The Sonarr / Radarr lookup result for a discovered title; add it with [`add`].
+Future<SearchResult> discoverLookup({
+  required String serviceId,
+  required DiscoverTitle title,
+}) => RustLib.instance.api.crateApiArrDiscoverLookup(
+  serviceId: serviceId,
+  title: title,
+);
+
 /// Grabs, imports and failures after `since` (Unix seconds), oldest first.
 Future<ActivityResponse> activity({required PlatformInt64 since}) =>
     RustLib.instance.api.crateApiArrActivity(since: since);

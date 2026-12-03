@@ -12,6 +12,7 @@ import '../ui/nav.dart';
 import '../ui/widgets.dart';
 import '../src/rust/api/models.dart';
 import 'calendar.dart';
+import 'discover.dart';
 import 'indexers.dart';
 import 'library.dart';
 import 'overview.dart';
@@ -25,13 +26,15 @@ const _tabs = [
   ('Queue', Icons.file_download_outlined),
   ('Library', Icons.library_books_outlined),
   ('Calendar', Icons.calendar_today_outlined),
+  ('Discover', Icons.explore_outlined),
 ];
 
 Widget _page(int i) => switch (i) {
   0 => const OverviewPage(),
   1 => const QueuePage(),
   2 => const LibraryPage(),
-  _ => const CalendarPage(),
+  3 => const CalendarPage(),
+  _ => const DiscoverHomePage(),
 };
 
 class Shell extends ConsumerWidget {
@@ -56,6 +59,8 @@ class Shell extends ConsumerWidget {
           ref.invalidate(libraryProvider(ref.read(libKindProvider)));
         case 3:
           ref.invalidate(calendarProvider);
+        case 4:
+          ref.invalidate(discoverProvider);
       }
     }
 

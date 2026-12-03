@@ -2,6 +2,7 @@ import 'package:arrdeck/data/demo.dart';
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/data/store.dart';
 import 'package:arrdeck/screens/detail.dart';
+import 'package:arrdeck/screens/discover.dart';
 import 'package:arrdeck/screens/indexers.dart';
 import 'package:arrdeck/screens/releases.dart';
 import 'package:arrdeck/screens/requests.dart';
@@ -596,5 +597,164 @@ void main() {
     expect(find.text('Add to Other Sonarr'), findsOneWidget);
     expect(find.text('Add to Home Sonarr'), findsNothing);
     await unmount(tester);
+  });
+
+  group('discover', () {
+    Future<void> openDiscover(WidgetTester tester) async {
+      ProviderScope.containerOf(appContext(tester))
+          .read(tabProvider.notifier)
+          .set(4);
+      await settle(tester);
+    }
+
+    Future<void> openPoster(WidgetTester tester, String title) async {
+      final tile = find.text(title).last;
+      await tester.ensureVisible(tile);
+      await settle(tester);
+      await tester.tap(tile);
+      await settle(tester);
+    }
+
+    testWidgets('browse rows from the tab bar and open a title', (
+      tester,
+    ) async {
+      await pumpApp(tester, phone);
+      await tester.tap(find.text('Discover'));
+      await settle(tester);
+      expect(find.byType(DiscoverHomePage), findsOneWidget);
+      expect(find.text('Trending now'), findsOneWidget);
+      // The hero is the first title the user doesn't have.
+      expect(
+        find.bySemanticsLabel(RegExp('^Featured: The Cartographer’s Daughter')),
+        findsOneWidget,
+      );
+      expect(find.text('More info'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Popular movies'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Popular movies'), findsOneWidget);
+
+      await openPoster(tester, 'Lowlight');
+      expect(find.byType(DiscoverTitlePage), findsOneWidget);
+      expect(find.text('2026 · TV show · 8.3 / 10'), findsOneWidget);
+      expect(
+        find.text(
+          'Night-shift paramedics in a coastal city where the power fails every evening at nine.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Download'), findsOneWidget);
+      expect(
+        find.text(
+          'Adds it to Sonarr, monitored, and starts searching for a release.',
+        ),
+        findsOneWidget,
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('sends a title to Radarr for download', (tester) async {
+      await pumpApp(tester, phone);
+      await openDiscover(tester);
+      await tester.scrollUntilVisible(
+        find.text('Kilnfire'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await openPoster(tester, 'Kilnfire');
+      await tester.tap(find.text('Download'));
+      await settle(tester);
+      expect(find.text('Add to Radarr'), findsOneWidget);
+      expect(find.text('HD 1080p'), findsOneWidget);
+      await tester.tap(find.text('Add movie'));
+      await settle(tester);
+      expect(find.text('Added Kilnfire to Radarr'), findsOneWidget);
+      expect(find.text('Added, waiting for a release'), findsWidgets);
+      expect(find.text('Download'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+
+      // Back on Discover, the refreshed rows mark it too.
+      await tester.tap(find.text('Discover').first);
+      await settle(tester);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'^Kilnfire, 2026, Added, waiting for a release$'),
+        ),
+        findsWidgets,
+      );
+      await unmount(tester);
+    });
+
+    testWidgets(
+      'titles already in the library or queue are not offered again',
+      (tester) async {
+        await pumpApp(tester, phone);
+        await openDiscover(tester);
+        expect(
+          find.bySemanticsLabel('Glasswork, 2025, Downloading'),
+          findsOneWidget,
+        );
+
+        await openPoster(tester, 'Saltmarsh');
+        expect(find.text('In your library'), findsWidgets);
+        expect(find.text('Download'), findsNothing);
+        expect(find.text('Request'), findsNothing);
+        await tester.tap(find.text('Open in library'));
+        await settle(tester);
+        expect(find.byType(DetailPage), findsOneWidget);
+        await unmount(tester);
+      },
+    );
+
+    testWidgets('requests in Jellyseerr when there is no Sonarr or Radarr', (
+      tester,
+    ) async {
+      final store = MemoryServiceStore()
+        ..items = const [
+          ServiceConfig(
+            id: 'seerr',
+            kind: ServiceKind.jellyseerr,
+            name: 'Jellyseerr',
+            baseUrl: 'https://media.example/seerr',
+            apiKey: 'key',
+          ),
+        ];
+      await pumpApp(tester, phone, demo: false, store: store);
+      await openDiscover(tester);
+      await openPoster(tester, 'Lowlight');
+      expect(find.text('Sends a request to Jellyseerr.'), findsOneWidget);
+      await tester.tap(find.text('Request'));
+      await settle(tester);
+      expect(find.text('Requested Lowlight'), findsOneWidget);
+      expect(find.text('Requested'), findsWidgets);
+      expect(find.text('Request'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await unmount(tester);
+    });
+
+    testWidgets('lays out on desktop with the sidebar', (tester) async {
+      await pumpApp(tester, desktop);
+      await tester.tap(find.text('Discover'));
+      await settle(tester);
+      expect(find.text('Trending now'), findsOneWidget);
+      await openPoster(tester, 'Glasswork');
+      expect(find.text('Downloading'), findsWidgets);
+      expect(find.text('Open in library'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('asks for a service when nothing can be browsed', (
+      tester,
+    ) async {
+      final store = MemoryServiceStore()..items = const [_sonarr];
+      await pumpApp(tester, phone, demo: false, store: store);
+      await openDiscover(tester);
+      expect(find.text('Nothing to browse yet'), findsOneWidget);
+      expect(find.text('Add a service'), findsOneWidget);
+      await unmount(tester);
+    });
   });
 }

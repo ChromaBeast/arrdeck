@@ -599,8 +599,12 @@ class DemoBackend implements Backend {
   );
 
   @override
-  Future<MediaItem> add(SearchResult result, AddRequest request) async =>
-      _m(result.title, result.kind, result.title, 0, 0, year: result.year);
+  Future<MediaItem> add(SearchResult result, AddRequest request) async {
+    if (result.payload.startsWith('discover:')) {
+      _discoverAdded.add(int.parse(result.payload.substring(9)));
+    }
+    return _m(result.title, result.kind, result.title, 0, 0, year: result.year);
+  }
 
   @override
   Future<List<Release>> releases(String serviceId, int targetId) async {
@@ -1433,18 +1437,277 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<void> requestMedia(DiscoverItem item) async => _requests.insert(
-    0,
-    _req(
-      30 + _requests.length,
-      item.kind,
-      item.title,
-      item.year ?? 0,
-      RequestStatus.approved,
-      Availability.processing,
-      'You',
+  Future<void> requestMedia(DiscoverItem item) async {
+    _discoverRequested.add(item.tmdbId);
+    _requests.insert(
       0,
-    ),
+      _req(
+        30 + _requests.length,
+        item.kind,
+        item.title,
+        item.year ?? 0,
+        RequestStatus.approved,
+        Availability.processing,
+        'You',
+        0,
+      ),
+    );
+  }
+
+  // -- Discover ---------------------------------------------------------------
+
+  final _discoverAdded = <int>{};
+  final _discoverRequested = <int>{};
+
+  /// Fictional titles: id, kind, title, year, rating, logline, library id.
+  static const _catalog =
+      <(int, MediaKind, String, int, double, String, String?)>[
+        (
+          9001,
+          MediaKind.movie,
+          'The Cartographer’s Daughter',
+          2026,
+          7.9,
+          'A mapmaker’s daughter follows her late father’s unfinished charts into a valley that no survey has ever recorded.',
+          null,
+        ),
+        (
+          9002,
+          MediaKind.series,
+          'Lowlight',
+          2026,
+          8.3,
+          'Night-shift paramedics in a coastal city where the power fails every evening at nine.',
+          null,
+        ),
+        (
+          9003,
+          MediaKind.movie,
+          'Glasswork',
+          2025,
+          7.1,
+          'A glassblower’s apprentice is asked to copy a piece that should not exist.',
+          'x:glass',
+        ),
+        (
+          9004,
+          MediaKind.series,
+          'Saltmarsh',
+          2021,
+          8.6,
+          'Two families share one tidal island and a hundred years of grudges.',
+          'x:salt',
+        ),
+        (
+          9005,
+          MediaKind.movie,
+          'Fieldnotes',
+          2026,
+          6.8,
+          'An ornithologist records a birdsong that seems to answer back.',
+          null,
+        ),
+        (
+          9006,
+          MediaKind.series,
+          'The Quiet Orbit',
+          2025,
+          7.7,
+          'The last crew of a decommissioned station refuses to come home.',
+          null,
+        ),
+        (
+          9007,
+          MediaKind.movie,
+          'Kilnfire',
+          2026,
+          7.4,
+          'A potter returns to her hometown the summer the old kiln is lit again.',
+          null,
+        ),
+        (
+          9008,
+          MediaKind.movie,
+          'Northbound Freight',
+          2025,
+          6.9,
+          'Three strangers ride a cargo train across a frozen plateau.',
+          null,
+        ),
+        (
+          9009,
+          MediaKind.series,
+          'Paper Moons',
+          2026,
+          7.2,
+          'A pop-up bookshop moves to a new town every month, and so does its secret.',
+          'x:paper',
+        ),
+        (
+          9010,
+          MediaKind.series,
+          'Common Ground',
+          2026,
+          7.0,
+          'A community garden becomes the centre of a small town election.',
+          null,
+        ),
+        (
+          9011,
+          MediaKind.movie,
+          'Second Tide',
+          2027,
+          0,
+          'A sequel nobody expected: the harbour pilot is back, and so is the storm.',
+          null,
+        ),
+        (
+          9012,
+          MediaKind.series,
+          'Static Bloom',
+          2027,
+          0,
+          'A radio host starts receiving calls from next week.',
+          null,
+        ),
+        (
+          9013,
+          MediaKind.movie,
+          'Overpass',
+          2026,
+          6.4,
+          'A heist planned on the one bridge in town that never has traffic.',
+          null,
+        ),
+        (
+          9014,
+          MediaKind.movie,
+          'Run the Ridge',
+          2025,
+          6.6,
+          'A mountain courier has one night to cross the border on foot.',
+          null,
+        ),
+        (
+          9015,
+          MediaKind.movie,
+          'Uncle Bram’s Wedding',
+          2026,
+          7.0,
+          'Every relative has a plan to stop the wedding. None of them work.',
+          null,
+        ),
+        (
+          9016,
+          MediaKind.movie,
+          'The Tidy Ones',
+          2025,
+          6.2,
+          'Two rival home organisers are booked for the same chaotic house.',
+          null,
+        ),
+        (
+          9017,
+          MediaKind.movie,
+          'Beneath the Chalk',
+          2026,
+          8.1,
+          'Divers map the flooded chalk mines under a sleepy market town.',
+          null,
+        ),
+        (
+          9018,
+          MediaKind.movie,
+          'Small Engines',
+          2025,
+          7.6,
+          'A year inside the last repair shop that will fix anything.',
+          null,
+        ),
+        (
+          9019,
+          MediaKind.series,
+          'Ferrous',
+          2026,
+          7.8,
+          'A detective in an iron-mining town where everyone owes the mine something.',
+          null,
+        ),
+        (
+          9020,
+          MediaKind.movie,
+          'Nightjar',
+          2024,
+          7.3,
+          'A night-time courier is followed by a bird that won’t leave.',
+          'x:night',
+        ),
+      ];
+
+  static const _rows = <(String, String, List<int>)>[
+    ('trending', 'Trending now', [9001, 9002, 9003, 9004, 9005, 9006, 9020]),
+    ('popular-movies', 'Popular movies', [9007, 9008, 9001, 9013, 9020, 9014]),
+    ('popular-series', 'Popular series', [9002, 9006, 9010, 9009, 9004, 9019]),
+    ('upcoming-movies', 'Upcoming movies', [9011, 9007, 9005]),
+    ('upcoming-series', 'Upcoming series', [9012, 9010, 9019]),
+    ('genre-movie-28', 'Action', [9014, 9013, 9008]),
+    ('genre-movie-35', 'Comedy', [9015, 9016, 9007]),
+    ('genre-movie-99', 'Documentaries', [9017, 9018]),
+  ];
+
+  DiscoverTitle _discoverTitle(int id) {
+    final (_, kind, title, year, rating, overview, libraryId) = _catalog
+        .firstWhere((c) => c.$1 == id);
+    final downloading = {'x:glass', 'x:paper', 'x:night'};
+    final state = libraryId != null
+        ? (downloading.contains(libraryId)
+              ? DiscoverState.downloading
+              : DiscoverState.available)
+        : _discoverAdded.contains(id)
+        ? DiscoverState.wanted
+        : _discoverRequested.contains(id) || id == 9008
+        ? DiscoverState.requested
+        : DiscoverState.missing;
+    return DiscoverTitle(
+      kind: kind,
+      tmdbId: id,
+      title: title,
+      year: year,
+      overview: overview,
+      rating: rating > 0 ? rating : null,
+      state: state,
+      libraryId: libraryId,
+      seerrId: 'seerr',
+    );
+  }
+
+  @override
+  Future<DiscoverResponse> discoverHome() async => DiscoverResponse(
+    rows: [
+      for (final (id, title, ids) in _rows)
+        DiscoverRow(
+          id: id,
+          title: title,
+          items: [for (final i in ids) _discoverTitle(i)],
+        ),
+    ],
+    errors: const [],
+  );
+
+  @override
+  Future<SearchResult> discoverLookup(
+    String serviceId,
+    DiscoverTitle title,
+  ) async => SearchResult(
+    serviceId: serviceId,
+    kind: title.kind,
+    title: title.title,
+    year: title.year,
+    overview: title.overview,
+    posterUrl: title.posterUrl,
+    remoteId: '${title.tmdbId}',
+    alreadyAdded: title.libraryId != null,
+    payload: 'discover:${title.tmdbId}',
   );
 
   // -- Activity ---------------------------------------------------------------

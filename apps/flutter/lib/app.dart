@@ -290,6 +290,7 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
         'queue': 1,
         'library': 2,
         'calendar': 3,
+        'discover': 4,
       }[screen];
       if (tab != null) return ref.read(tabProvider.notifier).set(tab);
       final lib = await ref.read(backendProvider).library(MediaKind.series);

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:arrdeck/data/providers.dart';
 import 'package:arrdeck/screens/detail.dart';
+import 'package:arrdeck/screens/discover.dart';
 import 'package:arrdeck/screens/indexers.dart';
 import 'package:arrdeck/screens/remote.dart';
 import 'package:arrdeck/screens/releases.dart';
@@ -32,11 +33,23 @@ void main() {
         'queue',
         'library',
         'calendar',
+        'discover',
       ].indexed) {
         container.read(tabProvider.notifier).set(i);
         await settle(tester);
         await shot(tester, '$label-$n');
       }
+      await unmount(tester);
+    }, skip: !enabled);
+
+    testWidgets('$label discover title', (tester) async {
+      await pumpApp(tester, size);
+      final container = ProviderScope.containerOf(appContext(tester));
+      container.read(tabProvider.notifier).set(4);
+      final rows = await container.read(discoverProvider.future);
+      openDiscoverTitle(appContext(tester), rows.rows.first.items.first);
+      await settle(tester);
+      await shot(tester, '$label-discover-title');
       await unmount(tester);
     }, skip: !enabled);
 

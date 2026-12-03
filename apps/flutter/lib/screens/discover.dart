@@ -1,0 +1,823 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/providers.dart';
+import '../src/rust/api/models.dart';
+import '../theme.dart';
+import '../ui/nav.dart';
+import '../ui/rows.dart';
+import '../ui/widgets.dart';
+import 'detail.dart';
+import 'requests.dart';
+import 'search.dart';
+import 'services.dart';
+
+/// Status line for a title the user already has, has asked for, or is downloading.
+(String, Color, IconData)? discoverStateLabel(DiscoverState s) => switch (s) {
+  DiscoverState.available => (
+    'In your library',
+    C.success,
+    Icons.check_circle_outline,
+  ),
+  DiscoverState.downloading => ('Downloading', C.accent, Icons.downloading),
+  DiscoverState.wanted => (
+    'Added, waiting for a release',
+    C.accent,
+    Icons.schedule,
+  ),
+  DiscoverState.requested => ('Requested', C.warning, Icons.inbox_outlined),
+  DiscoverState.missing => null,
+};
+
+ServiceKind _arrFor(MediaKind k) =>
+    k == MediaKind.series ? ServiceKind.sonarr : ServiceKind.radarr;
+
+/// Sonarr (shows) or Radarr (movies) servers a title can be added to directly.
+List<ServiceConfig> _arrTargets(List<ServiceConfig> services, MediaKind k) => [
+  for (final s in services)
+    if (s.kind == _arrFor(k)) s,
+];
+
+/// The Jellyseerr that listed [t], or any Jellyseerr.
+ServiceConfig? _seerrFor(List<ServiceConfig> services, DiscoverTitle t) {
+  final all = services.where((s) => s.kind == ServiceKind.jellyseerr);
+  return all.where((s) => s.id == t.seerrId).firstOrNull ?? all.firstOrNull;
+}
+
+String _kindLabel(MediaKind k) => k == MediaKind.movie ? 'Movie' : 'TV show';
+
+String _meta(DiscoverTitle t) => [
+  if (t.year != null) '${t.year}',
+  _kindLabel(t.kind),
+  if (t.rating != null) '${t.rating!.toStringAsFixed(1)} / 10',
+].join(' · ');
+
+/// Adds [t] to Sonarr / Radarr ([serviceId], or the first one) with the add sheet's
+/// profile and folder defaults, monitoring and search on. Without Sonarr / Radarr for
+/// its kind, requests it in Jellyseerr instead. Returns the title's new state, or null
+/// when nothing was sent.
+Future<DiscoverState?> sendForDownload(
+  BuildContext context,
+  WidgetRef ref,
+  DiscoverTitle t, {
+  String? serviceId,
+}) async {
+  final services = ref.read(servicesProvider).value ?? const <ServiceConfig>[];
+  final arrs = _arrTargets(services, t.kind);
+  final target =
+      arrs.where((s) => s.id == serviceId).firstOrNull ?? arrs.firstOrNull;
+  final backend = ref.read(backendProvider);
+  if (target != null) {
+    final SearchResult result;
+    try {
+      result = await backend.discoverLookup(target.id, t);
+    } catch (e) {
+      if (context.mounted) toast(context, errorText(e), error: true);
+      return null;
+    }
+    if (result.alreadyAdded) {
+      ref.invalidate(discoverProvider);
+      if (context.mounted) {
+        toast(context, '${t.title} is already in ${target.name}');
+      }
+      return DiscoverState.wanted;
+    }
+    if (!context.mounted) return null;
+    final added = await openOverlay<MediaItem>(
+      context,
+      (_) => AddSheet(result: result),
+    );
+    if (added == null) return null;
+    ref.invalidate(libraryProvider(added.kind));
+    ref.invalidate(discoverProvider);
+    if (context.mounted) toast(context, 'Added ${t.title} to ${target.name}');
+    return DiscoverState.wanted;
+  }
+  final seerr = _seerrFor(services, t);
+  if (seerr == null) return null;
+  try {
+    await backend.requestMedia(
+      DiscoverItem(
+        serviceId: seerr.id,
+        kind: t.kind,
+        tmdbId: t.tmdbId,
+        title: t.title,
+        year: t.year,
+        overview: t.overview,
+        posterUrl: t.posterUrl,
+        availability: Availability.unknown,
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) toast(context, errorText(e), error: true);
+    return null;
+  }
+  ref.invalidate(requestsProvider);
+  ref.invalidate(discoverProvider);
+  if (context.mounted) toast(context, 'Requested ${t.title}');
+  return DiscoverState.requested;
+}
+
+/// "Download" with Sonarr / Radarr, "Request" with only Jellyseerr.
+String? _actionLabel(List<ServiceConfig> services, DiscoverTitle t) =>
+    _arrTargets(services, t.kind).isNotEmpty
+    ? 'Download'
+    : _seerrFor(services, t) != null
+    ? 'Request'
+    : null;
+
+Future<void> _openInLibrary(
+  BuildContext context,
+  WidgetRef ref,
+  DiscoverTitle t,
+) async {
+  final id = t.libraryId;
+  if (id == null) return;
+  try {
+    final lib = await ref.read(libraryProvider(t.kind).future);
+    final item = lib.items.where((i) => i.id == id).firstOrNull;
+    if (!context.mounted) return;
+    if (item == null) {
+      toast(context, 'Couldn’t find ${t.title} in your library', error: true);
+      return;
+    }
+    openPage(context, DetailPage(item: item));
+  } catch (e) {
+    if (context.mounted) toast(context, errorText(e), error: true);
+  }
+}
+
+void openDiscoverTitle(BuildContext context, DiscoverTitle t) =>
+    openPage(context, DiscoverTitlePage(title: t));
+
+// ---------------------------------------------------------------------------
+// Home: hero plus themed rows
+// ---------------------------------------------------------------------------
+
+class DiscoverHomePage extends ConsumerWidget {
+  const DiscoverHomePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wide = isWide(context);
+    final pad = wide ? 32.0 : 16.0;
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final canBrowse = services.any(
+      (s) => s.kind == ServiceKind.jellyseerr || s.kind == ServiceKind.radarr,
+    );
+    final hasSeerr = services.any((s) => s.kind == ServiceKind.jellyseerr);
+    final res = ref.watch(discoverProvider);
+    final data = res.value;
+
+    Future<void> refresh() async {
+      ref.invalidate(discoverProvider);
+      await ref.read(discoverProvider.future);
+    }
+
+    final searchButton = Tooltip(
+      message: 'Search for a title',
+      child: Semantics(
+        button: true,
+        label: 'Search for a title',
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => hasSeerr
+              ? openPage(context, const DiscoverPage())
+              : openAddTitle(context, MediaKind.movie),
+          child: const Padding(
+            padding: EdgeInsets.all(8),
+            child: Icon(Icons.search, size: 22, color: C.accent),
+          ),
+        ),
+      ),
+    );
+
+    final children = <Widget>[
+      Padding(
+        padding: EdgeInsets.fromLTRB(pad, wide ? 28 : 16, pad, 16),
+        child: PageTitle(
+          'Discover',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (wide && canBrowse) RefreshIcon(onTap: refresh),
+              if (canBrowse) searchButton,
+            ],
+          ),
+        ),
+      ),
+    ];
+
+    if (!canBrowse) {
+      children.add(
+        CenterMessage(
+          'Nothing to browse yet',
+          body: 'Connect Jellyseerr, Overseerr or Radarr to see trending and popular titles.',
+          action: Btn(
+            'Add a service',
+            kind: BtnKind.primary,
+            compact: true,
+            onTap: () => openPage(context, const ServicesPage()),
+          ),
+        ),
+      );
+    } else if (data == null && res.hasError) {
+      children.add(
+        CenterMessage(
+          'Couldn’t load Discover',
+          body: errorText(res.error!),
+          action: Btn('Try again', compact: true, onTap: refresh),
+        ),
+      );
+    } else if (data == null) {
+      children.add(_Skeleton(pad: pad, wide: wide));
+    } else {
+      for (final e in data.errors) {
+        children.add(
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+            child: ProblemPanel(failure: e),
+          ),
+        );
+      }
+      final hero = _pickHero(data.rows);
+      if (hero == null) {
+        children.add(
+          const CenterMessage(
+            'Nothing to show right now',
+            body: 'Your servers didn’t return any titles. Pull to refresh.',
+          ),
+        );
+      } else {
+        children.add(
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: _Hero(title: hero, wide: wide),
+          ),
+        );
+        for (final row in data.rows) {
+          children.add(_PosterRow(row: row, pad: pad, wide: wide));
+        }
+      }
+    }
+
+    return Refreshable(
+      onRefresh: canBrowse ? refresh : null,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 32),
+        children: children,
+      ),
+    );
+  }
+}
+
+/// The first title the user doesn't have yet, preferring one with a backdrop.
+DiscoverTitle? _pickHero(List<DiscoverRow> rows) {
+  final all = [for (final r in rows) ...r.items];
+  bool fresh(DiscoverTitle t) => t.state == DiscoverState.missing;
+  return all.where((t) => fresh(t) && t.backdropUrl != null).firstOrNull ??
+      all.where(fresh).firstOrNull ??
+      all.firstOrNull;
+}
+
+class _Backdrop extends StatelessWidget {
+  const _Backdrop({required this.title});
+  final DiscoverTitle title;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = title.backdropUrl ?? title.posterUrl;
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [posterColor(title.title), C.surface],
+        ),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (url == null)
+          fallback
+        else
+          CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            placeholder: (_, _) => fallback,
+            errorWidget: (_, _, _) => fallback,
+            fadeInDuration: const Duration(milliseconds: 120),
+          ),
+        // Keeps the text readable over any image.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.25, 1],
+              colors: [Color(0x0017181A), Color(0xF217181A)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Hero extends ConsumerStatefulWidget {
+  const _Hero({required this.title, required this.wide});
+  final DiscoverTitle title;
+  final bool wide;
+  @override
+  ConsumerState<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends ConsumerState<_Hero> {
+  bool busy = false;
+
+  Future<void> _send() async {
+    final services =
+        ref.read(servicesProvider).value ?? const <ServiceConfig>[];
+    // With several servers to choose from, the title page has the picker.
+    if (_arrTargets(services, widget.title.kind).length > 1) {
+      openDiscoverTitle(context, widget.title);
+      return;
+    }
+    setState(() => busy = true);
+    await sendForDownload(context, ref, widget.title);
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.title;
+    final wide = widget.wide;
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final label = discoverStateLabel(t.state);
+    final action = t.state == DiscoverState.missing
+        ? _actionLabel(services, t)
+        : null;
+    final buttons = [
+      if (action != null)
+        Btn(
+          action,
+          kind: BtnKind.primary,
+          compact: !wide,
+          loading: busy,
+          onTap: _send,
+        ),
+      Btn(
+        'More info',
+        compact: !wide,
+        onTap: () => openDiscoverTitle(context, t),
+      ),
+    ];
+    return Semantics(
+      container: true,
+      label: 'Featured: ${t.title}',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 400,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Backdrop(title: t),
+              Positioned(
+                left: wide ? 32 : 16,
+                right: wide ? null : 16,
+                bottom: wide ? 32 : 16,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: wide ? 560 : double.infinity,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_meta(t), style: T.sec.copyWith(color: C.text)),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.title,
+                        style: wide ? T.title.copyWith(fontSize: 36) : T.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (t.overview != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          t.overview!,
+                          style: T.secText,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      if (label != null) ...[
+                        const SizedBox(height: 8),
+                        _StateLine(label: label),
+                      ],
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          for (final (i, b) in buttons.indexed) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            wide ? b : Expanded(child: b),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StateLine extends StatelessWidget {
+  const _StateLine({required this.label});
+  final (String, Color, IconData) label;
+
+  @override
+  Widget build(BuildContext context) {
+    final (text, color, icon) = label;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Flexible(child: StatusText(text, color, size: 14)),
+      ],
+    );
+  }
+}
+
+/// Lets mouse users drag rows sideways, as on touch screens.
+class _DragAnything extends ScrollBehavior {
+  const _DragAnything();
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+}
+
+class _PosterRow extends StatelessWidget {
+  const _PosterRow({required this.row, required this.pad, required this.wide});
+  final DiscoverRow row;
+  final double pad;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = wide ? 144.0 : 112.0;
+    return Column(
+      key: ValueKey('discover-row-${row.id}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, 24, pad, 8),
+          child: Semantics(
+            header: true,
+            child: Text(row.title, style: T.section),
+          ),
+        ),
+        SizedBox(
+          height: w * 1.5 + 44,
+          child: ScrollConfiguration(
+            behavior: const _DragAnything().copyWith(scrollbars: false),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              itemCount: row.items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => _PosterTile(title: row.items[i], width: w),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PosterTile extends StatelessWidget {
+  const _PosterTile({required this.title, required this.width});
+  final DiscoverTitle title;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = title;
+    final label = discoverStateLabel(t.state);
+    return Semantics(
+      button: true,
+      label: [t.title, if (t.year != null) '${t.year}', ?label?.$1].join(', '),
+      excludeSemantics: true,
+      child: SizedBox(
+        width: width,
+        child: Tappable(
+          onTap: () => openDiscoverTitle(context, t),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  Poster(url: t.posterUrl, seed: t.title, width: width),
+                  if (label != null)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Tooltip(
+                        message: label.$1,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: C.canvas.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(label.$3, size: 16, color: label.$2),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                t.title,
+                style: T.label.copyWith(fontSize: 13),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                [
+                  if (t.year != null) '${t.year}',
+                  _kindLabel(t.kind),
+                ].join(' · '),
+                style: T.meta,
+                maxLines: 1,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Skeleton extends StatelessWidget {
+  const _Skeleton({required this.pad, required this.wide});
+  final double pad;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = wide ? 144.0 : 112.0;
+    Widget box(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+    );
+    return Semantics(
+      label: 'Loading titles',
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: pad),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            box(double.infinity, 400),
+            for (var r = 0; r < 2; r++) ...[
+              const SizedBox(height: 24),
+              box(160, 22),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: w * 1.5,
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    maxWidth: double.infinity,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 8; i++) ...[
+                          box(w, w * 1.5),
+                          const SizedBox(width: 12),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Title page
+// ---------------------------------------------------------------------------
+
+class DiscoverTitlePage extends ConsumerStatefulWidget {
+  const DiscoverTitlePage({super.key, required this.title});
+  final DiscoverTitle title;
+  @override
+  ConsumerState<DiscoverTitlePage> createState() => _DiscoverTitlePageState();
+}
+
+class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
+  DiscoverState? state;
+  String? serverId;
+  bool busy = false;
+
+  Future<void> _send() async {
+    if (busy) return;
+    setState(() => busy = true);
+    final next = await sendForDownload(
+      context,
+      ref,
+      widget.title,
+      serviceId: serverId,
+    );
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      if (next != null) state = next;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.title;
+    final st = state ?? t.state;
+    final wide = isWide(context);
+    final pad = wide ? 32.0 : 16.0;
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    final arrs = _arrTargets(services, t.kind);
+    final target =
+        arrs.where((s) => s.id == serverId).firstOrNull ?? arrs.firstOrNull;
+    final seerr = _seerrFor(services, t);
+    final action = _actionLabel(services, t);
+    final label = discoverStateLabel(st);
+
+    final Widget actions;
+    if (st == DiscoverState.missing) {
+      final note = target != null
+          ? 'Adds it to ${target.name}, monitored, and starts searching for a release.'
+          : seerr != null
+          ? 'Sends a request to ${seerr.name}.'
+          : 'Connect Sonarr, Radarr or Jellyseerr in Services to download this.';
+      final button = Btn(
+        action ?? 'Download',
+        kind: BtnKind.primary,
+        expand: !wide,
+        loading: busy,
+        onTap: action == null ? null : _send,
+      );
+      actions = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (arrs.length > 1) ...[
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: wide ? 360 : double.infinity,
+              ),
+              child: Select<String>(
+                label: 'Download to',
+                value: target?.id,
+                items: {for (final s in arrs) s.id: s.name},
+                onChanged: (id) => setState(() => serverId = id),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          button,
+          const SizedBox(height: 8),
+          Text(note, style: T.meta),
+        ],
+      );
+    } else {
+      final (text, color, icon) = label!;
+      final detail = switch (st) {
+        DiscoverState.available => 'It’s already on your server.',
+        DiscoverState.downloading => 'It’s in your download queue.',
+        DiscoverState.wanted => 'It’s in Sonarr or Radarr, which will grab it when a release turns up.',
+        _ => 'Someone has already asked for it.',
+      };
+      actions = Panel(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(icon, size: 22, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(text, style: T.row.copyWith(color: color)),
+                    Text(detail, style: T.sec),
+                  ],
+                ),
+              ),
+              if (t.libraryId != null) ...[
+                const SizedBox(width: 12),
+                Btn(
+                  'Open in library',
+                  compact: true,
+                  onTap: () => _openInLibrary(context, ref, t),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    final body = ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        SizedBox(
+          height: wide ? 320 : 240,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Backdrop(title: t),
+              Positioned(
+                top: 0,
+                left: wide ? 24 : 8,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: const BackLink('Discover'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Poster(
+                      url: t.posterUrl,
+                      seed: t.title,
+                      width: wide ? 140 : 96,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.title,
+                            style: wide
+                                ? T.title
+                                : T.section.copyWith(fontSize: 24),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(_meta(t), style: T.sec),
+                          if (label != null) ...[
+                            const SizedBox(height: 6),
+                            _StateLine(label: label),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (t.overview != null) ...[
+                  const SizedBox(height: 20),
+                  Text(t.overview!, style: T.body),
+                ],
+                const SizedBox(height: 24),
+                actions,
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    return Scaffold(body: body);
+  }
+}
