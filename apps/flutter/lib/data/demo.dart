@@ -1446,7 +1446,7 @@ class DemoBackend implements Backend {
     _requests.insert(
       0,
       _req(
-        30 + _requests.length,
+        _nextRequestId++,
         item.kind,
         item.title,
         item.year ?? 0,
@@ -1461,6 +1461,7 @@ class DemoBackend implements Backend {
 
   // -- Discover ---------------------------------------------------------------
 
+  var _nextRequestId = 30;
   final _discoverAdded = <int>{};
   final _discoverRequested = <int>{};
 

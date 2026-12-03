@@ -991,10 +991,10 @@ impl Holdings {
                 Flavor::Lidarr => continue,
             };
             if let Some(id) = o.tmdb_id {
-                by_tmdb.entry(id).or_insert_with(|| held.clone());
+                keep_best(by_tmdb, id, held.clone());
             }
             if let (Some(map), Some(id)) = (by_tvdb, o.tvdb_id) {
-                map.entry(id).or_insert(held);
+                keep_best(map, id, held);
             }
         }
     }
@@ -1016,6 +1016,25 @@ impl Holdings {
             if !(h.state == DiscoverState::Wanted && t.state == DiscoverState::Available) {
                 t.state = h.state;
             }
+        }
+    }
+}
+
+/// When several *arrs have the same title, the copy that's furthest along wins
+/// (downloading, then on disk, then waiting), with its own library id.
+fn keep_best(map: &mut HashMap<i64, Held>, id: i64, held: Held) {
+    fn rank(s: DiscoverState) -> u8 {
+        match s {
+            DiscoverState::Downloading => 3,
+            DiscoverState::Available => 2,
+            DiscoverState::Wanted => 1,
+            DiscoverState::Requested | DiscoverState::Missing => 0,
+        }
+    }
+    match map.get(&id) {
+        Some(old) if rank(old.state) >= rank(held.state) => {}
+        _ => {
+            map.insert(id, held);
         }
     }
 }
@@ -1120,6 +1139,60 @@ mod tests {
             item,
             download_id: Some(download_id.into()),
         }
+    }
+
+    fn radarr(id: &str) -> ArrClient {
+        ArrClient::new(
+            &ServiceConfig {
+                id: id.into(),
+                kind: ServiceKind::Radarr,
+                name: id.into(),
+                base_url: "http://localhost:7878".into(),
+                api_key: Some("key".into()),
+                username: None,
+                password: None,
+            },
+            Flavor::Radarr,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn the_copy_furthest_along_wins_across_arrs() {
+        let owned = |has_files| {
+            vec![Owned {
+                native_id: 7,
+                tmdb_id: Some(550),
+                tvdb_id: None,
+                has_files,
+            }]
+        };
+        let mut h = Holdings::default();
+        h.add(&radarr("first"), &owned(false), &HashSet::new());
+        h.add(&radarr("second"), &owned(true), &HashSet::new());
+        h.add(&radarr("third"), &owned(false), &HashSet::new());
+        let mut t = DiscoverTitle {
+            kind: MediaKind::Movie,
+            tmdb_id: 550,
+            tvdb_id: None,
+            title: "Night Owl".into(),
+            year: None,
+            overview: None,
+            poster_url: None,
+            backdrop_url: None,
+            rating: None,
+            state: DiscoverState::Missing,
+            library_id: None,
+            seerr_id: None,
+        };
+        h.mark(&mut t);
+        assert_eq!(t.state, DiscoverState::Available);
+        assert_eq!(t.library_id.as_deref(), Some("second:7"));
+
+        h.add(&radarr("fourth"), &owned(false), &HashSet::from([7]));
+        h.mark(&mut t);
+        assert_eq!(t.state, DiscoverState::Downloading);
+        assert_eq!(t.library_id.as_deref(), Some("fourth:7"));
     }
 
     #[test]

@@ -697,6 +697,12 @@ void main() {
           find.bySemanticsLabel('Glasswork, 2025, Downloading'),
           findsOneWidget,
         );
+        await openPoster(tester, 'Glasswork');
+        expect(find.text('Downloading'), findsWidgets);
+        expect(find.text('Download'), findsNothing);
+        expect(find.text('Request'), findsNothing);
+        await tester.tap(find.text('Discover').first);
+        await settle(tester);
 
         await openPoster(tester, 'Saltmarsh');
         expect(find.text('In your library'), findsWidgets);

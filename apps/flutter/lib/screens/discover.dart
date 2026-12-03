@@ -46,6 +46,17 @@ ServiceConfig? _seerrFor(List<ServiceConfig> services, DiscoverTitle t) {
   return all.where((s) => s.id == t.seerrId).firstOrNull ?? all.firstOrNull;
 }
 
+/// The server's name, plus its address when another server has the same name.
+String _serverLabel(ServiceConfig server, List<ServiceConfig> all) {
+  if (!all.any((o) => o.id != server.id && o.name == server.name)) {
+    return server.name;
+  }
+  final uri = Uri.tryParse(server.baseUrl);
+  if (uri == null || uri.host.isEmpty) return '${server.name} (${server.id})';
+  final port = uri.hasPort ? ':${uri.port}' : '';
+  return '${server.name} (${uri.host}$port${uri.path})';
+}
+
 String _kindLabel(MediaKind k) => k == MediaKind.movie ? 'Movie' : 'TV show';
 
 String _meta(DiscoverTitle t) => [
@@ -78,11 +89,12 @@ Future<DiscoverState?> sendForDownload(
       return null;
     }
     if (result.alreadyAdded) {
+      // Refreshing Discover picks up its real status (waiting, downloading, ...).
       ref.invalidate(discoverProvider);
       if (context.mounted) {
         toast(context, '${t.title} is already in ${target.name}');
       }
-      return DiscoverState.wanted;
+      return null;
     }
     if (!context.mounted) return null;
     final added = await openOverlay<MediaItem>(
@@ -168,7 +180,9 @@ class DiscoverHomePage extends ConsumerWidget {
     final canBrowse = services.any(
       (s) => s.kind == ServiceKind.jellyseerr || s.kind == ServiceKind.radarr,
     );
-    final hasSeerr = services.any((s) => s.kind == ServiceKind.jellyseerr);
+    final hasArr = services.any(
+      (s) => s.kind == ServiceKind.sonarr || s.kind == ServiceKind.radarr,
+    );
     final res = ref.watch(discoverProvider);
     final data = res.value;
 
@@ -185,9 +199,10 @@ class DiscoverHomePage extends ConsumerWidget {
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => hasSeerr
-              ? openPage(context, const DiscoverPage())
-              : openAddTitle(context, MediaKind.movie),
+          // Sonarr / Radarr search adds titles directly; Jellyseerr's only requests them.
+          onTap: () => hasArr
+              ? openAddTitle(context, MediaKind.movie)
+              : openPage(context, const DiscoverPage()),
           child: const Padding(
             padding: EdgeInsets.all(8),
             child: Icon(Icons.search, size: 22, color: C.accent),
@@ -660,7 +675,16 @@ class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
   @override
   Widget build(BuildContext context) {
     final t = widget.title;
-    final st = state ?? t.state;
+    // After a refresh (an add elsewhere, "already in Radarr"), show the latest status.
+    final latest = [
+      for (final r
+          in ref.watch(discoverProvider).value?.rows ?? const <DiscoverRow>[])
+        ...r.items,
+    ].where((x) => x.kind == t.kind && x.tmdbId == t.tmdbId).firstOrNull;
+    final st =
+        state ??
+        (latest?.state == DiscoverState.missing ? null : latest?.state) ??
+        t.state;
     final wide = isWide(context);
     final pad = wide ? 32.0 : 16.0;
     final services =
@@ -697,7 +721,7 @@ class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
               child: Select<String>(
                 label: 'Download to',
                 value: target?.id,
-                items: {for (final s in arrs) s.id: s.name},
+                items: {for (final s in arrs) s.id: _serverLabel(s, arrs)},
                 onChanged: (id) => setState(() => serverId = id),
               ),
             ),
