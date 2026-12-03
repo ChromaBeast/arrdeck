@@ -1359,12 +1359,13 @@ class DemoBackend implements Backend {
     String by,
     int minutesAgo, {
     List<int> seasons = const [],
+    int? tmdbId,
   }) => MediaRequest(
     id: 'seerr:$id',
     serviceId: 'seerr',
     nativeId: id,
     kind: kind,
-    tmdbId: 1000 + id,
+    tmdbId: tmdbId ?? 1000 + id,
     title: title,
     year: year,
     posterUrl: null,
@@ -1390,6 +1391,7 @@ class DemoBackend implements Backend {
       x.requestedBy,
       0,
       seasons: x.seasons.toList(),
+      tmdbId: x.tmdbId,
     );
   }
 
@@ -1406,8 +1408,10 @@ class DemoBackend implements Backend {
       _setStatus(request, RequestStatus.declined, Availability.unknown);
 
   @override
-  Future<void> deleteRequest(MediaRequest request) async =>
-      _requests.removeWhere((x) => x.id == request.id);
+  Future<void> deleteRequest(MediaRequest request) async {
+    _requests.removeWhere((x) => x.id == request.id);
+    _discoverRequested.remove(request.tmdbId);
+  }
 
   @override
   Future<List<DiscoverItem>> discover(String serviceId, String term) async {
@@ -1450,6 +1454,7 @@ class DemoBackend implements Backend {
         Availability.processing,
         'You',
         0,
+        tmdbId: item.tmdbId,
       ),
     );
   }

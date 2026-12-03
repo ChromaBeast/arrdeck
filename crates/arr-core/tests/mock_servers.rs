@@ -1351,4 +1351,19 @@ async fn discover_lookup_then_add_monitors_and_searches() {
 
     let err = deck.discover_lookup("sonarr", &movie).await.unwrap_err();
     assert!(matches!(err, ArrError::Unsupported { .. }), "{err:?}");
+
+    // No TVDB id anywhere and two same-named shows without years: don't guess.
+    Mock::given(method("GET"))
+        .and(path("/api/v3/series/lookup"))
+        .and(query_param("term", "Echo"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"title": "Echo", "tvdbId": 1},
+            {"title": "Echo", "tvdbId": 2}
+        ])))
+        .mount(&sonarr)
+        .await;
+    let mut echo = discovered(MediaKind::Series, 1500, "Echo");
+    echo.year = None;
+    let err = deck.discover_lookup("sonarr", &echo).await.unwrap_err();
+    assert!(matches!(err, ArrError::NotFound { .. }), "{err:?}");
 }

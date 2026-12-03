@@ -864,18 +864,29 @@ impl ArrDeck {
                 return Ok(r);
             }
         }
-        // Last resort: a title search, matched on TMDB id or exact title and year.
+        // Last resort: a title search, matched on TMDB id, or else on title and year
+        // when exactly one result has both (never guess between same-named shows).
         let found = arr.lookup(&title.title).await?;
-        found
+        let tmdb_of = |r: &SearchResult| {
+            serde_json::from_str::<serde_json::Value>(&r.payload)
+                .ok()
+                .and_then(|p| p.get("tmdbId").and_then(|v| v.as_i64()))
+        };
+        if let Some(i) = found.iter().position(|r| tmdb_of(r) == Some(title.tmdb_id)) {
+            return Ok(found.into_iter().nth(i).expect("index from position"));
+        }
+        let mut same: Vec<SearchResult> = found
             .into_iter()
-            .find(|r| {
-                let tmdb = serde_json::from_str::<serde_json::Value>(&r.payload)
-                    .ok()
-                    .and_then(|p| p.get("tmdbId").and_then(|v| v.as_i64()));
-                tmdb == Some(title.tmdb_id)
-                    || (r.title.eq_ignore_ascii_case(&title.title) && r.year == title.year)
+            .filter(|r| {
+                title.year.is_some()
+                    && r.year == title.year
+                    && r.title.eq_ignore_ascii_case(&title.title)
             })
-            .ok_or_else(not_found)
+            .collect();
+        match same.len() {
+            1 => Ok(same.remove(0)),
+            _ => Err(not_found()),
+        }
     }
 
     // -- Activity -----------------------------------------------------------
