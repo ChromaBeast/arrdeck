@@ -31,6 +31,21 @@ Future<void> loadFont() async {
   final loader = FontLoader(kFont)
     ..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
+  await _loadIcons();
+}
+
+/// Loads Material Icons from the Flutter SDK so screenshots show real icons
+/// instead of empty boxes. Tests still pass without it.
+Future<void> _loadIcons() async {
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root == null) return;
+  final file = File(
+    '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  if (!file.existsSync()) return;
+  final loader = FontLoader('MaterialIcons')
+    ..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+  await loader.load();
 }
 
 const phone = Size(390, 844);
