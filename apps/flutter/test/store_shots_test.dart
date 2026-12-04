@@ -15,14 +15,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 
-/// The demo data with every service connected, so the store shots show the
-/// app working rather than the SABnzbd failure the demo uses to show errors.
+/// The demo data with every service connected and no failed or stalled
+/// downloads, so the store shots show the app working rather than the
+/// problems the demo uses to show off error handling.
+bool _healthy(QueueItem i) =>
+    i.status != QueueStatus.failed && i.status != QueueStatus.stalled;
+
 class _AllConnected extends DemoBackend {
   @override
   Future<QueueResponse> queue() async {
     final q = await super.queue();
     return QueueResponse(
-      items: q.items,
+      items: q.items.where(_healthy).toList(),
       errors: const [],
       totalSpeedBps: q.totalSpeedBps,
     );
