@@ -175,9 +175,7 @@ class UpcomingRow extends StatelessWidget {
     );
     final allDay = entry.airDate % 86400 == 0 && entry.kind != MediaKind.series;
     final local = d.toLocal();
-    final time = allDay
-        ? 'All day'
-        : '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    final time = allDay ? 'All day' : timeOfDay(context, local);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final endOfToday = today.add(const Duration(days: 1));

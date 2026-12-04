@@ -16,15 +16,15 @@ Run your self-hosted media server: downloads, library, calendar and requests.
 
 ## Full description (4000)
 
-ArrDeck puts your self-hosted media server in one fast app. Check downloads, browse your library, see what releases next, and handle requests without opening five web pages.
+ArrDeck is a remote control for the media apps you run on your own server. Check progress, browse your library, see what releases next, and handle requests without opening five web pages.
 
 WHAT YOU CAN DO
 • Overview: active downloads, total speed, disk space, what is playing and what airs next.
-• Queue: every torrent and Usenet download in one list, matched to the show or movie it belongs to. Pause, resume, remove or blocklist.
+• Queue: everything your download clients are working on, in one list, matched to the show or movie it belongs to. Pause, resume or remove items.
 • Library: every series, movie and artist with artwork, completion and size.
 • Calendar: upcoming episodes, movie releases and albums.
-• Search and add: find new titles and add them with a quality profile and root folder, or pick a specific release yourself.
-• Indexers: health and stats for each indexer, switch them on or off, test them and search across all of them.
+• Add titles: look up shows, movies and artists and add them to your own library with a quality profile and root folder.
+• Prowlarr: health and stats for each configured source, switch them on or off and test them.
 • Requests: approve, decline or delete requests, and request new movies and shows.
 • Playback: play movies and episodes from your own media server, or control another device that is playing.
 • Notifications for grabs, finished downloads and failures, checked in the background.
@@ -34,8 +34,8 @@ WORKS WITH
 Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, SABnzbd, Jellyfin, Jellyseerr and Overseerr. Add as many servers as you like. If one is down, the rest still load.
 
 PRIVATE BY DESIGN
-ArrDeck talks only to the servers you add. There is no account, no tracking and no ads. API keys stay in your device's secure storage.
+ArrDeck talks only to the servers you add. There is no account, no tracking and no ads. API keys stay in your device's secure storage, and ArrDeck warns you before sending one over plain http to an address outside your home network.
 
-Not set up yet? Tap "Explore with demo data" to try every screen first.
+Not set up yet? Tap "Explore with demo data" to try every screen first, then tap "Connect my server" when you are ready.
 
 ArrDeck is a remote control for software you run yourself. It does not host, find or supply any media, and it is not affiliated with the projects listed above.

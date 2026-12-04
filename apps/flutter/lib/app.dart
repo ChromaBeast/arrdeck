@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'data/background.dart';
 import 'data/download_links.dart';
 import 'data/providers.dart';
+import 'data/review.dart';
 import 'data/store.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
@@ -175,6 +176,7 @@ class _Boot extends ConsumerStatefulWidget {
 
 class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   Timer? _refresh;
+  Timer? _review;
   bool _refreshing = false;
   int _linkRevision = 0;
 
@@ -182,6 +184,8 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   /// the app is open; the OS runs the same pass in the background on phones.
   void _startRefresher() {
     if (ref.read(demoProvider) || isFlutterTest) return;
+    // Give the user time to see their data before any rating prompt.
+    _review = Timer(const Duration(seconds: 30), recordUseAndMaybeAskForReview);
     WidgetsBinding.instance.addObserver(this);
     scheduleBackgroundRefresh();
     _tick();
@@ -273,6 +277,7 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   void dispose() {
     pendingDownloadLink.removeListener(_openDownloadLink);
     _refresh?.cancel();
+    _review?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

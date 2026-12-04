@@ -24,9 +24,23 @@ String get kScreenDefine => _screenDefine.isNotEmpty
           : '');
 
 class DemoMode extends Notifier<bool> {
+  /// True when the user chose "Explore with demo data", so the app shows a
+  /// way back out. Builds started in demo mode (screenshots) never do.
+  bool chosenByUser = false;
+
   @override
   bool build() => kDemoDefine;
-  void enable() => state = true;
+
+  void enable() {
+    chosenByUser = true;
+    state = true;
+  }
+
+  /// Leaves demo data and returns to the saved services (or the welcome page).
+  void disable() {
+    chosenByUser = false;
+    state = false;
+  }
 }
 
 final demoProvider = NotifierProvider<DemoMode, bool>(DemoMode.new);

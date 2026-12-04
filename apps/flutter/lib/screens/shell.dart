@@ -102,23 +102,22 @@ class Shell extends ConsumerWidget {
             ],
             Expanded(
               key: const ValueKey('shell-content'),
-              child: flutter.NavigatorPopHandler<void>(
-                onPopWithResult: (_) => shellNavKey.currentState?.maybePop(),
-                child: Navigator(
-                  key: shellNavKey,
-                  onGenerateRoute: (_) => MaterialPageRoute(
-                    builder: (_) => Consumer(
-                      builder: (context, ref, _) {
-                        final wide = isWide(context);
-                        return SafeArea(
-                          top: !wide,
-                          bottom: false,
-                          child: _page(ref.watch(tabProvider)),
-                        );
-                      },
+              child: Column(
+                children: [
+                  const _DemoBanner(),
+                  Expanded(
+                    child: Consumer(
+                      builder: (context, ref, child) => _DemoBanner.visible(ref)
+                          ? MediaQuery.removePadding(
+                              context: context,
+                              removeTop: true,
+                              child: child!,
+                            )
+                          : child!,
+                      child: _content(),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
@@ -133,6 +132,66 @@ class Shell extends ConsumerWidget {
                 },
                 onSearch: search,
               ),
+      ),
+    );
+  }
+
+  Widget _content() => flutter.NavigatorPopHandler<void>(
+    onPopWithResult: (_) => shellNavKey.currentState?.maybePop(),
+    child: Navigator(
+      key: shellNavKey,
+      onGenerateRoute: (_) => MaterialPageRoute(
+        builder: (_) => Consumer(
+          builder: (context, ref, _) {
+            final wide = isWide(context);
+            return SafeArea(
+              top: !wide,
+              bottom: false,
+              child: _page(ref.watch(tabProvider)),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
+
+/// Shown while the user explores demo data, so there's always a way back to
+/// connecting their own server.
+class _DemoBanner extends ConsumerWidget {
+  const _DemoBanner();
+
+  static bool visible(WidgetRef ref) =>
+      ref.watch(demoProvider) && ref.read(demoProvider.notifier).chosenByUser;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!visible(ref)) return const SizedBox.shrink();
+    final notifier = ref.read(demoProvider.notifier);
+    return Material(
+      color: C.raised,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: C.line)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+          child: Row(
+            children: [
+              Expanded(child: Text('You’re exploring demo data', style: T.sec)),
+              Btn(
+                'Connect my server',
+                kind: BtnKind.text,
+                compact: true,
+                onTap: () {
+                  shellNavKey.currentState?.popUntil((r) => r.isFirst);
+                  notifier.disable();
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
