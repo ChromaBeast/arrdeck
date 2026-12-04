@@ -1,10 +1,11 @@
 # Play Store listing (en-IN, default)
 
-Graphics in this folder are exported from the "Play Store" section of the Figma file (Desktop page).
+The icon is exported from the "Play Store" section of the Figma file (Desktop page). The feature graphic and the 1920x1080 showcase (used on the portfolio) are built from the same rendered screens with `python3 tool/feature_graphics.py /tmp/shots`. The phone screenshots are rendered from the real app with the demo data: run `SHOTS_DIR=/tmp/shots flutter test test/store_shots_test.dart` in `apps/flutter`, then `python3 tool/store_screenshots.py /tmp/shots`. That writes them here and to `apps/flutter/android/fastlane/metadata/android/en-IN/images/phoneScreenshots`. To push them to Play, run the "Deploy to Google Play" workflow by hand with "Listing only" ticked (fastlane lane `listing_images`).
 
 - App icon: `apps/flutter/assets/brand/arrdeck-icon.png` (512x512)
-- Feature graphic: `Feature-graphic-1024x500.png`
-- Phone screenshots: `Screenshot-1.png` to `Screenshot-6.png` (1080x1920)
+- Feature graphic: `Feature-graphic-1024x500.png` (also copied to the fastlane `featureGraphic.png`)
+- Showcase: `Showcase-1920x1080.png`
+- Phone screenshots: `Screenshot-1.png` to `Screenshot-7.png` (1080x1920)
 
 ## App name (30)
 

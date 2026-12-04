@@ -2,6 +2,7 @@ name: Deploy to Google Play
 
 # Builds the Play app bundle (tool/build_play.sh) and uploads it with fastlane.
 # Runs on a version tag (v0.3.0 → internal testing) or by hand with a track of your choice.
+# By hand with "Listing only" ticked, it only uploads the store screenshots and feature graphic.
 # By hand with "Promote from" set, it skips the build and copies the release that's already
 # on that track to the chosen track (for example internal → alpha).
 # Secrets: see docs/play-console-setup.md ("Automated deploys") or run tool/play_secrets.sh.
@@ -28,6 +29,10 @@ on:
       version_code:
         description: When promoting, the version code to promote (blank = latest on that track)
         required: false
+      listing_only:
+        description: Only upload the store screenshots and feature graphic (no build, no release)
+        type: boolean
+        default: false
 
 concurrency:
   group: play-deploy
@@ -38,7 +43,7 @@ permissions:
 
 jobs:
   deploy:
-    if: ${{ (inputs.promote_from || 'none') == 'none' }}
+    if: ${{ !inputs.listing_only && (inputs.promote_from || 'none') == 'none' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -110,7 +115,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/upload.jks" apps/flutter/android/key.properties
 
   promote:
-    if: ${{ (inputs.promote_from || 'none') != 'none' }}
+    if: ${{ !inputs.listing_only && (inputs.promote_from || 'none') != 'none' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -132,3 +137,22 @@ jobs:
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
           bundle exec fastlane promote from:"$FROM" to:"$TO" release_status:"$STATUS" version_code:"$VERSION_CODE"
+
+  listing:
+    if: ${{ inputs.listing_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: apps/flutter/android
+
+      - name: Upload screenshots and feature graphic
+        working-directory: apps/flutter/android
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: bundle exec fastlane listing_images

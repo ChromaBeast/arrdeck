@@ -31,6 +31,16 @@ Future<void> loadFont() async {
   final loader = FontLoader(kFont)
     ..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
+  // Icons render as boxes unless the Material icon font is loaded too.
+  final root = Platform.environment['FLUTTER_ROOT'];
+  final icons = File(
+    '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  if (root != null && icons.existsSync()) {
+    final iconLoader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+    await iconLoader.load();
+  }
 }
 
 const phone = Size(390, 844);
@@ -76,13 +86,17 @@ Future<void> unmount(WidgetTester tester) async {
 }
 
 /// Saves the current frame as a PNG under $SHOTS_DIR.
-Future<void> shot(WidgetTester tester, String name) async {
+Future<void> shot(
+  WidgetTester tester,
+  String name, {
+  double pixelRatio = 1,
+}) async {
   final dir = Platform.environment['SHOTS_DIR'];
   if (dir == null) return;
   await tester.runAsync(() async {
     final boundary =
         _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 1);
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
     final data = await image.toByteData(format: ImageByteFormat.png);
     File('$dir/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
   });

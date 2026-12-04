@@ -9,7 +9,7 @@ platform :android do
       release_status: options[:release_status] || "completed",
       aab: ENV["AAB_PATH"] || "../build/app/outputs/bundle/release/app-release.aab",
       # Release notes come from metadata/android/<lang>/changelogs/<versionCode>.txt.
-      # The store listing and graphics are managed in Play Console, not here.
+      # Listing text stays in Play Console; graphics go up with the listing_images lane.
       skip_upload_apk: true,
       skip_upload_metadata: true,
       skip_upload_images: true,
@@ -42,5 +42,21 @@ platform :android do
   desc "Check that the service-account key can reach the Play Developer API"
   lane :check_key do
     validate_play_store_json_key
+  end
+
+  desc "Upload the store screenshots and feature graphic in metadata/android to Play"
+  desc "No build and no listing text: only metadata/android/<lang>/images is sent."
+  lane :listing_images do
+    upload_to_play_store(
+      # supply looks up a release on this track even with changelogs skipped,
+      # and there is no production release yet.
+      track: "internal",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: false,
+      skip_upload_screenshots: false
+    )
   end
 end

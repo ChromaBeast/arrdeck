@@ -669,9 +669,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: BackLink(
-                  ref.watch(tabProvider) == 0 ? 'Overview' : 'Back',
-                ),
+                child: BackLink(ref.watch(tabProvider) == 0 ? 'Home' : 'Back'),
               ),
               const SizedBox(height: 24),
               const PageTitle('Services'),
