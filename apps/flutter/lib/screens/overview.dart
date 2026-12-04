@@ -13,9 +13,9 @@ import '../ui/widgets.dart';
 import 'indexers.dart';
 import 'library.dart';
 import 'queue.dart';
+import 'discover.dart';
 import 'remote.dart';
 import 'requests.dart';
-import 'search.dart';
 import 'services.dart';
 
 class OverviewPage extends ConsumerWidget {
@@ -126,21 +126,17 @@ class OverviewPage extends ConsumerWidget {
       );
     }
 
-    Widget nowPlaying() => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader('Now playing'),
-        if (d == null || d.nowPlaying.isEmpty)
-          Panel(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Nobody is watching.', style: T.sec),
-            ),
-          )
-        else
-          RowList(children: [for (final n in d.nowPlaying) _NowPlayingRow(n)]),
-      ],
-    );
+    // Only when someone is watching: an empty "Nobody is watching" panel is just noise.
+    final watching = d?.nowPlaying ?? const <NowPlaying>[];
+    Widget nowPlaying() => watching.isEmpty
+        ? const SizedBox.shrink()
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeader('Now playing'),
+              RowList(children: [for (final n in watching) _NowPlayingRow(n)]),
+            ],
+          );
 
     Widget upcoming() => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,36 +262,40 @@ class OverviewPage extends ConsumerWidget {
       if (hasJellyfin) ref.invalidate(continueWatchingProvider);
       if (hasSeerr) ref.invalidate(requestsProvider);
       if (hasProwlarr) ref.invalidate(indexersProvider);
+      ref.invalidate(discoverProvider);
       await Future.wait([
         ref.refresh(dashboardProvider.future),
         ref.refresh(queueProvider.future),
       ]);
     }
 
+    // Search and add lives in the tab bar and sidebar, so the header stays quiet.
     final header = PageTitle(
-      'Overview',
+      'Home',
       trailing: wide
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(longDayFull(now), style: T.sec),
                 const SizedBox(width: 8),
-                const AddTitleButton(),
                 RefreshIcon(onTap: refresh),
               ],
             )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const AddTitleButton(),
-                GestureDetector(
+          : Tooltip(
+              message: 'Services',
+              child: Semantics(
+                button: true,
+                label: 'Services',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () => openPage(context, const ServicesPage()),
                   child: const Padding(
-                    padding: EdgeInsets.all(4),
+                    padding: EdgeInsets.all(8),
                     child: Icon(Icons.tune, size: 22, color: C.secondary),
                   ),
                 ),
-              ],
+              ),
             ),
     );
 
@@ -307,7 +307,7 @@ class OverviewPage extends ConsumerWidget {
           header,
           const SizedBox(height: 24),
           CenterMessage(
-            'Couldn’t load the overview',
+            'Couldn’t load your home screen',
             body: errorText(dash.error!),
           ),
         ],
@@ -384,6 +384,8 @@ class OverviewPage extends ConsumerWidget {
           upcoming(),
           if (hasProwlarr) indexers(),
         ],
+        // Discover lives here too, so everything is on one screen.
+        const DiscoverSection(),
       ],
     );
   }

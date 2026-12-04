@@ -10,6 +10,7 @@ import 'data/store.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
 import 'screens/detail.dart';
+import 'screens/discover.dart';
 import 'screens/player.dart';
 import 'screens/queue.dart';
 import 'screens/releases.dart';
@@ -287,10 +288,10 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final tab = {
         'overview': 0,
+        'home': 0,
         'queue': 1,
         'library': 2,
         'calendar': 3,
-        'discover': 4,
       }[screen];
       if (tab != null) return ref.read(tabProvider.notifier).set(tab);
       final lib = await ref.read(backendProvider).library(MediaKind.series);
@@ -299,6 +300,8 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
       switch (screen) {
         case 'services':
           openPage(context, const ServicesPage());
+        case 'discover':
+          openPage(context, const DiscoverHomePage());
         case 'detail':
           openPage(context, DetailPage(item: harbor));
         case 'release':

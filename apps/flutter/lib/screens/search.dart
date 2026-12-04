@@ -32,50 +32,6 @@ String _kindLabel(MediaKind k) => switch (k) {
 void openAddTitle(BuildContext context, MediaKind kind) =>
     openPage(context, SearchPage(kind: kind));
 
-/// The "+" entry point: a square icon button for top bars.
-class AddTitleButton extends ConsumerWidget {
-  const AddTitleButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Tooltip(
-    message: 'Add a title',
-    child: Semantics(
-      button: true,
-      label: 'Add a title',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => openAddTitle(context, ref.read(libKindProvider)),
-        child: const Padding(
-          key: Key('add-title'),
-          padding: EdgeInsets.all(8),
-          child: Icon(Icons.add, size: 24, color: C.accent),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The phone floating "+" button.
-class AddTitleFab extends ConsumerWidget {
-  const AddTitleFab({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => FloatingActionButton(
-    key: const Key('add-title'),
-    tooltip: 'Add a title',
-    backgroundColor: C.accent,
-    foregroundColor: C.onAccent,
-    elevation: 0,
-    focusElevation: 0,
-    hoverElevation: 0,
-    highlightElevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    onPressed: () => openAddTitle(context, ref.read(libKindProvider)),
-    child: const Icon(Icons.add, size: 28),
-  );
-}
-
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key, required this.kind});
   final MediaKind kind;

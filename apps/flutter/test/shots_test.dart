@@ -33,7 +33,6 @@ void main() {
         'queue',
         'library',
         'calendar',
-        'discover',
       ].indexed) {
         container.read(tabProvider.notifier).set(i);
         await settle(tester);
@@ -45,7 +44,6 @@ void main() {
     testWidgets('$label discover title', (tester) async {
       await pumpApp(tester, size);
       final container = ProviderScope.containerOf(appContext(tester));
-      container.read(tabProvider.notifier).set(4);
       final rows = await container.read(discoverProvider.future);
       openDiscoverTitle(appContext(tester), rows.rows.first.items.first);
       await settle(tester);

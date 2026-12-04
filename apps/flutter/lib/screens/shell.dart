@@ -12,7 +12,6 @@ import '../ui/nav.dart';
 import '../ui/widgets.dart';
 import '../src/rust/api/models.dart';
 import 'calendar.dart';
-import 'discover.dart';
 import 'indexers.dart';
 import 'library.dart';
 import 'overview.dart';
@@ -21,21 +20,37 @@ import 'requests.dart';
 import 'search.dart';
 import 'services.dart';
 
+/// Home holds the overview and Discover; search and add opens from the bar's last button.
 const _tabs = [
-  ('Overview', Icons.grid_view_outlined),
+  ('Home', Icons.home_outlined),
   ('Queue', Icons.file_download_outlined),
   ('Library', Icons.library_books_outlined),
   ('Calendar', Icons.calendar_today_outlined),
-  ('Discover', Icons.explore_outlined),
 ];
 
 Widget _page(int i) => switch (i) {
-  0 => const OverviewPage(),
   1 => const QueuePage(),
   2 => const LibraryPage(),
   3 => const CalendarPage(),
-  _ => const DiscoverHomePage(),
+  _ => const OverviewPage(),
 };
+
+/// The one search entry point: Sonarr / Radarr / Lidarr search adds titles
+/// directly; with only Jellyseerr, its search requests them.
+void openSearch(BuildContext context, WidgetRef ref) {
+  final services = ref.read(servicesProvider).value ?? const <ServiceConfig>[];
+  final hasArr = services.any(
+    (s) =>
+        s.kind == ServiceKind.sonarr ||
+        s.kind == ServiceKind.radarr ||
+        s.kind == ServiceKind.lidarr,
+  );
+  if (!hasArr && services.any((s) => s.kind == ServiceKind.jellyseerr)) {
+    openPage(context, const DiscoverPage());
+  } else {
+    openAddTitle(context, ref.read(libKindProvider));
+  }
+}
 
 class Shell extends ConsumerWidget {
   const Shell({super.key});
@@ -47,20 +62,19 @@ class Shell extends ConsumerWidget {
     final compact = MediaQuery.sizeOf(context).width < 1080;
     final isMac = Theme.of(context).platform == TargetPlatform.macOS;
 
-    void search() => openAddTitle(context, ref.read(libKindProvider));
+    void search() => openSearch(context, ref);
     void refresh() {
       switch (ref.read(tabProvider)) {
         case 0:
           ref.invalidate(dashboardProvider);
           ref.invalidate(queueProvider);
+          ref.invalidate(discoverProvider);
         case 1:
           ref.invalidate(queueProvider);
         case 2:
           ref.invalidate(libraryProvider(ref.read(libKindProvider)));
         case 3:
           ref.invalidate(calendarProvider);
-        case 4:
-          ref.invalidate(discoverProvider);
       }
     }
 
@@ -109,7 +123,6 @@ class Shell extends ConsumerWidget {
             ),
           ],
         ),
-        floatingActionButton: !wide && tab == 2 ? const AddTitleFab() : null,
         bottomNavigationBar: wide
             ? null
             : _TabBar(
@@ -118,6 +131,7 @@ class Shell extends ConsumerWidget {
                   shellNavKey.currentState?.popUntil((route) => route.isFirst);
                   ref.read(tabProvider.notifier).set(index);
                 },
+                onSearch: search,
               ),
       ),
     );
@@ -125,9 +139,46 @@ class Shell extends ConsumerWidget {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.index, required this.onTap});
+  const _TabBar({
+    required this.index,
+    required this.onTap,
+    required this.onSearch,
+  });
   final int index;
   final ValueChanged<int> onTap;
+  final VoidCallback onSearch;
+
+  Widget _item({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+    Key? key,
+  }) => Expanded(
+    child: Semantics(
+      button: true,
+      selected: selected,
+      child: Tappable(
+        key: key,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 24, color: selected ? C.accent : C.meta),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: T.meta.copyWith(color: selected ? C.accent : C.meta),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Container(
@@ -139,36 +190,20 @@ class _TabBar extends StatelessWidget {
     child: Row(
       children: [
         for (var i = 0; i < _tabs.length; i++)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: i == index,
-              child: Tappable(
-                onTap: () => onTap(i),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 56),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _tabs[i].$2,
-                        size: 24,
-                        color: i == index ? C.accent : C.meta,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _tabs[i].$1,
-                        style: T.meta.copyWith(
-                          color: i == index ? C.accent : C.meta,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          _item(
+            label: _tabs[i].$1,
+            icon: _tabs[i].$2,
+            selected: i == index,
+            onTap: () => onTap(i),
           ),
+        // Opens search and add over the current tab rather than switching tabs.
+        _item(
+          key: const Key('add-title'),
+          label: 'Search',
+          icon: Icons.search,
+          selected: false,
+          onTap: onSearch,
+        ),
       ],
     ),
   );
@@ -285,7 +320,7 @@ class _Sidebar extends ConsumerWidget {
                   : 'Search and add title (Ctrl+K)',
               Icons.search,
               false,
-              () => openAddTitle(context, ref.read(libKindProvider)),
+              () => openSearch(context, ref),
             ),
             item(
               'Services',
