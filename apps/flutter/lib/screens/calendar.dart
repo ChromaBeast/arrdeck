@@ -246,9 +246,7 @@ class _Card extends StatelessWidget {
       e.airDate * 1000,
       isUtc: true,
     ).toLocal();
-    final time = allDay
-        ? 'All day'
-        : '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+    final time = allDay ? 'All day' : timeOfDay(context, l);
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.all(8),

@@ -18,7 +18,7 @@ Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is 
 3. **Privacy policy.** Policy → App content → Privacy policy:
    `https://arrdeck.sheershjaiswal.in/privacy` (saved)
 4. **Sign-in details (App access).** Saved as "Yes, restricted", with one set named "Demo mode (no account needed)" that gives full access:
-   > ArrDeck has no accounts or sign-in. It connects to media servers (Sonarr, Radarr, qBittorrent, Jellyfin and similar) that users run themselves, so normal use needs a server address and API key. To review without a server: on the first-launch welcome screen, tap "Explore with demo data" below "Add a service". Every screen (Overview, Queue, Library, Calendar, search, indexers, requests) then shows built-in sample data. Restart the app to leave demo mode.
+   > ArrDeck has no accounts or sign-in. It connects to media servers (Sonarr, Radarr, qBittorrent, Jellyfin and similar) that users run themselves, so normal use needs a server address and API key. To review without a server: on the first-launch welcome screen, tap "Explore with demo data" below "Add a service". Every screen (Home, Queue, Library, Calendar, search, indexers, requests) then shows built-in sample data. Tap "Connect my server" in the banner at the top to leave demo mode.
 
    The demo button ships in release builds from 0.2.0+5 on. Earlier builds only showed it in debug.
 5. **Ads.** No. **Advertising ID:** No (saved; no AD_ID permission in the merged manifest).

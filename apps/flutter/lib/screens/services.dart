@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_errors.dart';
 import '../data/kinds.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
@@ -195,6 +196,13 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
         !uri.hasFragment;
   }
 
+  /// Plain http to a host on the internet sends the API key unencrypted.
+  bool get _publicHttp {
+    final uri = Uri.tryParse(address.text.trim());
+    if (uri == null || uri.scheme != 'http' || uri.host.isEmpty) return false;
+    return !isLocalHost(uri.host);
+  }
+
   @override
   void dispose() {
     for (final c in [name, address, key, user, pass]) {
@@ -228,8 +236,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
     if (!_validAddress) {
       setState(() {
         test = _Test.failed;
-        message =
-            'Enter an http:// or https:// address with a host and optional path.';
+        message = 'Enter an http:// or https:// address with a host and optional path.';
       });
       return;
     }
@@ -258,16 +265,14 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
                   d.contains('http 401') ||
                   d.contains('http 403') =>
             'Check the API key or sign-in details in ${kind.label}, then try again.',
-          String d when d.contains('certificate') || d.contains('tls') =>
-            'Check that this device trusts the server certificate and that it matches the hostname.',
+          String d when d.contains('certificate') || d.contains('tls') => 'Check that this device trusts the server certificate and that it matches the hostname.',
           String d
               when d.contains('timed out') || d.contains("couldn't reach") =>
             'Check that ${kind.label} is running and that this device can reach its network.',
           String d
               when d.contains('http 404') || d.contains("didn't understand") =>
             'Check the address and include the reverse-proxy path if your service uses one.',
-          _ =>
-            'Connection test failed. Check the address and credentials, then try again.',
+          _ => 'Connection test failed. Check the address and credentials, then try again.',
         };
       });
     }
@@ -284,8 +289,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
       if (mounted) {
         setState(() {
           test = _Test.failed;
-          message =
-              'Couldn’t save the service. Check the device’s secure storage and try again.';
+          message = 'Couldn’t save the service. Check the device’s secure storage and try again.';
         });
       }
     } finally {
@@ -394,10 +398,17 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           controller: address,
           hint: 'http://192.168.1.10:${kind.defaultPort}',
           keyboard: TextInputType.url,
-          helper:
-              'Include the service’s URL path if it runs behind a reverse proxy.',
+          helper: 'Include the service’s URL path if it runs behind a reverse proxy.',
           onChanged: _edited,
         ),
+        if (_publicHttp) ...[
+          const SizedBox(height: 8),
+          Text(
+            'This address isn’t on your home network and uses http, so your '
+            'key travels unencrypted. Use https if your server offers it.',
+            style: T.sec.copyWith(color: C.warning),
+          ),
+        ],
         const SizedBox(height: 16),
         if (kind.usesLogin) ...[
           Field(
@@ -427,8 +438,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           Field(
             label: 'User (optional)',
             controller: user,
-            helper:
-                'Whose resume points and watched state to use with an API key. Empty uses the first admin.',
+            helper: 'Whose resume points and watched state to use with an API key. Empty uses the first admin.',
             onChanged: _edited,
           ),
         ],
@@ -437,8 +447,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           Field(
             label: 'Server name',
             controller: name,
-            helper:
-                'Use a distinct name to identify this instance in Library and Queue.',
+            helper: 'Use a distinct name to identify this instance in Library and Queue.',
             onChanged: _edited,
           ),
         ],
@@ -593,13 +602,41 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
                 ],
               ),
             ),
+            Tappable(
+              onTap: () async {
+                if (!await sendFeedback() && context.mounted) {
+                  toast(context, 'Couldn’t open the browser.', error: true);
+                }
+              },
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Report a problem or send feedback',
+                      style: T.row,
+                    ),
+                  ),
+                  const Icon(Icons.open_in_new, size: 18, color: C.secondary),
+                ],
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),
         GestureDetector(
-          onTap: () => wide
-              ? setState(() => adding = true)
-              : openPage(context, const ConnectPage(kind: ServiceKind.sonarr)),
+          onTap: () {
+            // Demo services are never saved, so leave demo data first and
+            // add the real server from the welcome page.
+            if (ref.read(demoProvider)) {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              ref.read(demoProvider.notifier).disable();
+            } else if (wide) {
+              setState(() => adding = true);
+            } else {
+              openPage(context, const ConnectPage(kind: ServiceKind.sonarr));
+            }
+          },
           child: Container(
             height: 48,
             decoration: BoxDecoration(
@@ -695,4 +732,34 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
       ),
     );
   }
+}
+
+/// True for addresses that stay on the local network: private IPv4 ranges,
+/// loopback, link-local, IPv6 unique-local, and .local / .lan / bare names.
+bool isLocalHost(String host) {
+  final h = host.toLowerCase();
+  if (h == 'localhost' || !h.contains('.') && !h.contains(':')) return true;
+  if (h.endsWith('.local') ||
+      h.endsWith('.lan') ||
+      h.endsWith('.home.arpa') ||
+      h.endsWith('.internal')) {
+    return true;
+  }
+  final v4 = h.split('.').map(int.tryParse).toList();
+  if (v4.length == 4 && v4.every((n) => n != null && n >= 0 && n < 256)) {
+    final a = v4[0]!, b = v4[1]!;
+    return a == 10 ||
+        a == 127 ||
+        (a == 192 && b == 168) ||
+        (a == 172 && b >= 16 && b < 32) ||
+        (a == 169 && b == 254) ||
+        (a == 100 && b >= 64 && b < 128); // Tailscale / CGNAT
+  }
+  if (h.contains(':')) {
+    return h == '::1' ||
+        h.startsWith('fc') ||
+        h.startsWith('fd') ||
+        h.startsWith('fe80');
+  }
+  return false;
 }

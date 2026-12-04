@@ -13,9 +13,6 @@ import 'services.dart';
 String _n(int n) =>
     n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
-String _clock(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
 /// Prowlarr indexers: health, stats, on/off and a test of every indexer.
 class IndexersPage extends ConsumerStatefulWidget {
   const IndexersPage({super.key});
@@ -199,7 +196,10 @@ class _IndexerRow extends StatelessWidget {
               ? ('Test passed', C.success)
               : (test!.message ?? 'Test failed', C.error))
         : paused != null
-        ? ('Paused after failures until ${_clock(paused)}', C.warning)
+        ? (
+            'Paused after failures until ${timeOfDay(context, paused)}',
+            C.warning,
+          )
         : !enabled
         ? ('Off', C.meta)
         : ('Working', C.success);

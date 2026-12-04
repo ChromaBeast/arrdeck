@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:home_widget/home_widget.dart';
 
 import 'app.dart';
+import 'app_errors.dart';
 import 'data/download_links.dart';
 import 'data/notify.dart';
 import 'data/surfaces.dart';
@@ -11,8 +12,16 @@ import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  MediaKit.ensureInitialized();
-  await RustLib.init();
+  installErrorFallback();
+  try {
+    MediaKit.ensureInitialized();
+    await RustLib.init();
+  } catch (e, st) {
+    // Without the native core nothing works; say so instead of a blank screen.
+    FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st));
+    runApp(const StartupErrorApp());
+    return;
+  }
   // Best-effort: a failure here must never keep the app from starting.
   initNotifications(handleLaunch: true).catchError((_) {});
   if (widgetsSupported) {

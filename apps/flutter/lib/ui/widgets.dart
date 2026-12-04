@@ -688,6 +688,13 @@ String fmtEta(int? secs) {
   return '${(secs / 60).ceil()} min';
 }
 
+/// A time of day in the device's 12- or 24-hour setting.
+String timeOfDay(BuildContext context, DateTime t) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(t),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+
 String fmtClock(int secs) {
   final h = secs ~/ 3600, m = (secs % 3600) ~/ 60, s = secs % 60;
   String two(int n) => n.toString().padLeft(2, '0');
