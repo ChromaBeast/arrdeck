@@ -252,10 +252,7 @@ class _RemotePageState extends ConsumerState<RemotePage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: BackLink('Overview'),
-                ),
+                Align(alignment: Alignment.centerLeft, child: BackLink('Home')),
                 const SizedBox(height: 24),
                 body,
               ],
