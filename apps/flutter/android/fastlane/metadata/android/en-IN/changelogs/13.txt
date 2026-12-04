@@ -1,0 +1,1 @@
+A simpler home screen: your downloads, what's coming up and recommended movies and TV shows are all on Home now, and Search has its own button in the tab bar. TV show recommendations now appear for Sonarr users too, and library sort and filters stay tucked away until you need them.
