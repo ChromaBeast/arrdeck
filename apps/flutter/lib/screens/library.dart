@@ -54,6 +54,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   _Availability _availability = _Availability.all;
   String? _selectedId;
 
+  /// Sort, artwork and filter controls stay folded away until asked for.
+  bool _showOptions = false;
+
   @override
   void initState() {
     super.initState();
@@ -151,32 +154,31 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       case LibSort.completion:
         items.sort((a, b) => a.completion.compareTo(b.completion));
     }
-    void search() => openPage(context, SearchPage(kind: kind));
-
-    final searchBox = Tappable(
-      onTap: search,
-      child: Container(
-        height: 44,
-        width: wide ? 320 : double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: C.surface,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: C.line),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search, size: 18, color: C.meta),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Search the library or add something new',
-                style: T.sec.copyWith(color: C.meta),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    final filtered = _availability != _Availability.all || selected.isNotEmpty;
+    final optionsButton = Tooltip(
+      message: _showOptions ? 'Hide view options' : 'Sort and filter',
+      child: Semantics(
+        button: true,
+        toggled: _showOptions,
+        label: 'Sort and filter',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: const Key('library-options'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _showOptions = !_showOptions),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Badge(
+              isLabelVisible: filtered && !_showOptions,
+              smallSize: 8,
+              backgroundColor: C.accent,
+              child: Icon(
+                Icons.filter_list,
+                size: 22,
+                color: _showOptions || filtered ? C.accent : C.secondary,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -209,77 +211,77 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               children: [
                 PageTitle(
                   'Library',
-                  trailing: wide
-                      ? Row(
-                          children: [
-                            const AddTitleButton(),
-                            RefreshIcon(onTap: refresh),
-                            const SizedBox(width: 8),
-                            searchBox,
-                          ],
-                        )
-                      : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      optionsButton,
+                      if (wide) RefreshIcon(onTap: refresh),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
-                if (!wide) ...[searchBox, const SizedBox(height: 16)],
                 if (wide) SizedBox(width: 360, child: seg) else seg,
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    SizedBox(
-                      width: wide ? 210 : 150,
-                      child: Select<LibSort>(
-                        label: 'Sort by',
-                        value: sort,
-                        items: const {
-                          LibSort.title: 'Title',
-                          LibSort.added: 'Date added',
-                          LibSort.completion: 'Completion',
-                        },
-                        onChanged: (sortBy) => _setView(sortBy: sortBy),
+                if (_showOptions) ...[
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: wide ? 210 : 150,
+                        child: Select<LibSort>(
+                          label: 'Sort by',
+                          value: sort,
+                          items: const {
+                            LibSort.title: 'Title',
+                            LibSort.added: 'Date added',
+                            LibSort.completion: 'Completion',
+                          },
+                          onChanged: (sortBy) => _setView(sortBy: sortBy),
+                        ),
                       ),
-                    ),
-                    SizedBox(
-                      width: wide ? 210 : 150,
-                      child: Select<bool>(
-                        label: 'Artwork size',
-                        value: compactTiles,
-                        items: const {false: 'Comfortable', true: 'Compact'},
-                        onChanged: (compact) => _setView(compact: compact),
+                      SizedBox(
+                        width: wide ? 210 : 150,
+                        child: Select<bool>(
+                          label: 'Artwork size',
+                          value: compactTiles,
+                          items: const {false: 'Comfortable', true: 'Compact'},
+                          onChanged: (compact) => _setView(compact: compact),
+                        ),
                       ),
-                    ),
-                    SizedBox(
-                      width: wide ? 210 : 150,
-                      child: Select<_Availability>(
-                        label: 'Availability',
-                        value: _availability,
-                        items: const {
-                          _Availability.all: 'All titles',
-                          _Availability.complete: 'Complete',
-                          _Availability.missing: 'Missing files',
-                        },
-                        onChanged: (availability) =>
-                            _setView(availability: availability),
+                      SizedBox(
+                        width: wide ? 210 : 150,
+                        child: Select<_Availability>(
+                          label: 'Availability',
+                          value: _availability,
+                          items: const {
+                            _Availability.all: 'All titles',
+                            _Availability.complete: 'Complete',
+                            _Availability.missing: 'Missing files',
+                          },
+                          onChanged: (availability) =>
+                              _setView(availability: availability),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                if (instances.length > 1)
-                  SizedBox(
-                    width: wide ? 320 : double.infinity,
-                    child: Select<String>(
-                      label: 'Filter by service',
-                      value: selected,
-                      items: {
-                        '': 'All servers',
-                        for (final s in instances) s.id: s.name,
-                      },
-                      onChanged: ref.read(libraryServiceProvider.notifier).set,
-                    ),
+                    ],
                   ),
-                const SizedBox(height: 12),
+                  if (instances.length > 1)
+                    SizedBox(
+                      width: wide ? 320 : double.infinity,
+                      child: Select<String>(
+                        label: 'Filter by service',
+                        value: selected,
+                        items: {
+                          '': 'All servers',
+                          for (final s in instances) s.id: s.name,
+                        },
+                        onChanged: ref
+                            .read(libraryServiceProvider.notifier)
+                            .set,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                ],
                 if (lib.hasError)
                   CenterMessage(
                     'Couldn’t load the library',
@@ -305,13 +307,24 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         : 'No ${_svcName(kind)} connected',
                     body: services.any((s) => s.kind == _svc(kind))
                         ? selected.isEmpty && _availability == _Availability.all
-                              ? 'Search above to add your first ${kindNoun(kind)}.'
+                              ? 'Find your first ${kindNoun(kind)} with Search.'
                               : 'There are no titles matching the current filters.'
                         : 'Add ${_svcName(kind)} in Services to see your ${kind == MediaKind.artist
                               ? 'music'
                               : kind == MediaKind.movie
                               ? 'movies'
                               : 'shows'} here.',
+                    action:
+                        services.any((s) => s.kind == _svc(kind)) &&
+                            selected.isEmpty &&
+                            _availability == _Availability.all
+                        ? Btn(
+                            'Search and add',
+                            kind: BtnKind.primary,
+                            compact: true,
+                            onTap: () => openAddTitle(context, kind),
+                          )
+                        : null,
                   ),
                 for (final f in lib.value?.errors ?? const <ServiceFailure>[])
                   Padding(

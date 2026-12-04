@@ -10,7 +10,6 @@ import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
-import 'requests.dart';
 import 'search.dart';
 import 'services.dart';
 
@@ -164,6 +163,112 @@ Future<void> _openInLibrary(
 void openDiscoverTitle(BuildContext context, DiscoverTitle t) =>
     openPage(context, DiscoverTitlePage(title: t));
 
+/// Whether two listings are the same title. Shows from TVmaze have no TMDB id,
+/// so shows match on TVDB id when both have one.
+bool sameDiscoverTitle(DiscoverTitle a, DiscoverTitle b) {
+  if (a.kind != b.kind) return false;
+  if (a.tvdbId != null && b.tvdbId != null) return a.tvdbId == b.tvdbId;
+  return a.tmdbId > 0 && a.tmdbId == b.tmdbId;
+}
+
+/// Something to browse: Jellyseerr or Radarr lists, or Sonarr (TV from TVmaze).
+bool canDiscover(List<ServiceConfig> services) => services.any(
+  (s) =>
+      s.kind == ServiceKind.jellyseerr ||
+      s.kind == ServiceKind.radarr ||
+      s.kind == ServiceKind.sonarr,
+);
+
+/// Every title of [kind] across [rows], once each, the ones the user doesn't have first.
+List<DiscoverTitle> discoverPicks(
+  List<DiscoverRow> rows,
+  MediaKind kind, {
+  int max = 20,
+}) {
+  final all = <DiscoverTitle>[];
+  for (final r in rows) {
+    for (final t in r.items) {
+      if (t.kind == kind && !all.any((x) => sameDiscoverTitle(x, t))) {
+        all.add(t);
+      }
+    }
+  }
+  final fresh = all.where((t) => t.state == DiscoverState.missing);
+  final rest = all.where((t) => t.state != DiscoverState.missing);
+  return [...fresh, ...rest].take(max).toList();
+}
+
+// ---------------------------------------------------------------------------
+// Home screen section: a movie row and a TV row, with the full page one tap away
+// ---------------------------------------------------------------------------
+
+class DiscoverSection extends ConsumerWidget {
+  const DiscoverSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wide = isWide(context);
+    final services =
+        ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
+    if (!canDiscover(services)) return const SizedBox.shrink();
+    final res = ref.watch(discoverProvider);
+    final rows = res.value?.rows ?? const <DiscoverRow>[];
+    final movies = discoverPicks(rows, MediaKind.movie);
+    final shows = discoverPicks(rows, MediaKind.series);
+    final header = SectionHeader(
+      'Recommended',
+      trailing: rows.isEmpty ? null : 'See all',
+      onTrailing: () => openPage(context, const DiscoverHomePage()),
+    );
+    if (res.value == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          if (res.hasError)
+            Panel(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Couldn’t load recommendations. ${errorText(res.error!)}',
+                  style: T.sec,
+                ),
+              ),
+            )
+          else
+            _Skeleton(pad: 0, wide: wide, hero: false, rows: 1),
+        ],
+      );
+    }
+    if (movies.isEmpty && shows.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('home-discover'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        header,
+        if (movies.isNotEmpty)
+          _PosterRow(
+            id: 'home-movies',
+            title: 'Movies',
+            items: movies,
+            pad: 0,
+            wide: wide,
+            first: true,
+          ),
+        if (shows.isNotEmpty)
+          _PosterRow(
+            id: 'home-shows',
+            title: 'TV shows',
+            items: shows,
+            pad: 0,
+            wide: wide,
+            first: movies.isEmpty,
+          ),
+      ],
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Home: hero plus themed rows
 // ---------------------------------------------------------------------------
@@ -177,12 +282,8 @@ class DiscoverHomePage extends ConsumerWidget {
     final pad = wide ? 32.0 : 16.0;
     final services =
         ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
-    final canBrowse = services.any(
-      (s) => s.kind == ServiceKind.jellyseerr || s.kind == ServiceKind.radarr,
-    );
-    final hasArr = services.any(
-      (s) => s.kind == ServiceKind.sonarr || s.kind == ServiceKind.radarr,
-    );
+    final canBrowse = canDiscover(services);
+    final pushed = Navigator.of(context).canPop();
     final res = ref.watch(discoverProvider);
     final data = res.value;
 
@@ -191,38 +292,25 @@ class DiscoverHomePage extends ConsumerWidget {
       await ref.read(discoverProvider.future);
     }
 
-    final searchButton = Tooltip(
-      message: 'Search for a title',
-      child: Semantics(
-        button: true,
-        label: 'Search for a title',
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // Sonarr / Radarr search adds titles directly; Jellyseerr's only requests them.
-          onTap: () => hasArr
-              ? openAddTitle(context, MediaKind.movie)
-              : openPage(context, const DiscoverPage()),
-          child: const Padding(
-            padding: EdgeInsets.all(8),
-            child: Icon(Icons.search, size: 22, color: C.accent),
+    final children = <Widget>[
+      if (pushed)
+        Padding(
+          padding: EdgeInsets.fromLTRB(pad - 8, wide ? 12 : 4, pad, 0),
+          child: const Align(
+            alignment: Alignment.centerLeft,
+            child: BackLink('Home'),
           ),
         ),
-      ),
-    );
-
-    final children = <Widget>[
       Padding(
-        padding: EdgeInsets.fromLTRB(pad, wide ? 28 : 16, pad, 16),
+        padding: EdgeInsets.fromLTRB(
+          pad,
+          pushed ? 4 : (wide ? 28 : 16),
+          pad,
+          16,
+        ),
         child: PageTitle(
           'Discover',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (wide && canBrowse) RefreshIcon(onTap: refresh),
-              if (canBrowse) searchButton,
-            ],
-          ),
+          trailing: wide && canBrowse ? RefreshIcon(onTap: refresh) : null,
         ),
       ),
     ];
@@ -231,7 +319,7 @@ class DiscoverHomePage extends ConsumerWidget {
       children.add(
         CenterMessage(
           'Nothing to browse yet',
-          body: 'Connect Jellyseerr, Overseerr or Radarr to see trending and popular titles.',
+          body: 'Connect Jellyseerr, Overseerr, Radarr or Sonarr to see trending and popular titles.',
           action: Btn(
             'Add a service',
             kind: BtnKind.primary,
@@ -275,12 +363,20 @@ class DiscoverHomePage extends ConsumerWidget {
           ),
         );
         for (final row in data.rows) {
-          children.add(_PosterRow(row: row, pad: pad, wide: wide));
+          children.add(
+            _PosterRow(
+              id: row.id,
+              title: row.title,
+              items: row.items,
+              pad: pad,
+              wide: wide,
+            ),
+          );
         }
       }
     }
 
-    return Refreshable(
+    final list = Refreshable(
       onRefresh: canBrowse ? refresh : null,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -288,6 +384,7 @@ class DiscoverHomePage extends ConsumerWidget {
         children: children,
       ),
     );
+    return pushed ? Scaffold(body: SafeArea(bottom: false, child: list)) : list;
   }
 }
 
@@ -486,23 +583,41 @@ class _DragAnything extends ScrollBehavior {
 }
 
 class _PosterRow extends StatelessWidget {
-  const _PosterRow({required this.row, required this.pad, required this.wide});
-  final DiscoverRow row;
+  const _PosterRow({
+    required this.id,
+    required this.title,
+    required this.items,
+    required this.pad,
+    required this.wide,
+    this.first = false,
+  });
+  final String id;
+  final String title;
+  final List<DiscoverTitle> items;
   final double pad;
   final bool wide;
+
+  /// Sits right under a section header, so it needs less space above it.
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
     final w = wide ? 144.0 : 112.0;
+    final small = pad == 0;
     return Column(
-      key: ValueKey('discover-row-${row.id}'),
+      key: ValueKey('discover-row-$id'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(pad, 24, pad, 8),
+          padding: EdgeInsets.fromLTRB(
+            pad,
+            first ? 0 : (small ? 12 : 24),
+            pad,
+            8,
+          ),
           child: Semantics(
             header: true,
-            child: Text(row.title, style: T.section),
+            child: Text(title, style: small ? T.label : T.section),
           ),
         ),
         SizedBox(
@@ -512,9 +627,9 @@ class _PosterRow extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: pad),
-              itemCount: row.items.length,
+              itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _PosterTile(title: row.items[i], width: w),
+              itemBuilder: (_, i) => _PosterTile(title: items[i], width: w),
             ),
           ),
         ),
@@ -588,9 +703,16 @@ class _PosterTile extends StatelessWidget {
 }
 
 class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.pad, required this.wide});
+  const _Skeleton({
+    required this.pad,
+    required this.wide,
+    this.hero = true,
+    this.rows = 2,
+  });
   final double pad;
   final bool wide;
+  final bool hero;
+  final int rows;
 
   @override
   Widget build(BuildContext context) {
@@ -610,9 +732,9 @@ class _Skeleton extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            box(double.infinity, 400),
-            for (var r = 0; r < 2; r++) ...[
-              const SizedBox(height: 24),
+            if (hero) box(double.infinity, 400),
+            for (var r = 0; r < rows; r++) ...[
+              if (hero || r > 0) const SizedBox(height: 24),
               box(160, 22),
               const SizedBox(height: 12),
               SizedBox(
@@ -680,7 +802,7 @@ class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
       for (final r
           in ref.watch(discoverProvider).value?.rows ?? const <DiscoverRow>[])
         ...r.items,
-    ].where((x) => x.kind == t.kind && x.tmdbId == t.tmdbId).firstOrNull;
+    ].where((x) => sameDiscoverTitle(x, t)).firstOrNull;
     final st =
         state ??
         (latest?.state == DiscoverState.missing ? null : latest?.state) ??
@@ -786,7 +908,7 @@ class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
                   bottom: false,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: const BackLink('Discover'),
+                    child: const BackLink('Back'),
                   ),
                 ),
               ),

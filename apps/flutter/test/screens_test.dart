@@ -345,7 +345,7 @@ void main() {
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await settle(tester);
-    expect(find.text('Overview'), findsWidgets);
+    expect(find.text('Home'), findsWidgets);
     expect(find.text('Manage your media server from anywhere'), findsNothing);
     await unmount(tester);
   });
@@ -547,7 +547,7 @@ void main() {
       appContext(tester),
     ).read(tabProvider.notifier).set(2);
     await settle(tester);
-    await tester.tap(find.byTooltip('Add a title'));
+    await tester.tap(find.byKey(const Key('add-title')));
     await settle(tester);
     expect(find.text('TV'), findsOneWidget);
     expect(find.text('Movies'), findsOneWidget);
@@ -584,7 +584,7 @@ void main() {
         ),
       ];
     await pumpApp(tester, phone, demo: false, store: store);
-    await tester.tap(find.byTooltip('Add a title'));
+    await tester.tap(find.byKey(const Key('add-title')));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'harbor town');
     await settle(tester);
@@ -601,9 +601,7 @@ void main() {
 
   group('discover', () {
     Future<void> openDiscover(WidgetTester tester) async {
-      ProviderScope.containerOf(appContext(tester))
-          .read(tabProvider.notifier)
-          .set(4);
+      openPage(appContext(tester), const DiscoverHomePage());
       await settle(tester);
     }
 
@@ -615,11 +613,15 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets('browse rows from the tab bar and open a title', (
+    testWidgets('home shows movies and shows, and opens the full page', (
       tester,
     ) async {
       await pumpApp(tester, phone);
-      await tester.tap(find.text('Discover'));
+      final section = find.byKey(const ValueKey('home-discover'));
+      await scrollTo(tester, section);
+      expect(find.byKey(const ValueKey('discover-row-home-movies')), findsOne);
+      expect(find.byKey(const ValueKey('discover-row-home-shows')), findsOne);
+      await tester.tap(find.text('See all'));
       await settle(tester);
       expect(find.byType(DiscoverHomePage), findsOneWidget);
       expect(find.text('Trending now'), findsOneWidget);
@@ -677,7 +679,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
 
       // Back on Discover, the refreshed rows mark it too.
-      await tester.tap(find.text('Discover').first);
+      await tester.tap(find.text('Back').first);
       await settle(tester);
       expect(
         find.bySemanticsLabel(
@@ -701,7 +703,7 @@ void main() {
         expect(find.text('Downloading'), findsWidgets);
         expect(find.text('Download'), findsNothing);
         expect(find.text('Request'), findsNothing);
-        await tester.tap(find.text('Discover').first);
+        await tester.tap(find.text('Back').first);
         await settle(tester);
 
         await openPoster(tester, 'Saltmarsh');
@@ -743,8 +745,7 @@ void main() {
 
     testWidgets('lays out on desktop with the sidebar', (tester) async {
       await pumpApp(tester, desktop);
-      await tester.tap(find.text('Discover'));
-      await settle(tester);
+      await openDiscover(tester);
       expect(find.text('Trending now'), findsOneWidget);
       await openPoster(tester, 'Glasswork');
       expect(find.text('Downloading'), findsWidgets);
@@ -755,12 +756,54 @@ void main() {
     testWidgets('asks for a service when nothing can be browsed', (
       tester,
     ) async {
-      final store = MemoryServiceStore()..items = const [_sonarr];
+      final store = MemoryServiceStore()
+        ..items = const [
+          ServiceConfig(
+            id: 'lidarr',
+            kind: ServiceKind.lidarr,
+            name: 'Lidarr',
+            baseUrl: 'https://media.example/lidarr',
+          ),
+        ];
       await pumpApp(tester, phone, demo: false, store: store);
       await openDiscover(tester);
       expect(find.text('Nothing to browse yet'), findsOneWidget);
       expect(find.text('Add a service'), findsOneWidget);
       await unmount(tester);
     });
+  });
+
+  testWidgets('search sits in the tab bar instead of on every screen', (
+    tester,
+  ) async {
+    await pumpApp(tester, phone);
+    for (final tab in [0, 2]) {
+      ProviderScope.containerOf(appContext(tester))
+          .read(tabProvider.notifier)
+          .set(tab);
+      await settle(tester);
+      expect(
+        find.text('Search the library or add something new'),
+        findsNothing,
+      );
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byKey(const Key('add-title')), findsOneWidget);
+    }
+    expect(find.text('Discover'), findsNothing, reason: 'no Discover tab');
+    await unmount(tester);
+  });
+
+  testWidgets('library view options fold away until asked for', (tester) async {
+    await pumpApp(tester, phone);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(2);
+    await settle(tester);
+    expect(find.text('Sort by'), findsNothing);
+    await tester.tap(find.byKey(const Key('library-options')));
+    await settle(tester);
+    expect(find.text('Sort by'), findsOneWidget);
+    expect(find.text('Availability'), findsOneWidget);
+    await unmount(tester);
   });
 }

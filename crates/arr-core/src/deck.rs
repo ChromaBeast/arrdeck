@@ -10,6 +10,7 @@ use crate::{
     qbit::QbitClient,
     sab::SabClient,
     seerr::SeerrClient,
+    tvmaze::{TvMazeClient, TVMAZE},
 };
 use futures::future::join_all;
 use std::{
@@ -141,11 +142,34 @@ struct State {
 #[derive(Default)]
 pub struct ArrDeck {
     state: RwLock<State>,
+    /// Where Discover's TV shows come from without Jellyseerr; empty means TVmaze.
+    tvmaze_base: String,
 }
 
 impl ArrDeck {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Points Discover's TV rows at another TVmaze-compatible server (tests use a mock).
+    #[doc(hidden)]
+    pub fn with_tvmaze_base(mut self, base: &str) -> Self {
+        self.tvmaze_base = base.to_string();
+        self
+    }
+
+    /// TV rows from TVmaze, for a Sonarr user whose other sources list no shows.
+    /// Best effort: a failure leaves the rows out without reporting a broken service.
+    async fn tv_rows(&self) -> Vec<DiscoverRow> {
+        let base = if self.tvmaze_base.is_empty() {
+            TVMAZE
+        } else {
+            &self.tvmaze_base
+        };
+        match TvMazeClient::new(base) {
+            Ok(c) => c.discover_rows().await.unwrap_or_default(),
+            Err(_) => Vec::new(),
+        }
     }
 
     /// Replaces the whole service list. Fails (and keeps the old list) if any config is invalid.
@@ -755,7 +779,8 @@ impl ArrDeck {
     /// Rows of movies and shows to browse, each marked with where it already is.
     ///
     /// Rows come from the first Jellyseerr that answers (its TMDB-backed discover
-    /// endpoints), or else from Radarr's own Discover lists. Every Sonarr / Radarr
+    /// endpoints), or else from Radarr's own Discover lists. With Sonarr and no shows
+    /// in those rows, TVmaze's popular and new shows are added. Every Sonarr / Radarr
     /// library and queue is checked so titles the user has, or is downloading,
     /// aren't offered again.
     pub async fn discover_home(&self) -> DiscoverResponse {
@@ -777,10 +802,20 @@ impl ArrDeck {
             }
             (Vec::new(), errors)
         };
-        let ((mut rows, mut errors), owned, queues) = futures::join!(
+        let has_sonarr = arrs.iter().any(|a| a.flavor == Flavor::Sonarr);
+        // Without Jellyseerr, only TVmaze can list shows; ask it alongside the rest.
+        let early_tv = async {
+            if has_sonarr && seerrs.is_empty() {
+                Some(self.tv_rows().await)
+            } else {
+                None
+            }
+        };
+        let ((mut rows, mut errors), owned, queues, mut tv) = futures::join!(
             seerr_rows,
             join_all(arrs.iter().map(|a| a.owned())),
             join_all(arrs.iter().map(|a| a.queue())),
+            early_tv,
         );
 
         if rows.is_empty() {
@@ -794,6 +829,21 @@ impl ArrDeck {
                     Err(e) => errors.push(failure(&a.id, &a.name, e)),
                 }
             }
+        }
+
+        // Shows next to movies: when the rows so far are all movies, add TV rows after the first.
+        if has_sonarr
+            && !rows
+                .iter()
+                .flat_map(|r| &r.items)
+                .any(|t| t.kind == MediaKind::Series)
+        {
+            let tv_rows = match tv.take() {
+                Some(r) => r,
+                None => self.tv_rows().await,
+            };
+            let at = rows.len().min(1);
+            rows.splice(at..at, tv_rows);
         }
 
         let mut holdings = Holdings::default();
@@ -872,7 +922,10 @@ impl ArrDeck {
                 .ok()
                 .and_then(|p| p.get("tmdbId").and_then(|v| v.as_i64()))
         };
-        if let Some(i) = found.iter().position(|r| tmdb_of(r) == Some(title.tmdb_id)) {
+        if let Some(i) = found
+            .iter()
+            .position(|r| title.tmdb_id > 0 && tmdb_of(r) == Some(title.tmdb_id))
+        {
             return Ok(found.into_iter().nth(i).expect("index from position"));
         }
         let mut same: Vec<SearchResult> = found

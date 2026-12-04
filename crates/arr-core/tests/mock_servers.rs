@@ -1247,6 +1247,134 @@ async fn discover_home_falls_back_to_radarr_lists() {
     assert_eq!(res.rows[3].items[0].title, "The Last Lighthouse");
 }
 
+#[tokio::test]
+async fn discover_home_adds_tvmaze_shows_for_sonarr_without_jellyseerr() {
+    let radarr = MockServer::start().await;
+    json_get(
+        &radarr,
+        "/api/v3/importlist/movie",
+        json!([{"tmdbId": 700, "title": "Nightjar", "year": 2024, "isTrending": true},
+               {"tmdbId": 701, "title": "Harbor Point", "isPopular": true}]),
+    )
+    .await;
+    json_get(&radarr, "/api/v3/movie", json!([])).await;
+    json_get(&radarr, "/api/v3/queue", json!({"records": []})).await;
+
+    let sonarr = MockServer::start().await;
+    json_get(
+        &sonarr,
+        "/api/v3/series",
+        json!([{"id": 3, "title": "Lowlight", "tvdbId": 9001,
+                "statistics": {"episodeFileCount": 2}}]),
+    )
+    .await;
+    json_get(&sonarr, "/api/v3/queue", json!({"records": []})).await;
+
+    let tvmaze = MockServer::start().await;
+    json_get(
+        &tvmaze,
+        "/schedule/web",
+        json!([
+            {"airdate": "2026-12-04", "_embedded": {"show": {
+                "id": 1, "name": "Lowlight", "premiered": "2026-10-01", "weight": 90,
+                "externals": {"thetvdb": 9001}, "rating": {"average": 8.3},
+                "image": {"medium": "https://tvm/m1.jpg", "original": "https://tvm/o1.jpg"},
+                "summary": "<p><b>Lowlight</b> follows paramedics.</p>"}}},
+            {"airdate": "2026-12-04", "_embedded": {"show": {
+                "id": 1, "name": "Lowlight", "weight": 90, "externals": {"thetvdb": 9001}}}},
+            {"airdate": "2026-12-04", "_embedded": {"show": {
+                "id": 2, "name": "No TVDB", "weight": 100, "externals": {}}}}
+        ]),
+    )
+    .await;
+    Mock::given(method("GET"))
+        .and(path("/schedule"))
+        .and(query_param("country", "US"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+            {"airdate": "2026-12-04", "show": {
+                "id": 3, "name": "Copper Coast", "premiered": "2015-01-01", "weight": 99,
+                "externals": {"thetvdb": 9002}}}
+        ])))
+        .mount(&tvmaze)
+        .await;
+
+    let deck = ArrDeck::new().with_tvmaze_base(&tvmaze.uri());
+    deck.set_services(vec![
+        cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
+        cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
+    ])
+    .unwrap();
+    let res = deck.discover_home().await;
+    assert!(res.errors.is_empty(), "{:?}", res.errors);
+    let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "radarr-trending",
+            "tvmaze-popular",
+            "tvmaze-new",
+            "radarr-popular"
+        ],
+        "TV rows sit right after the first movie row"
+    );
+    let popular = &res.rows[1].items;
+    let titles: Vec<_> = popular.iter().map(|t| t.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Copper Coast", "Lowlight"],
+        "by weight, once each, TVDB only"
+    );
+    let lowlight = &popular[1];
+    assert_eq!(lowlight.kind, MediaKind::Series);
+    assert_eq!(lowlight.tvdb_id, Some(9001));
+    assert_eq!(lowlight.year, Some(2026));
+    assert_eq!(lowlight.rating, Some(8.3));
+    assert_eq!(lowlight.poster_url.as_deref(), Some("https://tvm/o1.jpg"));
+    assert_eq!(
+        lowlight.overview.as_deref(),
+        Some("Lowlight follows paramedics.")
+    );
+    assert_eq!(
+        lowlight.state,
+        DiscoverState::Available,
+        "Sonarr has it, by TVDB id"
+    );
+    assert_eq!(lowlight.library_id.as_deref(), Some("sonarr:3"));
+    let fresh: Vec<_> = res.rows[2].items.iter().map(|t| t.title.as_str()).collect();
+    assert_eq!(fresh, ["Lowlight"], "premiered in the last six months");
+}
+
+#[tokio::test]
+async fn discover_home_leaves_out_tv_rows_when_tvmaze_fails() {
+    let radarr = MockServer::start().await;
+    json_get(
+        &radarr,
+        "/api/v3/importlist/movie",
+        json!([{"tmdbId": 700, "title": "Nightjar", "isTrending": true}]),
+    )
+    .await;
+    json_get(&radarr, "/api/v3/movie", json!([])).await;
+    json_get(&radarr, "/api/v3/queue", json!({"records": []})).await;
+    let sonarr = MockServer::start().await;
+    json_get(&sonarr, "/api/v3/series", json!([])).await;
+    json_get(&sonarr, "/api/v3/queue", json!({"records": []})).await;
+    let tvmaze = MockServer::start().await; // every request 404s
+
+    let deck = ArrDeck::new().with_tvmaze_base(&tvmaze.uri());
+    deck.set_services(vec![
+        cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
+        cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
+    ])
+    .unwrap();
+    let res = deck.discover_home().await;
+    assert!(
+        res.errors.is_empty(),
+        "TVmaze isn't one of the user's services"
+    );
+    let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["radarr-trending"]);
+}
+
 fn discovered(kind: MediaKind, tmdb_id: i64, title: &str) -> DiscoverTitle {
     DiscoverTitle {
         kind,

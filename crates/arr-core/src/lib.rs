@@ -24,6 +24,7 @@ mod prowlarr;
 mod qbit;
 mod sab;
 mod seerr;
+mod tvmaze;
 
 #[cfg(feature = "ffi")]
 mod ffi;
