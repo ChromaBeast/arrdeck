@@ -41,75 +41,53 @@
   <main id="main">
     <section class="hero">
       <div class="wrap">
-        <div class="hero-copy">
-          <h1>Your media servers, in one remote.</h1>
-          <p class="lead">ArrDeck is a native app for Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr, Jellyfin, qBittorrent and SABnzbd. Check the queue, fix a failed import, add a title or approve a request from one place.</p>
-          <div class="ctas">
-            <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/latest">Download for Android</a>
-            <a class="btn" href="https://github.com/ChromaBeast/arrdeck">View on GitHub</a>
+        <h1>Your media servers, in&nbsp;one remote.</h1>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="lead">A native app for Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr, Jellyfin, qBittorrent and SABnzbd. Check the queue, fix a failed import, add a title or approve a request from one place.</p>
+            <div class="dock">
+              <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/latest">Download for Android</a>
+              <a class="textlink" href="https://github.com/ChromaBeast/arrdeck">Source on GitHub</a>
+            </div>
+            <p class="fine">Version 0.4.0, arm64 APK. iOS, macOS and Windows build from source.</p>
           </div>
-          <p class="fine">Version 0.4.0. Google Play listing coming soon. iOS, macOS and Windows build from source.</p>
-        </div>
-        <div class="visual">
-          <img class="desktop" src="/assets/desktop-overview.webp?v=2" width="1280" height="800" alt="ArrDeck on desktop: the Overview with downloads, now playing and upcoming episodes.">
-          <img class="phone device" src="/assets/phone-overview.webp?v=2" width="393" height="852" alt="ArrDeck on a phone: the Overview screen.">
+          <figure class="stage">
+            <img class="desktop" src="/assets/desktop-overview.webp?v=2" width="1280" height="800" alt="ArrDeck on desktop: the Overview with downloads, now playing and upcoming episodes.">
+            <img class="phone device" src="/assets/phone-overview.webp?v=2" width="393" height="852" alt="ArrDeck on a phone: the Overview screen.">
+          </figure>
         </div>
       </div>
     </section>
 
-    <section class="band services" aria-label="Supported services">
-      <div class="wrap">
-        <span class="label">Works with</span>
-        <ul>
+    <section class="section services" aria-labelledby="services-title">
+      <div class="wrap row">
+        <h2 id="services-title" class="side">Works with</h2>
+        <ul class="names">
           <li>Sonarr</li><li>Radarr</li><li>Lidarr</li><li>Prowlarr</li><li>Jellyseerr</li><li>Jellyfin</li><li>qBittorrent</li><li>SABnzbd</li>
         </ul>
       </div>
     </section>
 
-    <section class="band section" id="features">
-      <div class="wrap">
-        <p class="eyebrow">Features</p>
-        <h2>Everything your stack is doing, without opening eight web UIs.</h2>
-        <div class="grid">
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></div>
-            <h3>Overview</h3>
-            <p>Downloads, now playing, upcoming episodes and anything that needs attention, on one screen.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></div>
-            <h3>Queue that explains itself</h3>
-            <p>See why an import failed and fix it: retry, pick another release, or blocklist and search again.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15"/></svg></div>
-            <h3>Library, search and add</h3>
-            <p>Browse series, movies and artists, then add new titles with the right root folder and quality profile.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></div>
-            <h3>Indexers and requests</h3>
-            <p>Check Prowlarr indexer health and test them. Approve or decline Jellyseerr requests on the go.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></div>
-            <h3>Notifications and widgets</h3>
-            <p>Get notified about grabs, imports and failures. Keep active downloads on your home screen.</p>
-          </article>
-          <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></div>
-            <h3>Watch with Jellyfin</h3>
-            <p>Play from your Jellyfin library or use your phone as a remote for another screen.</p>
-          </article>
-        </div>
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap row">
+        <h2 id="features-title" class="side">Everything your stack is doing, without opening eight web&nbsp;UIs.</h2>
+        <dl class="list">
+          <div><dt>Overview</dt><dd>Downloads, now playing, upcoming episodes and anything that needs attention, on one screen.</dd></div>
+          <div><dt>A queue that explains itself</dt><dd>See why an import failed and fix it: retry, pick another release, or blocklist and search again.</dd></div>
+          <div><dt>Library, search and add</dt><dd>Browse series, movies and artists, then add new titles with the right root folder and quality profile.</dd></div>
+          <div><dt>Indexers and requests</dt><dd>Check Prowlarr indexer health and test them. Approve or decline Jellyseerr requests on the go.</dd></div>
+          <div><dt>Notifications and widgets</dt><dd>Get notified about grabs, imports and failures. Keep active downloads on your home screen.</dd></div>
+          <div><dt>Watch with Jellyfin</dt><dd>Play from your Jellyfin library or use your phone as a remote for another screen.</dd></div>
+        </dl>
       </div>
     </section>
 
-    <section class="band alt section" id="screens">
+    <section class="section" id="screens" aria-labelledby="screens-title">
       <div class="wrap">
-        <p class="eyebrow">Screens</p>
-        <h2>Built for one hand on the couch.</h2>
-        <p class="lead">Native layouts for phones, tablets and desktops, sharing one Rust core that talks to your servers.</p>
+        <div class="row">
+          <h2 id="screens-title" class="side">Built for one hand on the couch.</h2>
+          <p class="lead">Native layouts for phones, tablets and desktops, sharing one Rust core that talks to your servers.</p>
+        </div>
         <div class="screens">
           <figure><img class="device" src="/assets/phone-queue.webp" width="393" height="852" loading="lazy" alt="Queue screen with active downloads and a failed import."><figcaption>Queue</figcaption></figure>
           <figure><img class="device" src="/assets/phone-library.webp" width="393" height="852" loading="lazy" alt="Library screen with series posters."><figcaption>Library</figcaption></figure>
@@ -118,40 +96,44 @@
       </div>
     </section>
 
-    <section class="band section privacy" id="privacy">
-      <div class="wrap">
-        <div>
-          <p class="eyebrow">Privacy</p>
-          <h2>It only talks to your servers.</h2>
+    <section class="section" id="privacy" aria-labelledby="privacy-title">
+      <div class="wrap row">
+        <div class="side">
+          <h2 id="privacy-title">It only talks to your servers.</h2>
           <p class="lead">No accounts, analytics, ads or crash reporting. Server addresses and API keys stay in your device’s secure storage.</p>
-          <a class="textlink" href="/privacy">Read the privacy policy →</a>
+          <a class="textlink" href="/privacy">Read the privacy policy</a>
         </div>
-        <ul class="points">
-          <li><strong>Direct connections</strong><span>Requests go straight from your device to the servers you add.</span></li>
-          <li><strong>Background checks on device</strong><span>Notifications and widgets come from your phone checking your servers, not a push service.</span></li>
-          <li><strong>Open source</strong><span>Read every line on GitHub.</span></li>
-        </ul>
+        <dl class="list">
+          <div><dt>Direct connections</dt><dd>Requests go straight from your device to the servers you add.</dd></div>
+          <div><dt>Background checks on device</dt><dd>Notifications and widgets come from your phone checking your servers, not a push service.</dd></div>
+          <div><dt>Open source</dt><dd>Read every line on GitHub.</dd></div>
+        </dl>
       </div>
     </section>
 
-    <section class="band section" id="download">
-      <div class="wrap">
-        <h2>Get ArrDeck</h2>
-        <p class="lead">Free and open source. Connect your first service in under a minute, or explore with demo data first.</p>
-        <div class="platforms">
-          <div class="card platform">
-            <div><h3>Android</h3><p>Version 0.4.0, arm64 APK</p></div>
+    <section class="section" id="download" aria-labelledby="download-title">
+      <div class="wrap row">
+        <div class="side">
+          <h2 id="download-title">Get ArrDeck</h2>
+          <p class="lead">Free and open source. Connect your first service, or explore with demo data first.</p>
+          <div class="dock">
             <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/latest">Download APK</a>
-          </div>
-          <div class="card platform">
-            <div><h3>Google Play</h3><p>In preparation</p></div>
-            <span class="btn" aria-disabled="true">Coming soon</span>
-          </div>
-          <div class="card platform">
-            <div><h3>iOS, macOS, Windows</h3><p>Flutter app, build from source</p></div>
-            <a class="btn" href="https://github.com/ChromaBeast/arrdeck/tree/main/apps/flutter#readme">Build instructions</a>
+            <a class="textlink" href="https://github.com/ChromaBeast/arrdeck/tree/main/apps/flutter#readme">Build instructions</a>
           </div>
         </div>
+        <table class="specs">
+          <caption class="sr-only">ArrDeck specifications</caption>
+          <tbody>
+            <tr><th scope="row">Version</th><td>0.4.0</td></tr>
+            <tr><th scope="row">Android</th><td>arm64 APK from GitHub Releases. Google Play listing in preparation.</td></tr>
+            <tr><th scope="row">iOS, iPadOS, macOS, Windows</th><td>Flutter app, build from source</td></tr>
+            <tr><th scope="row">Core</th><td>Rust, called from Flutter through flutter_rust_bridge</td></tr>
+            <tr><th scope="row">APIs</th><td>Sonarr v3, Radarr v3, Lidarr v1, Prowlarr v1, Jellyseerr v1, Jellyfin, qBittorrent, SABnzbd</td></tr>
+            <tr><th scope="row">Background checks</th><td>About every 15 minutes on phones, every minute on desktop while open</td></tr>
+            <tr><th scope="row">Credentials</th><td>Keychain, Keystore or Credential Manager. The core never stores them.</td></tr>
+            <tr><th scope="row">Licence</th><td>MIT</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
   </main>
