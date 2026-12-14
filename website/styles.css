@@ -178,3 +178,6 @@ h3 { font-size: 20px; line-height: 28px; }
   .screens .device { width: 240px; }
   .footer .wrap { flex-direction: column-reverse; align-items: flex-start; gap: 16px; padding-bottom: 40px; }
 }
+
+/* Placeholder for a legal detail the owner still has to supply. Remove before launch. */
+.tbd { background: #5c4a00; color: #ffe9a3; padding: 0 4px; border-radius: 3px; }
