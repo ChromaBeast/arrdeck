@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terms of use | ArrDeck</title>
+  <meta name="description" content="Terms for using the ArrDeck website and app.">
+  <meta name="theme-color" content="#17181a">
+  <link rel="canonical" href="https://arrdeck.sheershjaiswal.in/terms">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk.woff" as="font" type="font/woff" crossorigin>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ArrDeck">
+  <meta property="og:title" content="Terms of use | ArrDeck">
+  <meta property="og:description" content="Terms for using the ArrDeck website and app.">
+  <meta property="og:url" content="https://arrdeck.sheershjaiswal.in/terms">
+  <meta property="og:image" content="https://arrdeck.sheershjaiswal.in/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ArrDeck overview screen with downloads, now playing and upcoming episodes.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Terms of use | ArrDeck">
+  <meta name="twitter:description" content="Terms for using the ArrDeck website and app.">
+  <meta name="twitter:image" content="https://arrdeck.sheershjaiswal.in/assets/og-image.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="ArrDeck home"><img src="/assets/logo.svg" alt="" width="28" height="28">ArrDeck</a>
+      <div class="nav-right">
+        <nav class="links" id="links" aria-label="Main">
+          <a href="/#features">Features</a>
+          <a href="/#screens">Screens</a>
+          <a href="/privacy">Privacy</a>
+          <a href="https://github.com/ChromaBeast/arrdeck">GitHub</a>
+          <a class="btn primary small" href="/#download">Download</a>
+        </nav>
+        <a class="btn primary small nav-dl" href="/#download">Download</a>
+        <button class="menu" type="button" aria-controls="links" aria-expanded="false" aria-label="Open menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="wrap doc">
+
+        <h1>ArrDeck Terms of Use</h1>
+        <p><em>Last updated: 14 December 2026</em></p>
+        <p>These terms cover the ArrDeck website (arrdeck.sheershjaiswal.in) and the ArrDeck app. ArrDeck is an independent, free and open source project run by Sheersh Jaiswal, New Delhi, India. Nothing on this site is sold, so there is nothing to pay for or refund.</p>
+        <h2>The app and its licence</h2>
+        <p>The ArrDeck source code is published under the MIT licence on <a href="https://github.com/ChromaBeast/arrdeck">GitHub</a>. The licence text there is the only licence that applies to the software; these terms do not add to or reduce it.</p>
+        <h2>Your servers and your responsibility</h2>
+        <p>ArrDeck is a remote control for services you run yourself. You are responsible for those services, for the content they hold, for the credentials you enter into the app and for using ArrDeck in line with the law that applies to you. The developer has no access to your servers and does not monitor how you use the app.</p>
+        <h2>No warranty</h2>
+        <p>The app and website are provided as is, without warranties of any kind, to the extent permitted by law. ArrDeck can change or remove settings on the services it controls, so keep backups of anything you cannot afford to lose.</p>
+        <h2>Limitation of liability</h2>
+        <p>To the extent permitted by law, the developer is not liable for indirect or consequential loss, or for loss of data, arising from use of the app or website. Nothing here limits any liability that cannot be limited under Indian law.</p>
+        <h2>Third-party names</h2>
+        <p>Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr, Jellyfin, qBittorrent, SABnzbd and other names belong to their owners. ArrDeck is not affiliated with or endorsed by them.</p>
+        <h2>Changes</h2>
+        <p>Changes to these terms are posted here with a new date.</p>
+        <h2>Governing law and complaints</h2>
+        <p>These terms are governed by the laws of India. Courts at <mark class="tbd">[TO BE ADDED: city whose courts have jurisdiction]</mark> have jurisdiction, subject to any rights you have as a consumer. For complaints see the <a href="/grievance">Grievance Officer</a> page.</p>
+    </article>
+  </main>
+  <footer class="band footer">
+    <div class="wrap">
+      <div>
+        <p class="fine">ArrDeck is an independent project and is not affiliated with Sonarr, Radarr, Jellyfin or any other service it supports.</p>
+        <p class="fine">Operated by Sheersh Jaiswal, New Delhi, India. <mark class="tbd">[TO BE ADDED: registered business name and full postal address]</mark></p>
+      </div>
+      <nav aria-label="Footer">
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/grievance">Grievance Officer</a>
+        <a href="https://github.com/ChromaBeast/arrdeck">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    const menu = document.querySelector('.menu');
+    const links = document.getElementById('links');
+    menu.addEventListener('click', () => {
+      const open = links.classList.toggle('open');
+      menu.setAttribute('aria-expanded', String(open));
+      menu.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    });
+    links.addEventListener('click', (e) => {
+      if (e.target.closest('a')) { links.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); }
+    });
+  </script>
+</body>
+</html>
