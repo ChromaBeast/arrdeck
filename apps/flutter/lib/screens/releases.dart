@@ -5,6 +5,7 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/release_filters.dart';
 import '../ui/widgets.dart';
 
 Future<void> openRelease(
@@ -29,11 +30,6 @@ final _releasesProvider = FutureProvider.autoDispose
       return ref.watch(backendProvider).releases(k.$1, k.$2);
     });
 
-String _resolution(Release r) {
-  final m = RegExp(r'(2160|1080|720|480)').firstMatch(r.quality);
-  return m == null ? 'Other' : '${m[1]}p';
-}
-
 String _age(int hours) =>
     hours < 48 ? '$hours hours old' : '${hours ~/ 24} days old';
 
@@ -53,9 +49,13 @@ class ReleasesView extends ConsumerStatefulWidget {
 
 class _ReleasesViewState extends ConsumerState<ReleasesView> {
   String filter = 'All';
+  ReleaseSort sort = ReleaseSort.recommended;
+  bool approvedOnly = false;
   final grabbing = <String>{};
 
   Future<void> _grab(Release r) async {
+    if (r.rejected && !await confirmRejectedGrab(context, r)) return;
+    if (!mounted) return;
     setState(() => grabbing.add(r.guid));
     try {
       await ref.read(backendProvider).grab(r);
@@ -87,15 +87,18 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
     );
     final all = res.value ?? const <Release>[];
     final resolutions = [
-      '2160p',
-      '1080p',
-      '720p',
-      'Other',
-    ].where((x) => all.any((r) => _resolution(r) == x)).toList();
-    final shown = filter == 'All'
-        ? all
-        : all.where((r) => _resolution(r) == filter).toList();
-    final firstGood = shown.indexWhere((r) => !r.rejected);
+      for (final x in resolutionOrder)
+        if (all.any((r) => resolutionOf(r) == x)) x,
+    ];
+    final shown = sortReleases([
+      for (final r in all)
+        if ((filter == 'All' || resolutionOf(r) == filter) &&
+            !(approvedOnly && r.rejected))
+          r,
+    ], sort);
+    final firstGood = sort == ReleaseSort.recommended
+        ? shown.indexWhere((r) => !r.rejected)
+        : -1;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -148,13 +151,34 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
               options: [
                 ('All', 'All', all.length),
                 for (final x in resolutions)
-                  (x, x, all.where((r) => _resolution(r) == x).length),
+                  (x, x, all.where((r) => resolutionOf(r) == x).length),
               ],
             ),
             const SizedBox(height: 8),
-            Text('Sorted the way the app would pick', style: T.meta),
+            ChipScroller<ReleaseSort>(
+              value: sort,
+              onChanged: (v) => setState(() => sort = v),
+              options: [for (final s in ReleaseSort.values) (s, s.label, null)],
+            ),
             const SizedBox(height: 8),
-            RowList(
+            if (all.any((r) => r.rejected)) ...[
+              Panel(
+                child: ToggleRow(
+                  title: 'Approved only',
+                  subtitle: 'Hide releases your profile rejects.',
+                  value: approvedOnly,
+                  onChanged: (v) => setState(() => approvedOnly = v),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (shown.isEmpty)
+              const CenterMessage(
+                'No releases match',
+                body: 'Change the resolution or show rejected releases.',
+              )
+            else
+              RowList(
               children: [
                 for (var i = 0; i < shown.length; i++)
                   ReleaseRow(
@@ -187,10 +211,18 @@ class ReleaseRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final meta = ReleaseMeta.of(r);
+    final details = [
+      if (meta.languages.isNotEmpty) meta.languages.join(' + '),
+      if (meta.score != null) 'Score ${meta.score}',
+      if (meta.fullSeason) 'Full season',
+      ?meta.group,
+    ].join(', ');
     final proto = r.protocol == TransferProtocol.usenet ? 'Usenet' : 'Torrent';
     final bits = [
       proto,
       if (r.seeders != null) '${r.seeders} seeders',
+      if (meta.leechers != null) '${meta.leechers} leechers',
       r.indexer,
       _age(r.ageHours.toInt()),
     ].where((s) => s.isNotEmpty).join(', ');
@@ -218,7 +250,8 @@ class ReleaseRow extends StatelessWidget {
                   style: T.sec.copyWith(fontSize: 13),
                 ),
                 Text(bits, style: T.meta),
-                for (final why in r.rejections.take(2))
+                if (details.isNotEmpty) Text(details, style: T.meta),
+                for (final why in r.rejections)
                   StatusText(why, C.warning),
               ],
             ),
@@ -235,4 +268,46 @@ class ReleaseRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks before sending a release the profile rejected to the download client.
+Future<bool> confirmRejectedGrab(BuildContext context, Release r) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => Dialog(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Grab a rejected release?', style: T.section),
+                const SizedBox(height: 8),
+                Text(r.title, style: T.sec),
+                const SizedBox(height: 8),
+                for (final why in r.rejections) StatusText(why, C.warning),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Btn(
+                      'Cancel',
+                      kind: BtnKind.text,
+                      onTap: () => Navigator.pop(ctx, false),
+                    ),
+                    const SizedBox(width: 8),
+                    Btn('Grab anyway', onTap: () => Navigator.pop(ctx, true)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return ok ?? false;
 }

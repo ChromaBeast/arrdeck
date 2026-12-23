@@ -5,6 +5,7 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/release_filters.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
 import 'releases.dart';
@@ -250,6 +251,9 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
   String? error;
   bool loading = false;
   String filter = 'All';
+  ReleaseCategory? category;
+  ReleaseSort sort = ReleaseSort.newest;
+  bool showAdult = false;
   final grabbing = <String>{};
 
   @override
@@ -274,7 +278,13 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
     });
     try {
       final r = await ref.read(backendProvider).indexerSearch(svc.id, term);
-      if (mounted) setState(() => results = r);
+      if (mounted) {
+        setState(() {
+          results = r;
+          filter = 'All';
+          category = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -300,13 +310,29 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
     final all = results ?? const <Release>[];
     String proto(Release r) =>
         r.protocol == TransferProtocol.usenet ? 'Usenet' : 'Torrent';
-    final shown = filter == 'All'
-        ? all
-        : all.where((r) => proto(r) == filter).toList();
+    final categories = {for (final r in all) r: categoryOf(r)};
+    final hasAdult = categories.containsValue(ReleaseCategory.adult);
+    final visible = [
+      for (final r in all)
+        if (showAdult || categories[r] != ReleaseCategory.adult) r,
+    ];
+    final present = [
+      for (final c in ReleaseCategory.values)
+        if (visible.any((r) => categories[r] == c)) c,
+    ];
+    final selected = present.contains(category) ? category : null;
     final counts = {
       for (final p in ['Torrent', 'Usenet'])
-        p: all.where((r) => proto(r) == p).length,
+        p: visible.where((r) => proto(r) == p).length,
     };
+    // A protocol with nothing left to show has no tab, so don't filter by it.
+    final protocol = counts.values.every((c) => c > 0) ? filter : 'All';
+    final shown = sortReleases([
+      for (final r in visible)
+        if ((protocol == 'All' || proto(r) == protocol) &&
+            (selected == null || categories[r] == selected))
+          r,
+    ], sort);
 
     final body = PageBody(
       wide: wide,
@@ -344,12 +370,49 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
         else if (all.isNotEmpty) ...[
           if (counts.values.every((c) => c > 0)) ...[
             Segmented<String>(
-              value: filter,
+              value: protocol,
               onChanged: (v) => setState(() => filter = v),
               options: [
-                ('All', 'All', all.length),
+                ('All', 'All', visible.length),
                 for (final e in counts.entries) (e.key, e.key, e.value),
               ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (present.length > 1) ...[
+            ChipScroller<ReleaseCategory?>(
+              value: selected,
+              onChanged: (v) => setState(() => category = v),
+              options: [
+                (null, 'Any category', null),
+                for (final c in present) (c, c.label, null),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          ChipScroller<ReleaseSort>(
+            value: sort,
+            onChanged: (v) => setState(() => sort = v),
+            options: [
+              for (final s in const [
+                ReleaseSort.newest,
+                ReleaseSort.seeders,
+                ReleaseSort.largest,
+                ReleaseSort.smallest,
+                ReleaseSort.title,
+              ])
+                (s, s.label, null),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (hasAdult) ...[
+            Panel(
+              child: ToggleRow(
+                title: 'Show adult results',
+                subtitle: 'Hidden unless you turn this on.',
+                value: showAdult,
+                onChanged: (v) => setState(() => showAdult = v),
+              ),
             ),
             const SizedBox(height: 12),
           ],
