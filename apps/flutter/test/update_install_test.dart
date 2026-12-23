@@ -17,6 +17,7 @@ void main() {
         ..write('new build')
         ..close(),
     );
+    addTearDown(() => server.close(force: true));
     final url = 'http://127.0.0.1:${server.port}/file';
     final file = File('${root.path}/file');
 
@@ -32,7 +33,6 @@ void main() {
       sha256Hex: sha256.convert('new build'.codeUnits).toString(),
     );
     expect(file.readAsStringSync(), 'new build');
-    await server.close(force: true);
   });
 
   Future<void> until(bool Function() done) async {
@@ -41,73 +41,71 @@ void main() {
     }
   }
 
-  test('replaces the installed app', () async {
-    final mac = Platform.isMacOS;
-    ProcessResult run(String exe, List<String> args) {
-      final r = Process.runSync(exe, args);
-      expect(r.exitCode, 0, reason: '${r.stderr}');
-      return r;
-    }
+  test(
+    'replaces the installed app',
+    () async {
+      final mac = Platform.isMacOS;
+      ProcessResult run(String exe, List<String> args) {
+        final r = Process.runSync(exe, args);
+        expect(r.exitCode, 0, reason: '${r.stderr}');
+        return r;
+      }
 
-    // A minimal "new release" and an older install of it.
-    final src = Directory('${root.path}/src')..createSync();
-    final download = File('${root.path}/update.${mac ? 'dmg' : 'zip'}');
-    final target =
-        '${root.path}${Platform.pathSeparator}${mac ? 'ArrDeck.app' : 'install'}';
-    final marker = File(
-      mac ? '$target/Contents/Resources/version' : '$target/version',
-    );
-    if (mac) {
-      final macos = Directory('${src.path}/ArrDeck.app/Contents/MacOS')
-        ..createSync(recursive: true);
-      File('/usr/bin/true').copySync('${macos.path}/arrdeck');
-      Directory('${src.path}/ArrDeck.app/Contents/Resources').createSync();
-      File('${src.path}/ArrDeck.app/Contents/Resources/version')
-          .writeAsStringSync('new');
-      File('${src.path}/ArrDeck.app/Contents/Info.plist').writeAsStringSync(
-        '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
-        '<key>CFBundleExecutable</key><string>arrdeck</string>'
-        '<key>CFBundleIdentifier</key><string>test.arrdeck</string></dict></plist>',
+      // A minimal "new release" and an older install of it.
+      final src = Directory('${root.path}/src')..createSync();
+      final download = File('${root.path}/update.${mac ? 'dmg' : 'zip'}');
+      final target =
+          '${root.path}${Platform.pathSeparator}${mac ? 'ArrDeck.app' : 'install'}';
+      final marker = File(
+        mac ? '$target/Contents/Resources/version' : '$target/version',
       );
-      run('codesign', ['--force', '--sign', '-', '${src.path}/ArrDeck.app']);
-      run('hdiutil', [
-        'create',
-        '-srcfolder',
-        src.path,
-        '-format',
-        'UDZO',
+      if (mac) {
+        final macos = Directory('${src.path}/ArrDeck.app/Contents/MacOS')
+          ..createSync(recursive: true);
+        File('/usr/bin/true').copySync('${macos.path}/arrdeck');
+        Directory('${src.path}/ArrDeck.app/Contents/Resources').createSync();
+        File('${src.path}/ArrDeck.app/Contents/Resources/version')
+            .writeAsStringSync('new');
+        File('${src.path}/ArrDeck.app/Contents/Info.plist').writeAsStringSync(
+          '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+          '<key>CFBundleExecutable</key><string>arrdeck</string>'
+          '<key>CFBundleIdentifier</key><string>test.arrdeck</string></dict></plist>',
+        );
+        run('codesign', ['--force', '--sign', '-', '${src.path}/ArrDeck.app']);
+        run('hdiutil', [
+          'create',
+          '-srcfolder',
+          src.path,
+          '-format',
+          'UDZO',
+          download.path,
+        ]);
+      } else {
+        File('${src.path}/arrdeck.exe').writeAsStringSync('exe');
+        File('${src.path}/version').writeAsStringSync('new');
+        run('powershell.exe', [
+          '-NoProfile',
+          '-Command',
+          "Compress-Archive -Path '${src.path}/*' -DestinationPath '${download.path}'",
+        ]);
+      }
+      marker.parent.createSync(recursive: true);
+      marker.writeAsStringSync('old');
+
+      final app = await Process.run('dart', [
+        'test/support/install_then_quit.dart',
         download.path,
-      ]);
-    } else {
-      File('${src.path}/arrdeck.exe').writeAsStringSync('exe');
-      File('${src.path}/version').writeAsStringSync('new');
-      run('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        "Compress-Archive -Path '${src.path}/*' -DestinationPath '${download.path}'",
-      ]);
-    }
-    marker.parent.createSync(recursive: true);
-    marker.writeAsStringSync('old');
+        target,
+      ], runInShell: true);
+      expect(app.exitCode, 0, reason: '${app.stdout}${app.stderr}');
+      await until(() => !download.existsSync());
 
-    // A process id that has already exited, so the script doesn't wait.
-    final done = await Process.start(
-      mac ? 'true' : 'cmd',
-      mac ? [] : ['/c', 'exit'],
-    );
-    await done.exitCode;
-    await startInstaller(
-      download,
-      target: target,
-      relaunch: false,
-      mac: mac,
-      waitFor: done.pid,
-    );
-    await until(() => !download.existsSync());
-
-    expect(marker.readAsStringSync(), 'new');
-    expect(Directory('$target.old').existsSync(), isFalse);
-  }, skip: Platform.isMacOS || Platform.isWindows ? false : 'desktop only');
+      expect(marker.readAsStringSync(), 'new');
+      expect(Directory('$target.old').existsSync(), isFalse);
+    },
+    skip: Platform.isMacOS || Platform.isWindows ? false : 'desktop only',
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   test('won’t update an app run from the disk image', () {
     expect(

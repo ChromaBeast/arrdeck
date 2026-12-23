@@ -318,7 +318,8 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   /// Desktop: check as the app opens and, if the user asked for it, download
   /// now and install when they quit.
   void _startUpdater() {
-    if (isFlutterTest || !updatesSupported || !isDesktop) return;
+    if (ref.read(demoProvider) || isFlutterTest) return;
+    if (!updatesSupported || !isDesktop) return;
     Future<void> fetch() async {
       final u = ref.read(updateProvider).value;
       if (u != null && (ref.read(autoUpdateProvider).value ?? false)) {
@@ -328,12 +329,19 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
 
     ref.listenManual(updateProvider, (_, _) => fetch(), fireImmediately: true);
     ref.listenManual(autoUpdateProvider, (_, _) => fetch());
+    var warned = false;
     _quit = AppLifecycleListener(
       onExitRequested: () async {
-        if (ref.read(autoUpdateProvider).value ?? false) {
-          await ref
+        final auto = ref.read(autoUpdateProvider).value ?? false;
+        if (auto && ref.read(desktopUpdateProvider).ready != null) {
+          final started = await ref
               .read(desktopUpdateProvider.notifier)
               .startInstall(relaunch: false);
+          // Stay open once so the reason can be read; quitting again works.
+          if (!started && !warned) {
+            warned = true;
+            return AppExitResponse.cancel;
+          }
         }
         return AppExitResponse.exit;
       },

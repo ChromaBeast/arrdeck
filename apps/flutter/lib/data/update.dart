@@ -170,6 +170,9 @@ class DesktopUpdate extends Notifier<DesktopUpdateState> {
   @override
   DesktopUpdateState build() => const DesktopUpdateState();
 
+  /// Set once an installer is launched, so there is never a second one.
+  bool _installing = false;
+
   Future<void> download(UpdateInfo u) async {
     if (state.progress != null || state.ready != null) return;
     state = const DesktopUpdateState(progress: 0);
@@ -207,7 +210,8 @@ class DesktopUpdate extends Notifier<DesktopUpdateState> {
   /// Hands over to the install script. The caller then quits the app.
   Future<bool> startInstall({required bool relaunch}) async {
     final file = state.ready;
-    if (file == null) return false;
+    if (file == null || _installing) return false;
+    _installing = true;
     try {
       await startInstaller(
         file,
@@ -220,6 +224,7 @@ class DesktopUpdate extends Notifier<DesktopUpdateState> {
       );
       return true;
     } catch (e) {
+      _installing = false;
       state = DesktopUpdateState(ready: file, error: '$e');
       return false;
     }

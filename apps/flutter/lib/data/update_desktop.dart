@@ -34,8 +34,28 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('arrdeck-' + [guid]::NewGuid())
 try {
   Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force -ErrorAction Stop
   if (Test-Path -LiteralPath (Join-Path $tmp 'arrdeck.exe')) {
-    Copy-Item -Path (Join-Path $tmp '*') -Destination $Dir -Recurse -Force
-    Remove-Item -LiteralPath $Zip -Force
+    # Keep a copy of every file about to be replaced, so a failure part way
+    # through can't leave a mix of versions.
+    $new = Join-Path $tmp '*'
+    $old = "$tmp-old"
+    New-Item -ItemType Directory -Path $old | Out-Null
+    foreach ($f in Get-ChildItem -LiteralPath $tmp -Recurse -File) {
+      $rel = $f.FullName.Substring((Get-Item -LiteralPath $tmp).FullName.Length + 1)
+      $current = Join-Path $Dir $rel
+      if (Test-Path -LiteralPath $current) {
+        $keep = Join-Path $old $rel
+        New-Item -ItemType Directory -Path (Split-Path $keep) -Force | Out-Null
+        Copy-Item -LiteralPath $current -Destination $keep -ErrorAction Stop
+      }
+    }
+    try {
+      Copy-Item -Path $new -Destination $Dir -Recurse -Force -ErrorAction Stop
+      Remove-Item -LiteralPath $Zip -Force
+    } catch {
+      Copy-Item -Path (Join-Path $old '*') -Destination $Dir -Recurse -Force
+    } finally {
+      Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
+    }
   }
 } finally {
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
@@ -139,6 +159,8 @@ Future<void> startInstaller(
             script.path,
             ...args,
           ],
-    mode: ProcessStartMode.detached,
+    // PowerShell exits without running anything when fully detached, which
+    // has no console at all. Either way the script outlives the app.
+    mode: mac ? ProcessStartMode.detached : ProcessStartMode.normal,
   );
 }

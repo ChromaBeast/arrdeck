@@ -14,6 +14,10 @@ on:
       - apps/flutter/macos/**
       - apps/flutter/windows/**
       - apps/flutter/lib/data/update*.dart
+      - apps/flutter/lib/ui/update_panel.dart
+      - apps/flutter/lib/app.dart
+      - apps/flutter/test/update*_test.dart
+      - apps/flutter/test/support/**
   workflow_dispatch:
 
 permissions:
