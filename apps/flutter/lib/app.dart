@@ -37,9 +37,17 @@ class ArrDeckApp extends StatelessWidget {
     themeMode: ThemeMode.dark,
     darkTheme: buildTheme(),
     home: const Root(),
-    builder: splash
-        ? (context, child) => _SplashOver(child: child ?? const SizedBox())
-        : null,
+    builder: (context, child) {
+      var app = child ?? const SizedBox();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        app = Theme(
+          data: Theme.of(context)
+              .copyWith(splashFactory: NoSplash.splashFactory),
+          child: app,
+        );
+      }
+      return splash ? _SplashOver(child: app) : app;
+    },
   );
 }
 

@@ -415,10 +415,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   ),
                 if ((lib.isLoading && items.isEmpty) ||
                     (queuePending && !downloads.hasError))
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: BrandLoader()),
-                  ),
+                  const SkeletonGrid(),
                 if (!queuePending &&
                     lib.hasValue &&
                     items.isEmpty &&

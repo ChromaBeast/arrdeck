@@ -963,11 +963,10 @@ class _Skeleton extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         color: C.surface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(R.poster),
       ),
     );
-    return Semantics(
-      label: 'Loading titles',
+    return Shimmer(
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: pad),
         child: Column(

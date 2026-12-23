@@ -255,7 +255,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         ],
         if (eps!.hasError)
           CenterMessage('Couldn’t load episodes', body: errorText(eps.error!)),
-        if (eps.isLoading) const SizedBox(height: 80),
+        if (eps.isLoading) const SkeletonList(count: 4),
         if (shown.isNotEmpty)
           RowList(
             children: [

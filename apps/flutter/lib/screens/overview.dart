@@ -87,7 +87,7 @@ class OverviewPage extends ConsumerWidget {
               ),
             )
           else if (queue.value == null)
-            const SizedBox(height: 80)
+            const SkeletonList(count: 3)
           else if (items.isEmpty)
             Panel(
               child: Padding(
@@ -200,7 +200,7 @@ class OverviewPage extends ConsumerWidget {
             onTrailing: () => openPage(context, const RequestsPage()),
           ),
           if (res.isLoading && !res.hasValue)
-            const SizedBox(height: 40)
+            const SkeletonList(count: 1)
           else if (pending.isEmpty)
             Panel(
               child: Padding(
@@ -316,6 +316,13 @@ class OverviewPage extends ConsumerWidget {
             body: errorText(dash.error!),
           ),
         ],
+      );
+    }
+    if (d == null && queue.value == null && !queue.hasError) {
+      return PageBody(
+        wide: wide,
+        onRefresh: refresh,
+        children: [header, const SizedBox(height: 16), const SkeletonHome()],
       );
     }
     if (services.isEmpty && !wide) {

@@ -193,6 +193,11 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
               'Couldn’t load the calendar',
               body: errorText(cal.error!),
             ),
+          if (!cal.hasError && !cal.hasValue)
+            const Padding(
+              padding: EdgeInsets.only(top: 20),
+              child: SkeletonCalendar(),
+            ),
           if (!cal.hasError && cal.hasValue && shownDays.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 48),

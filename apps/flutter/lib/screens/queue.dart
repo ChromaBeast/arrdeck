@@ -139,7 +139,7 @@ class _QueuePageState extends ConsumerState<QueuePage> {
         ),
       );
     } else if (q.value == null) {
-      body = _Skeleton(wide: wide);
+      body = const SkeletonList(count: 4);
     } else if (shown.isEmpty &&
         (_picks.isNotEmpty || _search.text.trim().isNotEmpty)) {
       body = const Padding(
@@ -381,12 +381,7 @@ class _QueueActivityPage extends ConsumerWidget {
               subtitle: 'Last 24 hours',
               trailing: RefreshIcon(onTap: refresh),
             ),
-            if (activity.isLoading && events.isEmpty)
-              const Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Loading activity',
-                ),
-              ),
+            if (activity.isLoading && events.isEmpty) const SkeletonList(),
             if (activity.hasError)
               CenterMessage(
                 'Couldn’t refresh activity',
@@ -766,48 +761,6 @@ class _QueueSheet extends StatelessWidget {
             color: C.error,
           ),
           const SizedBox(height: 12),
-        ],
-      ),
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.wide});
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget block(double w, double h) => Container(
-      width: w,
-      height: h,
-      decoration: BoxDecoration(
-        color: C.raised,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
-    return Semantics(
-      label: 'Loading the queue',
-      child: RowList(
-        children: [
-          for (var n = 0; n < 3; n++)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  block(wide ? 32 : 40, wide ? 46 : 58),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      block(160, 12),
-                      const SizedBox(height: 8),
-                      block(100, 10),
-                    ],
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );

@@ -230,15 +230,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               ),
             ),
           ),
-          if (loading)
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: C.secondary,
-              ),
-            ),
+          if (loading) const BrandLoader(size: 18),
         ],
       ),
     );
@@ -638,12 +630,7 @@ class _AddSheetState extends ConsumerState<AddSheet> {
             if (c == null && error == null)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: C.secondary,
-                  ),
-                ),
+                child: Center(child: BrandLoader()),
               ),
             if (c != null) ...[
               Select<int>(
