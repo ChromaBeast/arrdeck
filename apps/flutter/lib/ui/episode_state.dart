@@ -4,8 +4,8 @@ import '../src/rust/api/models.dart';
 /// reports, so duplicate or translated titles don't mix up.
 QueueItem? episodeDownload(MediaItem item, Episode e, List<QueueItem> queue) {
   for (final q in queue) {
-    if (q.status == QueueStatus.completed ||
-        q.arrLink?.serviceId != item.serviceId ||
+    // A finished download stays until the episode reports its file.
+    if (q.arrLink?.serviceId != item.serviceId ||
         q.arrLink?.mediaId != item.nativeId) {
       continue;
     }

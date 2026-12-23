@@ -5,11 +5,11 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/open_media.dart';
 import '../ui/rows.dart';
 import '../ui/filter_panel.dart';
 import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
-import 'detail.dart';
 
 /// Opens the title page behind a calendar entry, where it can be searched for.
 Future<void> openCalendarEntry(
@@ -18,20 +18,14 @@ Future<void> openCalendarEntry(
   CalendarEntry e,
 ) async {
   if (e.mediaId == null) return;
-  try {
-    final lib = await ref.read(libraryProvider(e.kind).future);
-    final item = lib.items
-        .where((m) => m.serviceId == e.serviceId && m.nativeId == e.mediaId)
-        .firstOrNull;
-    if (!context.mounted) return;
-    if (item == null) {
-      toast(context, '${e.title} isn’t in your library any more', error: true);
-      return;
-    }
-    openPage(context, DetailPage(item: item));
-  } catch (err) {
-    if (context.mounted) toast(context, errorText(err), error: true);
-  }
+  await openLibraryItem(
+    context,
+    ref,
+    kind: e.kind,
+    serviceId: e.serviceId,
+    mediaId: e.mediaId!,
+    title: e.title,
+  );
 }
 
 DateTime _sunday(DateTime d) {

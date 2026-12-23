@@ -115,7 +115,8 @@ Future<DiscoverState?> sendForDownload(
   if (t.kind == MediaKind.series) {
     if (!context.mounted) return null;
     seasons = await askSeasons(context, t.title);
-    if (seasons == null) return null;
+    // The page may have closed while the dialog was up.
+    if (seasons == null || !context.mounted) return null;
   }
   try {
     await backend.requestMedia(
@@ -387,9 +388,14 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
       }
       final limit = ref.watch(maxRatingProvider);
       final everything = [for (final r in data.rows) ...r.items];
-      final rows = [
-        for (final r in data.rows) (r, filters.apply(r.items, limit)),
-      ].where((e) => e.$2.isNotEmpty).toList();
+      // A row with more pages stays, even if nothing on the first one matches.
+      final rows =
+          [for (final r in data.rows) (r, filters.apply(r.items, limit))]
+              .where(
+                (e) =>
+                    e.$2.isNotEmpty || e.$1.items.firstOrNull?.seerrId != null,
+              )
+              .toList();
       if (showFilters) {
         children.add(
           Padding(
@@ -407,7 +413,7 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
         for (final (r, items) in rows)
           DiscoverRow(id: r.id, title: r.title, items: items),
       ]);
-      if (hero == null && everything.isNotEmpty) {
+      if (rows.isEmpty && everything.isNotEmpty) {
         children.add(
           CenterMessage(
             'No titles match',
@@ -422,7 +428,7 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
                   ),
           ),
         );
-      } else if (hero == null) {
+      } else if (everything.isEmpty) {
         children.add(
           const CenterMessage(
             'Nothing to show right now',
@@ -430,19 +436,21 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
           ),
         );
       } else {
-        children.add(
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: _Hero(title: hero, wide: wide),
-          ),
-        );
-        for (final (row, items) in rows) {
+        if (hero != null) {
+          children.add(
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: _Hero(title: hero, wide: wide),
+            ),
+          );
+        }
+        for (final (row, _) in rows) {
           children.add(
             _PosterRow(
               key: ValueKey('row-${row.id}'),
               id: row.id,
               title: row.title,
-              items: items,
+              items: row.items,
               // Only Jellyseerr's lists have further pages.
               source: row.items.firstOrNull?.seerrId,
               narrow: (more) => filters.apply(more, limit),
@@ -815,12 +823,13 @@ class _PosterRowState extends ConsumerState<_PosterRow> {
     final id = widget.id, title = widget.title;
     final pad = widget.pad;
     final wide = widget.wide, first = widget.first;
-    final seen = {for (final t in widget.items) (t.kind, t.tmdbId)};
-    final items = [
-      ...widget.items,
-      for (final t in widget.narrow?.call(extra) ?? extra)
+    final seen = <(MediaKind, int)>{};
+    final all = [
+      for (final t in [...widget.items, ...extra])
         if (seen.add((t.kind, t.tmdbId))) t,
     ];
+    // Filtered and sorted as one list, so later pages fall into place.
+    final items = widget.narrow?.call(all) ?? all;
     final paged = widget.source != null && !done;
     final w = wide ? 144.0 : 112.0;
     final small = pad == 0;

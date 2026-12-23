@@ -397,6 +397,7 @@ fn genre_name(id: i64) -> Option<&'static str> {
         10766 => "Soap",
         10767 => "Talk",
         10768 => "War & Politics",
+        10770 => "TV Movie",
         _ => return None,
     })
 }

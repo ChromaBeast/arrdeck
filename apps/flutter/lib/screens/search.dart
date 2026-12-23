@@ -175,6 +175,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final mine = term.isEmpty
         ? const <MediaItem>[]
         : lib
+              .where(
+                (i) =>
+                    withinRating(i.certification, ref.watch(maxRatingProvider)),
+              )
               .where((i) => i.title.toLowerCase().contains(term.toLowerCase()))
               .toList();
     final found = [

@@ -181,7 +181,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     sortLibrary(items, sort, reversed: _reversed);
     final filtered =
         _availability != LibStatus.all || selected.isNotEmpty || !tags.isEmpty;
-    final narrowed = filtered || _search.text.trim().isNotEmpty;
+    // Also when the age limit alone is hiding everything.
+    final narrowed =
+        filtered ||
+        _search.text.trim().isNotEmpty ||
+        (items.isEmpty && library.isNotEmpty);
     void clearFilters() {
       _search.clear();
       _tags = const LibTags();
@@ -431,7 +435,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     body: services.any((s) => s.kind == _svc(kind))
                         ? !narrowed
                               ? 'Find your first ${kindNoun(kind)} with Search.'
-                              : 'There are no titles matching the current filters.'
+                              : 'No titles match the current filters or age limit.'
                         : 'Add ${_svcName(kind)} in Services to see your ${kind == MediaKind.artist
                               ? 'music'
                               : kind == MediaKind.movie

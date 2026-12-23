@@ -25,6 +25,7 @@ MediaItem item(
   totalCount: total,
   genres: const ['Drama'],
   certification: 'PG',
+  originalLanguage: 'English',
 );
 
 void main() {
@@ -42,6 +43,8 @@ void main() {
   test('narrows by genre, rating and language', () {
     final i = item('a');
     expect(const LibTags(genre: 'Drama').matches(i), isTrue);
+    expect(const LibTags(certification: 'PG').matches(i), isTrue);
+    expect(const LibTags(language: 'English').matches(i), isTrue);
     expect(const LibTags(certification: 'R').matches(i), isFalse);
     expect(const LibTags(language: 'French').matches(i), isFalse);
   });

@@ -34,27 +34,23 @@ bool withinRating(String? certification, String limit) {
 
 class MaxRating extends Notifier<String> {
   static const _key = 'content.maxRating';
-  bool _edited = false;
+  static String _saved = '';
 
-  @override
-  String build() {
-    _load();
-    return '';
-  }
-
-  Future<void> _load() async {
+  /// Reads the saved limit before the app draws, so nothing above it flashes up.
+  static Future<void> preload() async {
     try {
       final saved = (await SharedPreferences.getInstance()).getString(_key);
-      if (!_edited && ref.mounted && ratingLimits.containsKey(saved)) {
-        state = saved!;
-      }
+      if (ratingLimits.containsKey(saved)) _saved = saved!;
     } catch (_) {
       // No limit while preferences are unavailable.
     }
   }
 
+  @override
+  String build() => _saved;
+
   Future<void> set(String limit) async {
-    _edited = true;
+    _saved = limit;
     state = limit;
     try {
       await (await SharedPreferences.getInstance()).setString(_key, limit);

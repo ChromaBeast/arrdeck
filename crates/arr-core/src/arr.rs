@@ -775,7 +775,7 @@ impl ArrClient {
             genres: strings(x, "genres"),
             certification: str_of(x, "certification"),
             original_language: language_of(x),
-            release_date: ["digitalRelease", "inCinemas"]
+            release_date: ["digitalRelease", "physicalRelease", "inCinemas"]
                 .iter()
                 .find_map(|k| str_of(x, k)?.get(..10).map(str::to_owned)),
             state: if boolean(x, "isExisting").unwrap_or(false) {

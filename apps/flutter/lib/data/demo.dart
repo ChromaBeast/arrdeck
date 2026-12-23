@@ -1700,7 +1700,8 @@ class DemoBackend implements Backend {
       year: year,
       overview: overview,
       rating: rating > 0 ? rating : null,
-      genres: const [],
+      genres: [kind == MediaKind.series ? 'Drama' : 'Adventure'],
+      originalLanguage: 'English',
       state: state,
       libraryId: libraryId,
       seerrId: 'seerr',
@@ -1742,7 +1743,12 @@ class DemoBackend implements Backend {
     String serviceId,
     String rowId,
     int page,
-  ) async => const [];
+  ) async => page > 2
+      ? const []
+      : [
+          for (final (_, _, ids) in _rows)
+            for (final i in ids) _discoverTitle(i),
+        ];
 
   @override
   Future<WantedResponse> wanted(bool cutoff) async => WantedResponse(
