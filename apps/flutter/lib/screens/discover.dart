@@ -115,7 +115,8 @@ Future<DiscoverState?> sendForDownload(
   if (t.kind == MediaKind.series) {
     if (!context.mounted) return null;
     seasons = await askSeasons(context, t.title);
-    if (seasons == null) return null;
+    // The page may have closed while the dialog was up.
+    if (seasons == null || !context.mounted) return null;
   }
   try {
     await backend.requestMedia(
