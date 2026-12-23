@@ -823,11 +823,11 @@ class _PosterRowState extends ConsumerState<_PosterRow> {
     final id = widget.id, title = widget.title;
     final pad = widget.pad;
     final wide = widget.wide, first = widget.first;
-    final seen = <(MediaKind, int)>{};
-    final all = [
-      for (final t in [...widget.items, ...extra])
-        if (seen.add((t.kind, t.tmdbId))) t,
-    ];
+    // TVmaze titles have no TMDB id, so compare the way the rest of Discover does.
+    final all = <DiscoverTitle>[];
+    for (final t in [...widget.items, ...extra]) {
+      if (!all.any((x) => sameDiscoverTitle(x, t))) all.add(t);
+    }
     // Filtered and sorted as one list, so later pages fall into place.
     final items = widget.narrow?.call(all) ?? all;
     final paged = widget.source != null && !done;
