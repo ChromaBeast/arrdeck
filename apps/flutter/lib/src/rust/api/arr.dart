@@ -231,6 +231,21 @@ Future<SearchResult> discoverLookup({
   title: title,
 );
 
+/// The next page of a Jellyseerr Discover row.
+Future<List<DiscoverTitle>> discoverMore({
+  required String serviceId,
+  required String rowId,
+  required int page,
+}) => RustLib.instance.api.crateApiArrDiscoverMore(
+  serviceId: serviceId,
+  rowId: rowId,
+  page: page,
+);
+
+/// Monitored items that are missing, or below the quality cutoff.
+Future<WantedResponse> wanted({required bool cutoff}) =>
+    RustLib.instance.api.crateApiArrWanted(cutoff: cutoff);
+
 /// Grabs, imports and failures after `since` (Unix seconds), oldest first.
 Future<ActivityResponse> activity({required PlatformInt64 since}) =>
     RustLib.instance.api.crateApiArrActivity(since: since);

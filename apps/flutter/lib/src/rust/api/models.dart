@@ -1862,3 +1862,68 @@ class Trickplay {
           intervalMs == other.intervalMs &&
           urlTemplate == other.urlTemplate;
 }
+
+class WantedItem {
+  final String id;
+  final String serviceId;
+  final MediaKind kind;
+  final String title;
+  final String subtitle;
+  final PlatformInt64? date;
+  final String? posterUrl;
+  final PlatformInt64 targetId;
+
+  const WantedItem({
+    required this.id,
+    required this.serviceId,
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    this.date,
+    this.posterUrl,
+    required this.targetId,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      serviceId.hashCode ^
+      kind.hashCode ^
+      title.hashCode ^
+      subtitle.hashCode ^
+      date.hashCode ^
+      posterUrl.hashCode ^
+      targetId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WantedItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          serviceId == other.serviceId &&
+          kind == other.kind &&
+          title == other.title &&
+          subtitle == other.subtitle &&
+          date == other.date &&
+          posterUrl == other.posterUrl &&
+          targetId == other.targetId;
+}
+
+class WantedResponse {
+  final List<WantedItem> items;
+  final List<ServiceFailure> errors;
+
+  const WantedResponse({required this.items, required this.errors});
+
+  @override
+  int get hashCode => items.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WantedResponse &&
+          runtimeType == other.runtimeType &&
+          items == other.items &&
+          errors == other.errors;
+}

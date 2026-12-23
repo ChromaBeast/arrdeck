@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/content_rating.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
@@ -175,7 +176,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               .toList();
     final results = [
       for (final item in remote ?? const <SearchResult>[])
-        if (item.serviceId == instance?.id) item,
+        if (item.serviceId == instance?.id &&
+            withinRating(item.certification, ref.watch(maxRatingProvider)))
+          item,
     ];
     final kinds = _kinds;
     final noServices = instances.isEmpty;

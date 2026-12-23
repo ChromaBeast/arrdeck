@@ -240,6 +240,20 @@ pub async fn discover_lookup(
     Ok(run(async move { DECK.discover_lookup(&service_id, &title).await }).await?)
 }
 
+/// The next page of a Jellyseerr Discover row.
+pub async fn discover_more(
+    service_id: String,
+    row_id: String,
+    page: u32,
+) -> Result<Vec<DiscoverTitle>, ApiError> {
+    Ok(run(async move { DECK.discover_more(&service_id, &row_id, page).await }).await?)
+}
+
+/// Monitored items that are missing, or below the quality cutoff.
+pub async fn wanted(cutoff: bool) -> WantedResponse {
+    run(DECK.wanted(cutoff)).await
+}
+
 // -- Activity ---------------------------------------------------------------
 
 /// Grabs, imports and failures after `since` (Unix seconds), oldest first.

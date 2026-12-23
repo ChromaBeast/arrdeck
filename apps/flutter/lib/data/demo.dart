@@ -1731,6 +1731,30 @@ class DemoBackend implements Backend {
     payload: 'discover:${title.tmdbId}',
   );
 
+  @override
+  Future<List<DiscoverTitle>> discoverMore(
+    String serviceId,
+    String rowId,
+    int page,
+  ) async => const [];
+
+  @override
+  Future<WantedResponse> wanted(bool cutoff) async => WantedResponse(
+    errors: const [],
+    items: cutoff
+        ? const []
+        : [
+            WantedItem(
+              id: 'sonarr:w105',
+              serviceId: 'sonarr',
+              kind: MediaKind.series,
+              title: 'Harbor Lights',
+              subtitle: 'S01E05 · Breakwater',
+              targetId: 105,
+            ),
+          ],
+  );
+
   // -- Activity ---------------------------------------------------------------
 
   @override

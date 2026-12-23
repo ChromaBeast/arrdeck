@@ -878,6 +878,35 @@ pub struct DiscoverResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Wanted
+// ---------------------------------------------------------------------------
+
+/// Something monitored that's missing, or on disk below the profile's cutoff.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct WantedItem {
+    pub id: String,
+    pub service_id: String,
+    pub kind: MediaKind,
+    /// Series, movie or artist name.
+    pub title: String,
+    /// "S01E04 · Episode title", album title, or the movie's year.
+    pub subtitle: String,
+    /// When it aired or was released.
+    pub date: Option<i64>,
+    pub poster_url: Option<String>,
+    /// Episode, movie or album id, for [`crate::ArrDeck::releases`].
+    pub target_id: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct WantedResponse {
+    pub items: Vec<WantedItem>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+// ---------------------------------------------------------------------------
 // Activity (for grab / import notifications)
 // ---------------------------------------------------------------------------
 
