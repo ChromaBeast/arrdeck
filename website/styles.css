@@ -6,17 +6,17 @@
 }
 
 :root {
-  --canvas: #17181a;
-  --surface: #1f2023;
-  --raised: #28292d;
-  --line: #303135;
-  --bezel: #3a3b40;
-  --text: #ececee;
-  --secondary: #a3a4aa;
-  --meta: #7d7e85;
-  --accent: #5b8def;
-  --on-accent: #0e1420;
-  --success: #4fb286;
+  --canvas: #101114;
+  --surface: #191b1f;
+  --raised: #24272d;
+  --line: #24272d;
+  --bezel: #33363f;
+  --text: #f4f4f6;
+  --secondary: #a9abb3;
+  --meta: #8a8c95;
+  --accent: #6e9bff;
+  --on-accent: #0a1226;
+  --success: #5ccb99;
   --max: 1120px;
   --gutter: 16px;
   color-scheme: dark;
@@ -41,29 +41,29 @@ a { color: inherit; text-decoration: none; }
 .section { padding: 112px 0; scroll-margin-top: 72px; }
 
 .skip { position: absolute; left: -9999px; }
-.skip:focus { left: 16px; top: 16px; z-index: 10; background: var(--accent); color: var(--on-accent); padding: 8px 12px; border-radius: 6px; }
+.skip:focus { left: 16px; top: 16px; z-index: 10; background: var(--accent); color: var(--on-accent); padding: 8px 12px; border-radius: 99px; }
 
 /* Nav */
-.nav { position: sticky; top: 0; z-index: 5; background: rgba(23, 24, 26, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.nav { position: sticky; top: 0; z-index: 5; background: rgba(16, 17, 20, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; }
-.brand img { width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 0 0 1px var(--line); }
+.brand img { width: 32px; height: 32px; border-radius: 9px; }
 .links { display: flex; align-items: center; gap: 32px; }
 .links a { color: var(--secondary); font-weight: 500; font-size: 15px; }
 .links a:hover { color: var(--text); }
 .menu { display: none; }
 
 /* Buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 6px; font-weight: 500; font-size: 16px; background: var(--raised); color: var(--text); border: 0; cursor: pointer; transition: background-color 120ms ease; }
-.btn:hover { background: #303136; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 24px; border-radius: 99px; font-weight: 500; font-size: 16px; background: var(--raised); color: var(--text); border: 0; cursor: pointer; transition: background-color 120ms ease; }
+.btn:hover { background: #2e323a; }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
-.btn.primary:hover { background: #6d9af1; }
+.btn.primary:hover { background: #86acff; }
 .btn.small { padding: 8px 16px; font-size: 15px; }
 .links a.btn.primary { color: var(--on-accent); }
 .btn[aria-disabled="true"] { color: var(--meta); cursor: default; }
 
 /* Type */
-h1, h2, h3 { margin: 0; font-weight: 600; }
+h1, h2, h3 { margin: 0; font-weight: 700; }
 h1 { font-size: clamp(48px, 9vw, 128px); line-height: 0.94; letter-spacing: -0.045em; max-width: 11ch; text-wrap: balance; }
 h2 { font-size: 40px; line-height: 46px; letter-spacing: -0.02em; text-wrap: balance; }
 h3 { font-size: 20px; line-height: 28px; }
@@ -91,7 +91,7 @@ h3 { font-size: 20px; line-height: 28px; }
 /* One light source, upper left. Every product image casts the same shadow down and to the right,
    plus a tight contact shadow where it meets the page. */
 .stage { grid-column: 5 / -1; position: relative; margin: 0; padding-bottom: 48px; }
-.stage .desktop { width: 100%; border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4), 32px 48px 64px -24px rgba(0, 0, 0, 0.7); }
+.stage .desktop { width: 100%; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4), 32px 48px 64px -24px rgba(0, 0, 0, 0.7); }
 .stage .phone { position: absolute; left: 4%; bottom: 0; width: 26%; min-width: 150px; }
 .device { border-radius: 28px; border: 6px solid var(--bezel); overflow: hidden; background: var(--canvas); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45), 20px 32px 40px -16px rgba(0, 0, 0, 0.7); }
 
@@ -128,7 +128,7 @@ h3 { font-size: 20px; line-height: 28px; }
 /* Footer */
 .footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 32px; padding-bottom: 32px; }
 .footer p { max-width: 620px; }
-.footer nav { display: flex; gap: 24px; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 12px 24px; }
 .footer nav a { color: var(--secondary); font-size: 14px; font-weight: 500; }
 .footer nav a:hover { color: var(--text); }
 

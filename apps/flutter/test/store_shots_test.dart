@@ -12,6 +12,7 @@ import 'package:arrdeck/src/rust/api/models.dart';
 import 'package:arrdeck/ui/nav.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
 
@@ -82,5 +83,21 @@ void main() {
       await pumpApp(tester, phone, backend: _AllConnected());
     }
     await unmount(tester);
+  }, skip: !enabled);
+
+  testWidgets('website screens', (tester) async {
+    for (final (size, prefix, pages) in const [
+      (Size(393, 852), 'phone', ['overview', 'queue', 'library', 'calendar']),
+      (desktop, 'desktop', ['overview']),
+    ]) {
+      await pumpApp(tester, size, backend: _AllConnected());
+      final container = ProviderScope.containerOf(appContext(tester));
+      for (final (i, n) in pages.indexed) {
+        container.read(tabProvider.notifier).set(i);
+        await settle(tester);
+        await shot(tester, 'web-$prefix-$n', pixelRatio: _ratio);
+      }
+      await unmount(tester);
+    }
   }, skip: !enabled);
 }
