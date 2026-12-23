@@ -37,6 +37,32 @@ void main() {
     expect(m(item('a', status: 'inCinemas'), LibStatus.unreleased), isTrue);
   });
 
+  test('counts only active queue rows for this title as downloading', () {
+    final movie = item('abc');
+    QueueItem row(
+      QueueStatus status, {
+      String service = 's',
+      int mediaId = 3,
+    }) => QueueItem(
+      id: 'q',
+      serviceId: service,
+      title: 'abc',
+      status: status,
+      progress: 0,
+      sizeBytes: BigInt.zero,
+      remainingBytes: BigInt.zero,
+      arrLink: ArrLink(serviceId: service, queueId: 1, mediaId: mediaId),
+    );
+    bool m(QueueItem q) => matchesStatus(movie, LibStatus.downloading, [q]);
+    expect(m(row(QueueStatus.downloading)), isTrue);
+    expect(m(row(QueueStatus.importing)), isTrue);
+    expect(m(row(QueueStatus.paused)), isFalse);
+    expect(m(row(QueueStatus.failed)), isFalse);
+    expect(m(row(QueueStatus.completed)), isFalse);
+    expect(m(row(QueueStatus.downloading, service: 'other')), isFalse);
+    expect(m(row(QueueStatus.downloading, mediaId: 9)), isFalse);
+  });
+
   test('searches titles', () {
     expect(matchesSearch(item('Harbor Lights'), ' lights '), isTrue);
     expect(matchesSearch(item('Harbor Lights'), 'town'), isFalse);
@@ -51,6 +77,6 @@ void main() {
     sortLibrary(list, LibSort.year);
     expect(list.map((i) => i.title), ['b', 'a', 'c']);
     sortLibrary(list, LibSort.title, reversed: true);
-    expect(list.map((i) => i.title), ['c', 'a', 'b']);
+    expect(list.map((i) => i.title), ['c', 'b', 'a']);
   });
 }

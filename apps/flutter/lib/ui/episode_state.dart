@@ -28,5 +28,6 @@ String downloadLabel(QueueStatus s) => switch (s) {
   QueueStatus.failed => 'Failed',
   QueueStatus.queued => 'Queued',
   QueueStatus.paused => 'Paused',
-  QueueStatus.completed || QueueStatus.unknown => 'In queue',
+  QueueStatus.completed => 'In queue',
+  QueueStatus.unknown => 'Unknown',
 };

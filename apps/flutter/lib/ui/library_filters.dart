@@ -27,7 +27,8 @@ enum LibStatus {
 
 bool isDownloading(MediaItem item, List<QueueItem> queue) => queue.any(
   (q) =>
-      q.status != QueueStatus.completed &&
+      // Downloading, stalled, checking or importing.
+      q.status.index <= QueueStatus.importing.index &&
       q.arrLink?.serviceId == item.serviceId &&
       q.arrLink?.mediaId == item.nativeId,
 );
@@ -37,6 +38,7 @@ bool _isComplete(MediaItem i) => i.totalCount > 0 && i.haveCount >= i.totalCount
 bool _isUnreleased(MediaItem i) =>
     i.haveCount == 0 &&
     const {
+      'tba',
       'announced',
       'incinemas',
       'upcoming',
@@ -67,7 +69,7 @@ bool matchesSearch(MediaItem i, String term) =>
 void sortLibrary(List<MediaItem> items, LibSort sort, {bool reversed = false}) {
   final order = {for (final (i, m) in items.indexed) m.id: i};
   int compare(MediaItem a, MediaItem b) => switch (sort) {
-    LibSort.title => 0,
+    LibSort.title => a.sortTitle.compareTo(b.sortTitle),
     LibSort.added => (b.addedAt ?? 0).compareTo(a.addedAt ?? 0),
     LibSort.completion => a.completion.compareTo(b.completion),
     LibSort.year => (b.year ?? 0).compareTo(a.year ?? 0),

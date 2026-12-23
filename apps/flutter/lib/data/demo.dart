@@ -289,16 +289,24 @@ class DemoBackend implements Backend {
       String sub,
       MediaKind k,
       bool file,
-    ) => CalendarEntry(
-      id: id,
-      serviceId: 'sonarr',
-      kind: k,
-      title: t,
-      subtitle: sub,
-      airDate: _s(d),
-      hasFile: file,
-      mediaId: 1,
-    );
+    ) {
+      final item = [
+        ..._tv,
+        ..._movies,
+        ..._music,
+      ].where((m) => m.title == t && m.kind == k).firstOrNull;
+      return CalendarEntry(
+        id: id,
+        serviceId: item?.serviceId ?? 'sonarr',
+        kind: k,
+        title: t,
+        subtitle: sub,
+        airDate: _s(d),
+        hasFile: file,
+        mediaId: item?.nativeId,
+      );
+    }
+
     DateTime allDay(int off) =>
         DateTime.utc(_today.year, _today.month, _today.day + off);
     return CalendarResponse(
