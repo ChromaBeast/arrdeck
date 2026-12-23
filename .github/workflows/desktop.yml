@@ -1,0 +1,87 @@
+name: Desktop builds
+
+# Unsigned macOS (.dmg) and Windows (.zip) builds.
+# A version tag attaches them to a DRAFT GitHub release, so nothing is public
+# until you publish it. By hand, or on a pull request that touches this file or
+# the desktop runners, they are only kept as workflow artifacts.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/desktop.yml
+      - apps/flutter/macos/**
+      - apps/flutter/windows/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - name: Get packages
+        working-directory: apps/flutter
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build macOS disk image
+        if: runner.os == 'macOS'
+        working-directory: apps/flutter
+        run: |
+          flutter build macos --release
+          mkdir -p dmg "$GITHUB_WORKSPACE/dist"
+          cp -R build/macos/Build/Products/Release/arrdeck.app dmg/ArrDeck.app
+          ln -s /Applications dmg/Applications
+          codesign --verify --deep --strict dmg/ArrDeck.app
+          hdiutil create -volname ArrDeck -srcfolder dmg -ov -format UDZO "$GITHUB_WORKSPACE/dist/ArrDeck-macos-unsigned.dmg"
+
+      - name: Build Windows zip
+        if: runner.os == 'Windows'
+        working-directory: apps/flutter
+        shell: pwsh
+        run: |
+          flutter build windows --release
+          New-Item -ItemType Directory -Force "$env:GITHUB_WORKSPACE/dist" | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$env:GITHUB_WORKSPACE/dist/ArrDeck-windows-x64-unsigned.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arrdeck-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag \
+            --title "ArrDeck ${TAG#v}" \
+            --notes "Desktop builds are unsigned. macOS: after the first blocked launch, allow ArrDeck under System Settings, Privacy & Security. Windows: on the SmartScreen warning, choose More info, then Run anyway."
+          gh release upload "$TAG" dist/* --clobber
