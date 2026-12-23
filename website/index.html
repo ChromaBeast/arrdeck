@@ -54,10 +54,10 @@
           <div class="hero-copy">
             <p class="lead">A native app for Sonarr, Radarr, Lidarr, Prowlarr, Jellyseerr, Jellyfin, qBittorrent and SABnzbd. Check the queue, fix a failed import, add a title or approve a request from one place.</p>
             <div class="dock">
-              <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/latest">Download for Android</a>
+              <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/download/v0.4.0/ArrDeck-0.4.0-arm64-v8a.apk">Download for Android</a>
               <a class="textlink" href="https://github.com/ChromaBeast/arrdeck">Source on GitHub</a>
             </div>
-            <p class="fine">Android arm64 APK. iOS, macOS and Windows build from source.</p>
+            <p class="fine">Android arm64 APK. Also for <a class="textlink" href="https://github.com/ChromaBeast/arrdeck/releases/latest/download/ArrDeck-macos-unsigned.dmg">macOS</a> and <a class="textlink" href="https://github.com/ChromaBeast/arrdeck/releases/latest/download/ArrDeck-windows-x64-unsigned.zip">Windows</a> (unsigned builds).</p>
           </div>
           <figure class="stage">
             <img class="desktop" src="/assets/desktop-overview.webp?v=3" width="1280" height="800" alt="ArrDeck on desktop: Home with continue watching, downloads and upcoming episodes.">
@@ -125,7 +125,7 @@
           <h2 id="download-title">Get ArrDeck</h2>
           <p class="lead">Free and open source. Connect your first service, or explore with demo data first.</p>
           <div class="dock">
-            <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/latest">Download APK</a>
+            <a class="btn primary" href="https://github.com/ChromaBeast/arrdeck/releases/download/v0.4.0/ArrDeck-0.4.0-arm64-v8a.apk">Download APK</a>
             <a class="textlink" href="https://github.com/ChromaBeast/arrdeck/tree/main/apps/flutter#readme">Build instructions</a>
           </div>
         </div>
@@ -133,7 +133,8 @@
           <caption class="sr-only">ArrDeck specifications</caption>
           <tbody>
             <tr><th scope="row">Android</th><td>arm64 APK from GitHub Releases. Google Play listing in preparation.</td></tr>
-            <tr><th scope="row">iOS, iPadOS, macOS, Windows</th><td>Flutter app, build from source</td></tr>
+            <tr><th scope="row">macOS, Windows</th><td><a class="textlink" href="https://github.com/ChromaBeast/arrdeck/releases/latest/download/ArrDeck-macos-unsigned.dmg">Disk image</a> and <a class="textlink" href="https://github.com/ChromaBeast/arrdeck/releases/latest/download/ArrDeck-windows-x64-unsigned.zip">x64 zip</a>. Unsigned, so your system warns on first launch.</td></tr>
+            <tr><th scope="row">iOS, iPadOS</th><td>Flutter app, build from source</td></tr>
             <tr><th scope="row">Core</th><td>Rust, called from Flutter through flutter_rust_bridge</td></tr>
             <tr><th scope="row">APIs</th><td>Sonarr v3, Radarr v3, Lidarr v1, Prowlarr v1, Jellyseerr v1, Jellyfin, qBittorrent, SABnzbd</td></tr>
             <tr><th scope="row">Background checks</th><td>About every 15 minutes on phones, every minute on desktop while open</td></tr>
