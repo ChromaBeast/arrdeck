@@ -188,6 +188,14 @@ final queueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
   return _poll(ref, b.queue);
 });
 
+/// The queue including finished and seeding downloads, for the Queue screen's
+/// "Show completed".
+final completedQueueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
+  final b = ref.watch(backendProvider);
+  ref.watch(servicesProvider);
+  return _poll(ref, () => b.queue(includeCompleted: true));
+});
+
 final dashboardProvider = StreamProvider.autoDispose<DashboardResponse>((ref) {
   final b = ref.watch(backendProvider);
   ref.watch(servicesProvider);
@@ -203,10 +211,26 @@ final libraryProvider = FutureProvider.autoDispose
 final calendarProvider = FutureProvider.autoDispose
     .family<CalendarResponse, DateTime>((ref, start) {
       ref.watch(servicesProvider);
+      final unmonitored = ref.watch(calendarUnmonitoredProvider);
       return ref
           .watch(backendProvider)
-          .calendar(start, start.add(const Duration(days: 7)));
+          .calendar(
+            start,
+            start.add(const Duration(days: 7)),
+            unmonitored: unmonitored,
+          );
     });
+
+class CalendarUnmonitored extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool value) => state = value;
+}
+
+/// Whether the calendar lists titles that aren't monitored too.
+final calendarUnmonitoredProvider = NotifierProvider<CalendarUnmonitored, bool>(
+  CalendarUnmonitored.new,
+);
 
 /// Whether at least one service of [kind] is configured.
 final hasKindProvider = Provider.autoDispose.family<bool, ServiceKind>((

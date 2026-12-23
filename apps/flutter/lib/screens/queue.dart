@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/queue_state.dart';
+import '../ui/filter_panel.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'services.dart';
@@ -48,12 +50,21 @@ class QueuePage extends ConsumerStatefulWidget {
 
 class _QueuePageState extends ConsumerState<QueuePage> {
   String? _selected;
+  Map<String, String> _picks = const {};
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final split = MediaQuery.sizeOf(context).width >= 1480;
-    final q = ref.watch(queueProvider);
+    final showCompleted = _picks['completed'] != null;
+    final q = ref.watch(showCompleted ? completedQueueProvider : queueProvider);
     final filter = ref.watch(queueFilterProvider);
     final services = [
       for (final service
@@ -82,11 +93,15 @@ class _QueuePageState extends ConsumerState<QueuePage> {
     ]);
     final active = all.where(isActive).toList();
     final problems = all.where(isProblem).toList();
-    final shown = switch (filter) {
-      QueueFilter.all => all,
-      QueueFilter.active => active,
-      QueueFilter.problems => problems,
-    };
+    final shown = filterQueue(
+      switch (filter) {
+        QueueFilter.all => all,
+        QueueFilter.active => active,
+        QueueFilter.problems => problems,
+      },
+      _picks,
+      _search.text,
+    );
     final speed = q.value == null
         ? ''
         : fmtSpeed(q.value!.totalSpeedBps.toInt());
@@ -124,6 +139,12 @@ class _QueuePageState extends ConsumerState<QueuePage> {
       );
     } else if (q.value == null) {
       body = _Skeleton(wide: wide);
+    } else if (shown.isEmpty &&
+        (_picks.isNotEmpty || _search.text.trim().isNotEmpty)) {
+      body = const Padding(
+        padding: EdgeInsets.only(top: 48),
+        child: CenterMessage('No downloads match these filters'),
+      );
     } else if (shown.isEmpty) {
       final (title, text) = switch (filter) {
         QueueFilter.problems => (
@@ -248,6 +269,46 @@ class _QueuePageState extends ConsumerState<QueuePage> {
           )
         else
           seg,
+        const SizedBox(height: 12),
+        FilterPanel(
+          picks: _picks,
+          search: _search,
+          onChanged: (v) => setState(() => _picks = v),
+          choices: [
+            const FilterChoice('kind', 'Type', {
+              '': 'Any type',
+              'series': 'TV',
+              'movie': 'Movies',
+              'artist': 'Music',
+            }),
+            const FilterChoice('protocol', 'Protocol', {
+              '': 'Any protocol',
+              'torrent': 'Torrent',
+              'usenet': 'Usenet',
+            }),
+            FilterChoice(
+              'client',
+              'Client',
+              anyOption('Any client', all.map((i) => i.clientName)),
+            ),
+            FilterChoice('status', 'Status', {
+              '': 'Any status',
+              for (final s in QueueStatus.values) s.name: queueStatusName(s),
+            }),
+            const FilterChoice('sort', 'Sort by', {
+              '': 'Status',
+              'progress': 'Progress',
+              'speed': 'Speed',
+              'eta': 'Time left',
+              'size': 'Size',
+              'title': 'Title',
+            }),
+            const FilterChoice('completed', 'Finished', {
+              '': 'Hidden',
+              'show': 'Show completed',
+            }),
+          ],
+        ),
         if (services.length > 1) ...[
           const SizedBox(height: 12),
           SizedBox(
@@ -1015,3 +1076,6 @@ class _TableRow extends StatelessWidget {
     );
   }
 }
+
+String queueStatusName(QueueStatus s) =>
+    '${s.name[0].toUpperCase()}${s.name.substring(1)}';

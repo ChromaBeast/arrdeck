@@ -4,7 +4,17 @@
 #![allow(unused_imports)]
 use flutter_rust_bridge::frb;
 
-pub use arr_core::{ServiceKind, ServiceConfig, ServiceInfo, ServiceFailure, MediaKind, MediaItem, LibraryResponse, QueueStatus, TransferProtocol, ArrLink, DownloaderLink, QueueItem, QueueResponse, CalendarEntry, CalendarResponse, SearchResult, Profile, RootFolder, AddContext, AddRequest, NowPlaying, LibraryStats, DashboardResponse, Release, Episode, TrackKind, MediaTrack, PlayMethod, SegmentKind, MediaSegment, Chapter, Trickplay, PlaybackInfo, PlaybackOptions, ReportEvent, PlaybackReport, JellyfinItem, ContinueWatching, RemoteCommand, Indexer, IndexersResponse, IndexerTest, RequestStatus, Availability, MediaRequest, RequestsResponse, DiscoverItem, DiscoverState, DiscoverTitle, DiscoverRow, DiscoverResponse, WantedItem, WantedResponse, ActivityKind, ActivityEvent, ActivityResponse};
+pub use arr_core::{
+    ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest, ArrLink, Availability,
+    CalendarEntry, CalendarResponse, Chapter, ContinueWatching, DashboardResponse, DiscoverItem,
+    DiscoverResponse, DiscoverRow, DiscoverState, DiscoverTitle, DownloaderLink, Episode, Indexer,
+    IndexerTest, IndexersResponse, JellyfinItem, LibraryResponse, LibraryStats, MediaItem,
+    MediaKind, MediaRequest, MediaSegment, MediaTrack, NowPlaying, PlayMethod, PlaybackInfo,
+    PlaybackOptions, PlaybackReport, Profile, QueueItem, QueueResponse, QueueStatus, Release,
+    RemoteCommand, ReportEvent, RequestStatus, RequestsResponse, RootFolder, SearchResult,
+    SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
+    TransferProtocol, Trickplay, WantedItem, WantedResponse,
+};
 
 #[frb(mirror(ServiceKind))]
 pub enum _ServiceKind {
@@ -158,6 +168,7 @@ pub struct _CalendarEntry {
     pub has_file: bool,
     pub poster_url: Option<String>,
     pub media_id: Option<i64>,
+    pub monitored: bool,
 }
 
 #[frb(mirror(CalendarResponse))]
@@ -435,21 +446,13 @@ pub struct _ContinueWatching {
 pub enum _RemoteCommand {
     PlayPause,
     Stop,
-    Seek {
-        position_secs: u64,
-    },
+    Seek { position_secs: u64 },
     Next,
     Previous,
-    SetVolume {
-        level: u32,
-    },
+    SetVolume { level: u32 },
     ToggleMute,
-    SetAudio {
-        index: i32,
-    },
-    SetSubtitle {
-        index: i32,
-    },
+    SetAudio { index: i32 },
+    SetSubtitle { index: i32 },
 }
 
 #[frb(mirror(Indexer))]

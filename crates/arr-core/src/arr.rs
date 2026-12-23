@@ -518,11 +518,16 @@ impl ArrClient {
 
     // -- Calendar -----------------------------------------------------------
 
-    pub async fn calendar(&self, start: i64, end: i64) -> Result<Vec<CalendarEntry>, ArrError> {
+    pub async fn calendar(
+        &self,
+        start: i64,
+        end: i64,
+        unmonitored: bool,
+    ) -> Result<Vec<CalendarEntry>, ArrError> {
         let mut q = vec![
             ("start", iso(start)),
             ("end", iso(end)),
-            ("unmonitored", "false".to_string()),
+            ("unmonitored", unmonitored.to_string()),
         ];
         match self.flavor {
             Flavor::Sonarr => q.push(("includeSeries", "true".to_string())),
@@ -570,6 +575,7 @@ impl ArrClient {
                     has_file: boolean(v, "hasFile").unwrap_or(false),
                     poster_url: series.and_then(|s| self.image(s, &["poster"])),
                     media_id: int(v, "seriesId"),
+                    monitored: boolean(v, "monitored").unwrap_or(true),
                 });
             }
             Flavor::Radarr => {
@@ -593,6 +599,7 @@ impl ArrClient {
                         has_file: boolean(v, "hasFile").unwrap_or(false),
                         poster_url: self.image(v, &["poster"]),
                         media_id: Some(native),
+                        monitored: boolean(v, "monitored").unwrap_or(true),
                     });
                 }
             }
@@ -618,6 +625,7 @@ impl ArrClient {
                         .image(v, &["cover"])
                         .or_else(|| artist.and_then(|a| self.image(a, &["poster"]))),
                     media_id: int(v, "artistId"),
+                    monitored: boolean(v, "monitored").unwrap_or(true),
                 });
             }
         }

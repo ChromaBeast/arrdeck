@@ -272,6 +272,7 @@ pub struct CalendarEntry {
     pub poster_url: Option<String>,
     /// Native id of the series / movie / artist in its *arr.
     pub media_id: Option<i64>,
+    pub monitored: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -225,11 +225,12 @@ class DemoBackend implements Backend {
   ];
 
   @override
-  Future<QueueResponse> queue() async => QueueResponse(
-    items: List.of(_queue),
-    errors: const [_sabFailure],
-    totalSpeedBps: _b(18.4 * _mb),
-  );
+  Future<QueueResponse> queue({bool includeCompleted = false}) async =>
+      QueueResponse(
+        items: List.of(_queue),
+        errors: const [_sabFailure],
+        totalSpeedBps: _b(18.4 * _mb),
+      );
 
   void _setQueueStatus(QueueItem item, QueueStatus st, {String? msg}) {
     final at = _queue.indexWhere((i) => i.id == item.id);
@@ -279,7 +280,11 @@ class DemoBackend implements Backend {
   );
 
   @override
-  Future<CalendarResponse> calendar(DateTime start, DateTime end) async {
+  Future<CalendarResponse> calendar(
+    DateTime start,
+    DateTime end, {
+    bool unmonitored = false,
+  }) async {
     CalendarEntry e(
       String id,
       DateTime d,
@@ -302,6 +307,7 @@ class DemoBackend implements Backend {
         airDate: _s(d),
         hasFile: file,
         mediaId: item?.nativeId,
+        monitored: true,
       );
     }
 

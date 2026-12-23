@@ -6,6 +6,8 @@ import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/release_filters.dart';
+import '../ui/filter_panel.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 
 Future<void> openRelease(
@@ -52,6 +54,14 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
   ReleaseSort sort = ReleaseSort.recommended;
   bool approvedOnly = false;
   final grabbing = <String>{};
+  Map<String, String> picks = const {};
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   Future<void> _grab(Release r) async {
     if (r.rejected && !await confirmRejectedGrab(context, r)) return;
@@ -91,7 +101,7 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
         if (all.any((r) => resolutionOf(r) == x)) x,
     ];
     final shown = sortReleases([
-      for (final r in all)
+      for (final r in filterReleases(all, picks, search.text))
         if ((filter == 'All' || resolutionOf(r) == filter) &&
             !(approvedOnly && r.rejected))
           r,
@@ -161,6 +171,43 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
               options: [for (final s in ReleaseSort.values) (s, s.label, null)],
             ),
             const SizedBox(height: 8),
+            FilterPanel(
+              picks: picks,
+              search: search,
+              onChanged: (v) => setState(() => picks = v),
+              choices: [
+                const FilterChoice('protocol', 'Protocol', {
+                  '': 'Any protocol',
+                  'torrent': 'Torrent',
+                  'usenet': 'Usenet',
+                }),
+                FilterChoice(
+                  'indexer',
+                  'Indexer',
+                  anyOption('Any indexer', all.map((r) => r.indexer)),
+                ),
+                FilterChoice(
+                  'language',
+                  'Language',
+                  anyOption(
+                    'Any language',
+                    all.expand((r) => ReleaseMeta.of(r).languages),
+                  ),
+                ),
+                const FilterChoice('pack', 'Episodes', {
+                  '': 'Any',
+                  'season': 'Season packs',
+                  'single': 'Single releases',
+                }),
+                const FilterChoice('seeders', 'Seeders', {
+                  '': 'Any number',
+                  '1': '1 or more',
+                  '10': '10 or more',
+                  '50': '50 or more',
+                }),
+              ],
+            ),
+            const SizedBox(height: 8),
             if (all.any((r) => r.rejected)) ...[
               Panel(
                 child: ToggleRow(
@@ -175,7 +222,7 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
             if (shown.isEmpty)
               const CenterMessage(
                 'No releases match',
-                body: 'Change the resolution or show rejected releases.',
+                body: 'Loosen the filters or show rejected releases.',
               )
             else
               RowList(

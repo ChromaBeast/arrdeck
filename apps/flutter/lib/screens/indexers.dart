@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/release_filters.dart';
 import '../ui/rows.dart';
+import '../ui/filter_panel.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 import 'releases.dart';
 import 'services.dart';
@@ -22,6 +24,8 @@ class IndexersPage extends ConsumerStatefulWidget {
 }
 
 class _IndexersPageState extends ConsumerState<IndexersPage> {
+  Map<String, String> picks = const {};
+
   /// Switch positions the user just changed, shown until the reload arrives.
   final pending = <String, bool>{};
   Map<String, IndexerTest>? tests;
@@ -84,6 +88,12 @@ class _IndexersPageState extends ConsumerState<IndexersPage> {
         .where((i) => i.disabledUntil != null || (tests?[i.id]?.ok == false))
         .length;
 
+    final shown = filterIndexers(
+      list,
+      picks,
+      (i) => i.disabledUntil != null || tests?[i.id]?.ok == false,
+    );
+
     Future<void> refresh() async {
       ref.invalidate(indexersProvider);
       await ref.read(indexersProvider.future);
@@ -135,6 +145,40 @@ class _IndexersPageState extends ConsumerState<IndexersPage> {
             onFix: () => openPage(context, ServicesPage(selectId: f.serviceId)),
           ),
         ),
+      if (list.isNotEmpty) ...[
+        FilterPanel(
+          picks: picks,
+          onChanged: (v) => setState(() => picks = v),
+          choices: const [
+            FilterChoice('state', 'State', {
+              '': 'All',
+              'enabled': 'Enabled',
+              'disabled': 'Disabled',
+              'failing': 'Failing',
+            }),
+            FilterChoice('protocol', 'Protocol', {
+              '': 'Any protocol',
+              'torrent': 'Torrent',
+              'usenet': 'Usenet',
+            }),
+            FilterChoice('privacy', 'Privacy', {
+              '': 'Any',
+              'public': 'Public',
+              'semiPrivate': 'Semi-private',
+              'private': 'Private',
+            }),
+            FilterChoice('sort', 'Sort by', {
+              '': 'Default',
+              'priority': 'Priority',
+              'response': 'Response time',
+              'failed': 'Failed queries',
+              'grabs': 'Grabs',
+              'name': 'Name',
+            }),
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
       if (res.isLoading && list.isEmpty)
         const SizedBox(height: 80)
       else if (res.hasError)
@@ -147,7 +191,7 @@ class _IndexersPageState extends ConsumerState<IndexersPage> {
       else
         RowList(
           children: [
-            for (final i in list)
+            for (final i in shown)
               _IndexerRow(
                 indexer: i,
                 enabled: pending[i.id] ?? i.enabled,

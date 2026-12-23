@@ -450,8 +450,13 @@ impl ArrDeck {
     // -- Calendar -----------------------------------------------------------
 
     pub async fn calendar(&self, start: i64, end: i64) -> CalendarResponse {
+        self.calendar_with(start, end, false).await
+    }
+
+    /// [`ArrDeck::calendar`], optionally with titles that aren't monitored.
+    pub async fn calendar_with(&self, start: i64, end: i64, unmonitored: bool) -> CalendarResponse {
         let arrs = self.arrs(None);
-        let results = join_all(arrs.iter().map(|a| a.calendar(start, end))).await;
+        let results = join_all(arrs.iter().map(|a| a.calendar(start, end, unmonitored))).await;
         let mut entries = Vec::new();
         let mut errors = Vec::new();
         for (a, r) in arrs.iter().zip(results) {

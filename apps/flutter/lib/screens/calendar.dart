@@ -6,6 +6,8 @@ import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
+import '../ui/filter_panel.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 
@@ -53,6 +55,46 @@ class CalendarPage extends ConsumerStatefulWidget {
 class _CalendarPageState extends ConsumerState<CalendarPage> {
   late DateTime week = _sunday(DateTime.now());
   late DateTime selected = DateTime.now();
+  Map<String, String> picks = const {};
+
+  Widget _filters(List<CalendarEntry> all) => FilterPanel(
+    picks: picks,
+    onChanged: (v) {
+      ref
+          .read(calendarUnmonitoredProvider.notifier)
+          .set(v['unmonitored'] != null);
+      setState(() => picks = v);
+    },
+    choices: [
+      const FilterChoice('status', 'Status', {
+        '': 'Any status',
+        'missing': 'Not on disk',
+        'ondisk': 'On disk',
+      }),
+      const FilterChoice('kind', 'Type', {
+        '': 'Any type',
+        'series': 'TV',
+        'movie': 'Movies',
+        'artist': 'Music',
+      }),
+      const FilterChoice('release', 'Movie release', {
+        '': 'Any release',
+        'In cinemas': 'In cinemas',
+        'Digital release': 'Digital',
+        'Physical release': 'Physical',
+      }),
+      FilterChoice('service', 'Service', {
+        '': 'All services',
+        for (final s
+            in ref.watch(servicesProvider).value ?? const <ServiceConfig>[])
+          if (all.any((e) => e.serviceId == s.id)) s.id: s.name,
+      }),
+      const FilterChoice('unmonitored', 'Unmonitored', {
+        '': 'Hidden',
+        'show': 'Shown',
+      }),
+    ],
+  );
 
   DateTime get today =>
       DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
@@ -66,20 +108,25 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final cal = ref.watch(calendarProvider(week));
-    final entries = cal.value?.entries ?? const <CalendarEntry>[];
+    final all = cal.value?.entries ?? const <CalendarEntry>[];
+    final entries = filterCalendar(all, picks);
     final byDay = <DateTime, List<CalendarEntry>>{};
     for (final e in entries) {
       byDay.putIfAbsent(_localDay(e), () => []).add(e);
     }
     final days = [for (var i = 0; i < 7; i++) week.add(Duration(days: i))];
 
-    return wide ? _wide(days, byDay, cal) : _phone(days, byDay, cal);
+    final filters = _filters(all);
+    return wide
+        ? _wide(days, byDay, cal, filters)
+        : _phone(days, byDay, cal, filters);
   }
 
   Widget _phone(
     List<DateTime> days,
     Map<DateTime, List<CalendarEntry>> byDay,
     AsyncValue<CalendarResponse> cal,
+    Widget filters,
   ) {
     final sel = DateTime(selected.year, selected.month, selected.day);
     final shownDays = days
@@ -98,6 +145,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         children: [
           const PageTitle('Calendar'),
           const SizedBox(height: 16),
+          filters,
+          const SizedBox(height: 12),
           Row(
             children: [
               for (final d in days)
@@ -176,6 +225,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     List<DateTime> days,
     Map<DateTime, List<CalendarEntry>> byDay,
     AsyncValue<CalendarResponse> cal,
+    Widget filters,
   ) {
     final end = days.last;
     String md(DateTime d) => '${d.day} ${months[d.month - 1].substring(0, 3)}';

@@ -216,12 +216,14 @@ fn wire__crate__api__arr__calendar_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_start = <i64>::sse_decode(&mut deserializer);
             let api_end = <i64>::sse_decode(&mut deserializer);
+            let api_unmonitored = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, ()>(
                     (move || async move {
-                        let output_ok =
-                            Ok::<_, ()>(crate::api::arr::calendar(api_start, api_end).await)?;
+                        let output_ok = Ok::<_, ()>(
+                            crate::api::arr::calendar(api_start, api_end, api_unmonitored).await,
+                        )?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1709,6 +1711,7 @@ const _: fn() = || {
         let _: bool = CalendarEntry.has_file;
         let _: Option<String> = CalendarEntry.poster_url;
         let _: Option<i64> = CalendarEntry.media_id;
+        let _: bool = CalendarEntry.monitored;
     }
     {
         let CalendarResponse = None::<crate::api::models::CalendarResponse>.unwrap();
@@ -2289,6 +2292,7 @@ impl SseDecode for crate::api::models::CalendarEntry {
         let mut var_hasFile = <bool>::sse_decode(deserializer);
         let mut var_posterUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_mediaId = <Option<i64>>::sse_decode(deserializer);
+        let mut var_monitored = <bool>::sse_decode(deserializer);
         return crate::api::models::CalendarEntry {
             id: var_id,
             service_id: var_serviceId,
@@ -2299,6 +2303,7 @@ impl SseDecode for crate::api::models::CalendarEntry {
             has_file: var_hasFile,
             poster_url: var_posterUrl,
             media_id: var_mediaId,
+            monitored: var_monitored,
         };
     }
 }
@@ -4149,6 +4154,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::CalendarEn
             self.0.has_file.into_into_dart().into_dart(),
             self.0.poster_url.into_into_dart().into_dart(),
             self.0.media_id.into_into_dart().into_dart(),
+            self.0.monitored.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5556,6 +5562,7 @@ impl SseEncode for crate::api::models::CalendarEntry {
         <bool>::sse_encode(self.has_file, serializer);
         <Option<String>>::sse_encode(self.poster_url, serializer);
         <Option<i64>>::sse_encode(self.media_id, serializer);
+        <bool>::sse_encode(self.monitored, serializer);
     }
 }
 
