@@ -156,7 +156,7 @@ void main() {
     (tester) async {
       await pumpApp(tester, phone);
       expect(find.text('SABnzbd is not connected'), findsOneWidget);
-      expect(find.text('Downloads'), findsOneWidget);
+      expect(find.text('Downloading'), findsWidgets);
       expect(find.text('Copper Sun'), findsWidgets);
       expect(find.text('S3 E1, Kiln'), findsOneWidget);
       await scrollTo(tester, find.text('Now playing'));
@@ -262,6 +262,8 @@ void main() {
     await pumpApp(tester, phone);
     expect(find.text('See all 8 downloads'), findsOneWidget);
     expect(find.text('1 needs attention'), findsOneWidget);
+    await tester.ensureVisible(find.text('See all 8 downloads'));
+    await settle(tester);
     await tester.tap(find.text('See all 8 downloads'));
     await settle(tester);
     expect(find.text('8 downloads, 18.4 MB/s'), findsOneWidget);
@@ -274,6 +276,7 @@ void main() {
     await pumpApp(tester, phone);
     final item = find.text('S3 E1, Kiln');
     await tester.ensureVisible(item);
+    await settle(tester);
     await tester.tap(item);
     await settle(tester);
     expect(find.text('Retry import'), findsOneWidget);
@@ -315,7 +318,7 @@ void main() {
         .set(2);
     await settle(tester);
     expect(find.text('Copper Sun'), findsOneWidget);
-    expect(find.text('24 of 30'), findsOneWidget);
+    expect(find.text('24/30'), findsOneWidget);
     expect(find.text('Complete'), findsWidgets);
     await tester.tap(find.textContaining('Movies'));
     await settle(tester);
@@ -414,7 +417,7 @@ void main() {
     );
     await settle(tester);
     expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(4));
-    expect(find.text('Find'), findsOneWidget);
+    expect(find.byTooltip('Find'), findsOneWidget);
     expect(find.text('Importing'), findsOneWidget);
     expect(find.textContaining('Season 2'), findsOneWidget);
     expect(find.textContaining('Season 1'), findsOneWidget);

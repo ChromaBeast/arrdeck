@@ -417,12 +417,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     (queuePending && !downloads.hasError))
                   const Padding(
                     padding: EdgeInsets.all(32),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: C.secondary,
-                      ),
-                    ),
+                    child: Center(child: BrandLoader()),
                   ),
                 if (!queuePending &&
                     lib.hasValue &&
@@ -488,7 +483,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     crossAxisCount: cols,
                     mainAxisSpacing: 16,
                     crossAxisSpacing: 12,
-                    mainAxisExtent: tileW * 1.5 + 48,
+                    mainAxisExtent:
+                        tileW * 1.5 +
+                        8 +
+                        MediaQuery.textScalerOf(context).scale(20),
                   ),
                   itemCount: items.length,
                   itemBuilder: (_, i) {
@@ -565,7 +563,7 @@ class _Tile extends StatelessWidget {
         ? (item.haveCount > 0 ? ('On disk', C.success) : ('Missing', C.warning))
         : (complete
               ? ('Complete', C.success)
-              : ('${item.haveCount} of ${item.totalCount}', C.meta));
+              : ('${item.haveCount}/${item.totalCount}', C.warning));
     return Semantics(
       button: true,
       selected: selected,
@@ -576,22 +574,35 @@ class _Tile extends StatelessWidget {
           children: [
             Expanded(
               child: LayoutBuilder(
-                builder: (_, c) => Poster(
-                  url: item.posterUrl,
-                  seed: item.title,
-                  width: c.maxWidth,
-                  height: c.maxHeight,
+                builder: (_, c) => Stack(
+                  children: [
+                    Poster(
+                      url: item.posterUrl,
+                      seed: item.title,
+                      width: c.maxWidth,
+                      height: c.maxHeight,
+                      radius: R.poster,
+                    ),
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      right: 8,
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: StatusPill(status.$1, status.$2),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               item.title,
-              style: T.secText,
+              style: T.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            StatusText(status.$1, status.$2),
           ],
         ),
       ),

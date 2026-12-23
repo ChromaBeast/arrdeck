@@ -12,6 +12,7 @@ import '../ui/nav.dart';
 import '../ui/widgets.dart';
 import '../src/rust/api/models.dart';
 import 'calendar.dart';
+import 'discover.dart';
 import 'indexers.dart';
 import 'library.dart';
 import 'overview.dart';
@@ -19,6 +20,7 @@ import 'queue.dart';
 import 'requests.dart';
 import 'search.dart';
 import 'services.dart';
+import 'wanted.dart';
 
 /// Home holds the overview and Discover; search and add opens from the bar's last button.
 const _tabs = [
@@ -380,6 +382,18 @@ class _Sidebar extends ConsumerWidget {
                     ? Text('$active', style: T.meta)
                     : null,
               ),
+            item(
+              'Discover',
+              Icons.explore_outlined,
+              false,
+              () => openPage(context, const DiscoverHomePage()),
+            ),
+            item(
+              'Wanted',
+              Icons.playlist_add_check,
+              false,
+              () => openPage(context, const WantedPage()),
+            ),
             if (ref.watch(hasKindProvider(ServiceKind.jellyseerr)))
               item(
                 'Requests',

@@ -18,11 +18,21 @@ class QueueRow extends StatelessWidget {
     final state = queueState(item);
     final moving =
         item.status == QueueStatus.downloading && item.speedBps != null;
-    final bar = showsProgress(item);
+    // A download that is simply moving needs no pill; anything else says why.
+    final pill = item.status != QueueStatus.downloading;
+    final detail = switch (item.status) {
+      QueueStatus.downloading =>
+        moving
+            ? '${queueDetail(item)} · ${fmtSpeed(item.speedBps!.toInt())}'
+            : queueDetail(item),
+      QueueStatus.stalled || QueueStatus.checking => queueDetail(item),
+      QueueStatus.paused => item.progress > 0 ? queueDetail(item) : null,
+      _ => state.reason,
+    };
     final detailColor = switch (item.status) {
       QueueStatus.downloading ||
-      QueueStatus.paused ||
-      QueueStatus.checking => C.meta,
+      QueueStatus.checking ||
+      QueueStatus.queued => C.meta,
       _ => state.color,
     };
     final row = Padding(
@@ -30,8 +40,8 @@ class QueueRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Poster(url: item.posterUrl, seed: item.title, width: 40, height: 58),
-          const SizedBox(width: 12),
+          Poster(url: item.posterUrl, seed: item.title, width: 48, height: 66),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,45 +57,40 @@ class QueueRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (moving && item.etaSeconds != null)
+                    if (pill)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: StatusPill(state.label, state.color),
+                      )
+                    else if (moving && item.etaSeconds != null)
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: Text(
                           '${fmtEta(item.etaSeconds!.toInt())} left',
-                          style: T.tab(T.secText),
+                          style: T.label.copyWith(color: C.accent),
                         ),
                       ),
                   ],
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        prettySub(item.mediaKind, item.subtitle),
-                        style: T.sec,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (moving)
-                      Text(
-                        fmtSpeed(item.speedBps!.toInt()),
-                        style: T.tab(T.meta),
-                      ),
-                  ],
+                Text(
+                  prettySub(item.mediaKind, item.subtitle),
+                  style: T.sec,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                if (bar) ...[
+                if (showsProgress(item)) ...[
                   const SizedBox(height: 8),
                   Bar2(item.progress, color: barColor(item)),
                 ],
-                const SizedBox(height: 4),
-                Text(
-                  queueDetail(item),
-                  style: (detailColor == C.meta ? T.tab(T.meta) : T.meta)
-                      .copyWith(color: detailColor),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                if (detail != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    detail,
+                    style: T.meta.copyWith(color: detailColor),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ],
             ),
           ),
@@ -137,14 +142,22 @@ class SwipeQueueRow extends StatelessWidget {
               backgroundColor: C.raised,
               foregroundColor: C.text,
               padding: EdgeInsets.zero,
-              child: Text(paused ? 'Resume' : 'Pause', style: T.secText),
+              child: _SwipeLabel(
+                paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                paused ? 'Resume' : 'Pause',
+                C.text,
+              ),
             ),
           CustomSlidableAction(
             onPressed: (_) => onRemove(),
             backgroundColor: C.error,
             foregroundColor: C.onAccent,
             padding: EdgeInsets.zero,
-            child: Text('Remove', style: T.secText.copyWith(color: C.onAccent)),
+            child: const _SwipeLabel(
+              Icons.delete_outline,
+              'Remove',
+              C.onAccent,
+            ),
           ),
         ],
       ),
@@ -156,15 +169,39 @@ class SwipeQueueRow extends StatelessWidget {
   }
 }
 
+class _SwipeLabel extends StatelessWidget {
+  const _SwipeLabel(this.icon, this.text, this.color);
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 22, color: color),
+        const SizedBox(height: 4),
+        Text(text, style: T.label.copyWith(color: color)),
+      ],
+    ),
+  );
+}
+
 class UpcomingRow extends StatelessWidget {
   const UpcomingRow({
     super.key,
     required this.entry,
     this.showDay = false,
+    this.showUpcoming = false,
     this.onTap,
   });
   final CalendarEntry entry;
   final bool showDay;
+
+  /// Mark entries that haven't aired, as the calendar does.
+  final bool showUpcoming;
   final VoidCallback? onTap;
 
   @override
@@ -189,31 +226,32 @@ class UpcomingRow extends StatelessWidget {
               ? 'Today'
               : weekday(local))
         : null;
+    final pill =
+        status ??
+        (showUpcoming && local.isAfter(now) ? ('Upcoming', C.meta) : null);
     return Tappable(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          SizedBox(
+          Poster(
+            url: entry.posterUrl,
+            seed: entry.title,
             width: 56,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (day != null) Text(day, style: T.meta),
-                Text(
-                  time,
-                  style: allDay
-                      ? T.secText
-                      : T.row.copyWith(fontWeight: FontWeight.w400),
-                ),
-              ],
-            ),
+            height: 76,
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  [?day, time].join(' '),
+                  style: T.meta.copyWith(
+                    color: C.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 Text(
                   entry.title,
                   style: T.row,
@@ -229,8 +267,10 @@ class UpcomingRow extends StatelessWidget {
               ],
             ),
           ),
-          if (status != null)
-            Text(status.$1, style: T.sec.copyWith(color: status.$2)),
+          if (pill != null) ...[
+            const SizedBox(width: 8),
+            StatusPill(pill.$1, pill.$2),
+          ],
         ],
       ),
     );

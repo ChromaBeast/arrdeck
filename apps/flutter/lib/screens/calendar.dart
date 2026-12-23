@@ -149,19 +149,25 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => selected = d),
                     child: Container(
-                      height: 62,
+                      constraints: const BoxConstraints(minHeight: 72),
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
                       decoration: BoxDecoration(
-                        color: d == sel ? C.raised : null,
-                        borderRadius: BorderRadius.circular(6),
+                        color: d == sel ? C.accent : null,
+                        borderRadius: BorderRadius.circular(R.pill),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(weekday(d), style: T.meta),
+                          Text(
+                            weekday(d),
+                            style: T.meta.copyWith(
+                              color: d == sel ? C.onAccent : C.meta,
+                            ),
+                          ),
                           Text(
                             '${d.day}',
                             style: T.row.copyWith(
-                              color: d == sel ? C.accent : C.text,
+                              color: d == sel ? C.onAccent : C.text,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -171,7 +177,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: (byDay[d]?.isNotEmpty ?? false)
-                                  ? C.meta
+                                  ? (d == sel ? C.onAccent : C.accent)
                                   : Colors.transparent,
                             ),
                           ),
@@ -198,13 +204,14 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           for (final d in shownDays) ...[
             Padding(
               padding: const EdgeInsets.only(top: 20, bottom: 8),
-              child: Text(d == today ? 'Today' : longDay(d), style: T.sec),
+              child: Text(d == today ? 'Today' : longDay(d), style: T.section),
             ),
             RowList(
               children: [
                 for (final e in byDay[d]!)
                   UpcomingRow(
                     entry: e,
+                    showUpcoming: true,
                     onTap: () => openCalendarEntry(context, ref, e),
                   ),
               ],
@@ -330,8 +337,7 @@ class _Card extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: C.raised,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: C.line),
+        borderRadius: BorderRadius.circular(R.tile),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
