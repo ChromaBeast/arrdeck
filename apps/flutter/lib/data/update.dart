@@ -4,6 +4,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'update_desktop.dart';
 
 const _latest =
     'https://api.github.com/repos/ChromaBeast/arrdeck/releases/latest';
@@ -13,10 +17,14 @@ class UpdateInfo {
     required this.version,
     required this.url,
     required this.notes,
+    this.sha256,
   });
   final String version;
   final String url;
   final String notes;
+
+  /// Required to install on desktop.
+  final String? sha256;
 }
 
 /// True when [a] is a newer dotted version than [b] ("0.1.10" > "0.1.9").
@@ -34,7 +42,36 @@ bool isNewer(String a, String b) {
   return false;
 }
 
-/// Looks for a newer GitHub release with an arm64 APK. Returns null when up to date.
+/// The file in a release that this platform installs.
+String get releaseAsset => Platform.isMacOS
+    ? 'macos-unsigned.dmg'
+    : Platform.isWindows
+    ? 'windows-x64-unsigned.zip'
+    : 'arm64-v8a.apk';
+
+/// Null when [release] isn't newer than [current] or has nothing for us.
+UpdateInfo? parseRelease(
+  Map<String, dynamic> release, {
+  required String current,
+  required String asset,
+}) {
+  final tag = release['tag_name'] as String? ?? '';
+  if (!isNewer(tag, current)) return null;
+  for (final a in (release['assets'] as List? ?? const [])) {
+    final name = (a as Map<String, dynamic>)['name'] as String? ?? '';
+    if (!name.endsWith(asset)) continue;
+    final digest = a['digest'] as String? ?? '';
+    return UpdateInfo(
+      version: tag.replaceFirst('v', ''),
+      url: a['browser_download_url'] as String,
+      notes: (release['body'] as String? ?? '').trim(),
+      sha256: digest.startsWith('sha256:') ? digest.substring(7) : null,
+    );
+  }
+  return null;
+}
+
+/// Looks for a newer GitHub release for this platform. Returns null when up to date.
 Future<UpdateInfo?> fetchUpdate({String? currentVersion}) async {
   final current = currentVersion ?? (await PackageInfo.fromPlatform()).version;
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
@@ -48,19 +85,7 @@ Future<UpdateInfo?> fetchUpdate({String? currentVersion}) async {
     }
     final json =
         jsonDecode(await utf8.decoder.bind(res).join()) as Map<String, dynamic>;
-    final tag = json['tag_name'] as String? ?? '';
-    if (!isNewer(tag, current)) return null;
-    for (final a in (json['assets'] as List? ?? const [])) {
-      final name = (a as Map<String, dynamic>)['name'] as String? ?? '';
-      if (name.endsWith('arm64-v8a.apk')) {
-        return UpdateInfo(
-          version: tag.replaceFirst('v', ''),
-          url: a['browser_download_url'] as String,
-          notes: (json['body'] as String? ?? '').trim(),
-        );
-      }
-    }
-    return null;
+    return parseRelease(json, current: current, asset: releaseAsset);
   } finally {
     client.close();
   }
@@ -70,7 +95,9 @@ Future<UpdateInfo?> fetchUpdate({String? currentVersion}) async {
 /// so the Play build never contacts GitHub or offers to install an APK.
 const kPlayBuild = bool.fromEnvironment('PLAY');
 
-bool get updatesSupported => !kPlayBuild && Platform.isAndroid;
+bool get updatesSupported => !kPlayBuild && (Platform.isAndroid || isDesktop);
+
+bool get isDesktop => Platform.isMacOS || Platform.isWindows;
 
 /// Checked once per launch; invalidate to check again. Errors count as "no update" here.
 final updateProvider = FutureProvider<UpdateInfo?>((ref) async {
@@ -109,3 +136,100 @@ Stream<double> installUpdate(UpdateInfo u) async* {
     }
   }
 }
+
+/// Desktop only: fetch new versions in the background and install them on quit.
+class AutoUpdate extends AsyncNotifier<bool> {
+  static const _key = 'autoUpdate';
+
+  @override
+  Future<bool> build() async =>
+      (await SharedPreferences.getInstance()).getBool(_key) ?? false;
+
+  Future<void> set(bool on) async {
+    state = AsyncData(on);
+    await (await SharedPreferences.getInstance()).setBool(_key, on);
+  }
+}
+
+final autoUpdateProvider = AsyncNotifierProvider<AutoUpdate, bool>(
+  AutoUpdate.new,
+);
+
+class DesktopUpdateState {
+  const DesktopUpdateState({this.progress, this.ready, this.error});
+
+  /// Download progress, 0..1, while downloading.
+  final double? progress;
+
+  /// The verified download, waiting to be installed.
+  final File? ready;
+  final String? error;
+}
+
+class DesktopUpdate extends Notifier<DesktopUpdateState> {
+  @override
+  DesktopUpdateState build() => const DesktopUpdateState();
+
+  /// Set once an installer is launched, so there is never a second one.
+  bool _installing = false;
+
+  Future<void> download(UpdateInfo u) async {
+    if (state.progress != null || state.ready != null) return;
+    state = const DesktopUpdateState(progress: 0);
+    try {
+      final hash = u.sha256;
+      if (hash == null) {
+        throw 'This release can’t be verified. Download it from GitHub instead.';
+      }
+      final dir = await getTemporaryDirectory();
+      final sep = Platform.pathSeparator;
+      final file = File(
+        '${dir.path}${sep}arrdeck-update$sep${u.version}-$releaseAsset',
+      );
+      await downloadVerified(
+        u.url,
+        file,
+        sha256Hex: hash,
+        onProgress: (p) {
+          // Whole percents are enough to redraw for.
+          if (((state.progress ?? 0) * 100).floor() != (p * 100).floor()) {
+            state = DesktopUpdateState(progress: p);
+          }
+        },
+      );
+      state = DesktopUpdateState(ready: file);
+    } catch (e) {
+      state = DesktopUpdateState(
+        error: e is String
+            ? e
+            : 'The download failed. Check your connection and try again.',
+      );
+    }
+  }
+
+  /// Hands over to the install script. The caller then quits the app.
+  Future<bool> startInstall({required bool relaunch}) async {
+    final file = state.ready;
+    if (file == null || _installing) return false;
+    _installing = true;
+    try {
+      await startInstaller(
+        file,
+        target: installTarget(
+          Platform.resolvedExecutable,
+          mac: Platform.isMacOS,
+        ),
+        relaunch: relaunch,
+        mac: Platform.isMacOS,
+      );
+      return true;
+    } catch (e) {
+      _installing = false;
+      state = DesktopUpdateState(ready: file, error: '$e');
+      return false;
+    }
+  }
+}
+
+final desktopUpdateProvider =
+    NotifierProvider<DesktopUpdate, DesktopUpdateState>(DesktopUpdate.new);
