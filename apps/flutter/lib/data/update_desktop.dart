@@ -39,8 +39,12 @@ try {
     $new = Join-Path $tmp '*'
     $old = "$tmp-old"
     New-Item -ItemType Directory -Path $old | Out-Null
-    foreach ($f in Get-ChildItem -LiteralPath $tmp -Recurse -File) {
-      $rel = $f.FullName.Substring((Get-Item -LiteralPath $tmp).FullName.Length + 1)
+    # Relative paths from inside the folder: the temp folder can be spelled two
+    # ways (short and long names), so cutting full paths isn't safe.
+    Push-Location -LiteralPath $tmp
+    $files = @(Get-ChildItem -Recurse -File | Resolve-Path -Relative)
+    Pop-Location
+    foreach ($rel in $files) {
       $current = Join-Path $Dir $rel
       if (Test-Path -LiteralPath $current) {
         $keep = Join-Path $old $rel
@@ -58,6 +62,7 @@ try {
     }
   }
 } finally {
+  if ($Error.Count) { $Error | Out-String | Set-Content (Join-Path $PSScriptRoot 'install.log') }
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   if ($Relaunch -eq '1') { Start-Process (Join-Path $Dir 'arrdeck.exe') }
 }

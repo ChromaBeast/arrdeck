@@ -100,7 +100,14 @@ void main() {
       expect(app.exitCode, 0, reason: '${app.stdout}${app.stderr}');
       await until(() => !download.existsSync());
 
-      expect(marker.readAsStringSync(), 'new');
+      final log = File('${root.path}${Platform.pathSeparator}install.log');
+      expect(
+        marker.readAsStringSync(),
+        'new',
+        reason: log.existsSync()
+            ? log.readAsStringSync()
+            : 'no log; download still there: ${download.existsSync()}',
+      );
       expect(Directory('$target.old').existsSync(), isFalse);
     },
     skip: Platform.isMacOS || Platform.isWindows ? false : 'desktop only',
