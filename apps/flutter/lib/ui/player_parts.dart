@@ -354,14 +354,7 @@ class PlaybackPanel extends StatelessWidget {
                   if (busy)
                     const Padding(
                       padding: EdgeInsets.only(right: 12),
-                      child: SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: C.secondary,
-                        ),
-                      ),
+                      child: BrandLoader(size: 18),
                     ),
                   GestureDetector(
                     onTap: onClose,

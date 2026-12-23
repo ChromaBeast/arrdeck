@@ -138,7 +138,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
       children: [
         Text(
           item.title,
-          style: wide ? T.title : T.section.copyWith(fontSize: 24),
+          style: wide ? T.title : T.heading.copyWith(fontSize: 26),
         ),
         const SizedBox(height: 4),
         Text(
@@ -161,7 +161,12 @@ class _DetailPageState extends ConsumerState<DetailPage> {
               color: item.haveCount > 0 ? C.success : C.warning,
             ),
           ),
-        const SizedBox(height: 12),
+      ],
+    );
+
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -226,88 +231,143 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     final shown = [...?eps?.value?.where((e) => e.season == sel)]
       ..sort((a, b) => a.number.compareTo(b.number));
 
+    final top = wide ? 0.0 : MediaQuery.paddingOf(context).top;
+    final body = <Widget>[
+      if (item.overview != null && item.overview!.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Text(item.overview!, style: T.sec),
+      ],
+      const SizedBox(height: 16),
+      if (isSeries) ...[
+        if (seasons.length > 1) ...[
+          ChipScroller<int>(
+            value: sel!,
+            onChanged: (v) => setState(() => season = v),
+            options: [
+              for (final s in [
+                ...seasons.where((x) => x != 0),
+                ...seasons.where((x) => x == 0),
+              ])
+                (s, s == 0 ? 'Specials' : 'Season $s', _have(eps!.value!, s)),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (eps!.hasError)
+          CenterMessage('Couldn’t load episodes', body: errorText(eps.error!)),
+        if (eps.isLoading) const SkeletonList(count: 4),
+        if (shown.isNotEmpty)
+          RowList(
+            children: [
+              for (final e in shown)
+                _EpisodeRow(
+                  item: item,
+                  e: e,
+                  queue: queue,
+                  onPlay: () => _play(season: e.season, number: e.number),
+                ),
+            ],
+          ),
+      ],
+    ];
     return Scaffold(
       body: SafeArea(
+        top: false,
         bottom: false,
-        child: PageBody(
-          wide: wide,
+        child: Refreshable(
           onRefresh: refresh,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                BackLink(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              _Header(
+                item: item,
+                meta: meta,
+                wide: wide,
+                top: top,
+                back: BackLink(
                   embedded ? 'Close details' : 'Library',
                   onTap: widget.onClose,
                 ),
-                if (wide || embedded)
-                  RefreshIcon(onTap: refresh)
-                else
-                  RefreshIcon(onTap: refresh),
-              ],
-            ),
-            const SizedBox(height: 16),
+                refresh: RefreshIcon(onTap: refresh),
+              ),
+              for (final w in [actions, ...body])
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16),
+                  child: w,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Artwork behind the poster and title, fading into the page.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.item,
+    required this.meta,
+    required this.back,
+    required this.refresh,
+    required this.wide,
+    required this.top,
+  });
+  final MediaItem item;
+  final Widget meta, back, refresh;
+  final bool wide;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xCC000000), Color(0x00000000)],
+            stops: [.35, 1],
+          ).createShader(r),
+          child: ArtPlaceholder(item.title),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          wide ? 32 : 16,
+          top + 12,
+          wide ? 32 : 16,
+          16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [back, refresh],
+            ),
+            SizedBox(height: wide ? 40 : 56),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Poster(
                   url: item.posterUrl,
                   seed: item.title,
-                  width: wide ? 140 : 96,
-                  height: wide ? 210 : 144,
+                  width: wide ? 160 : 108,
+                  height: wide ? 240 : 160,
+                  radius: R.poster,
                 ),
                 const SizedBox(width: 16),
                 Expanded(child: meta),
               ],
             ),
-            if (item.overview != null && item.overview!.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(item.overview!, style: T.sec),
-            ],
-            const SizedBox(height: 16),
-            if (isSeries) ...[
-              if (seasons.length > 1) ...[
-                ChipScroller<int>(
-                  value: sel!,
-                  onChanged: (v) => setState(() => season = v),
-                  options: [
-                    for (final s in [
-                      ...seasons.where((x) => x != 0),
-                      ...seasons.where((x) => x == 0),
-                    ])
-                      (
-                        s,
-                        s == 0 ? 'Specials' : 'Season $s',
-                        _have(eps!.value!, s),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (eps!.hasError)
-                CenterMessage(
-                  'Couldn’t load episodes',
-                  body: errorText(eps.error!),
-                ),
-              if (eps.isLoading) const SizedBox(height: 80),
-              if (shown.isNotEmpty)
-                RowList(
-                  children: [
-                    for (final e in shown)
-                      _EpisodeRow(
-                        item: item,
-                        e: e,
-                        queue: queue,
-                        onPlay: () => _play(season: e.season, number: e.number),
-                      ),
-                  ],
-                ),
-            ],
           ],
         ),
       ),
-    );
-  }
+    ],
+  );
 }
 
 /// "7/10" on-disk count for a season chip.
@@ -373,11 +433,7 @@ class _EpisodeRow extends StatelessWidget {
         : ('Missing', C.warning);
     Widget trailing;
     if (e.hasFile) {
-      trailing = const Icon(
-        Icons.play_arrow_rounded,
-        size: 24,
-        color: C.accent,
-      );
+      trailing = const _RoundIcon(Icons.play_arrow_rounded);
     } else if (busy) {
       trailing = const SizedBox.shrink();
     } else if (future) {
@@ -386,7 +442,10 @@ class _EpisodeRow extends StatelessWidget {
         style: T.meta,
       );
     } else {
-      trailing = Text('Find', style: T.sec.copyWith(color: C.accent));
+      trailing = const Tooltip(
+        message: 'Find',
+        child: _RoundIcon(Icons.search),
+      );
     }
     return Tappable(
       onTap: e.hasFile
@@ -399,10 +458,24 @@ class _EpisodeRow extends StatelessWidget {
               targetId: e.id,
               label: label,
             ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          SizedBox(width: 36, child: Text('E${e.number}', style: T.meta)),
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: C.raised,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '${e.number}',
+              semanticsLabel: 'Episode ${e.number}',
+              style: T.label.copyWith(color: C.secondary),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,13 +486,28 @@ class _EpisodeRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                StatusText(text, color),
+                const SizedBox(height: 4),
+                StatusPill(text, color),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           trailing,
         ],
       ),
     );
   }
+}
+
+class _RoundIcon extends StatelessWidget {
+  const _RoundIcon(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: const BoxDecoration(color: C.raised, shape: BoxShape.circle),
+    child: Icon(icon, size: 20, color: C.accent),
+  );
 }

@@ -105,7 +105,7 @@ class _WantedPageState extends ConsumerState<WantedPage> {
             body: errorText(res.error!),
           )
         else if (!res.hasValue)
-          const SizedBox(height: 80)
+          const SkeletonList()
         else if (shown.isEmpty)
           CenterMessage(
             cutoff ? 'Nothing to upgrade' : 'Nothing missing',

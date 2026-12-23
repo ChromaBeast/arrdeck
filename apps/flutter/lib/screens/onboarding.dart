@@ -91,7 +91,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     }
     setState(() => _asking = true);
     try {
-      await requestNotificationPermission();
+      await ref
+          .read(notifyPrefsProvider.notifier)
+          .set(const NotifyPrefs(enabled: true));
     } catch (_) {
       // A platform without notifications just moves on.
     }
@@ -133,7 +135,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   children: [
                     for (var i = 0; i < _steps.length; i++)
                       AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         width: i == _page ? 22 : 8,
                         height: 8,
@@ -185,7 +189,11 @@ class _Step extends StatelessWidget {
               child: SizedBox(
                 height: (box.maxHeight - 180).clamp(160.0, 340.0),
                 child: FittedBox(
-                  child: SizedBox(width: 340, height: 340, child: art),
+                  child: SizedBox(
+                    width: 340,
+                    height: 340,
+                    child: MediaQuery.withNoTextScaling(child: art),
+                  ),
                 ),
               ),
             ),

@@ -60,11 +60,22 @@ class OverviewPage extends ConsumerWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(
-            'Downloads',
-            trailing: wide ? 'Open queue' : speed,
-            onTrailing: wide ? openQueue : null,
-          ),
+          if (wide)
+            SectionHeader(
+              speed == null ? 'Downloading' : 'Downloading · $speed',
+              trailing: 'Open queue',
+              onTrailing: openQueue,
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 24, bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Downloading', style: T.section)),
+                  if (speed != null) StatusPill('↓ $speed', C.accent),
+                ],
+              ),
+            ),
           if (queue.hasError && queue.value == null)
             Panel(
               child: Padding(
@@ -76,7 +87,7 @@ class OverviewPage extends ConsumerWidget {
               ),
             )
           else if (queue.value == null)
-            const SizedBox(height: 80)
+            const SkeletonList(count: 3)
           else if (items.isEmpty)
             Panel(
               child: Padding(
@@ -189,7 +200,7 @@ class OverviewPage extends ConsumerWidget {
             onTrailing: () => openPage(context, const RequestsPage()),
           ),
           if (res.isLoading && !res.hasValue)
-            const SizedBox(height: 40)
+            const SkeletonList(count: 1)
           else if (pending.isEmpty)
             Panel(
               child: Padding(
@@ -286,21 +297,10 @@ class OverviewPage extends ConsumerWidget {
                 RefreshIcon(onTap: refresh),
               ],
             )
-          : Tooltip(
-              message: 'Services',
-              child: Semantics(
-                button: true,
-                label: 'Services',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => openPage(context, const ServicesPage()),
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(Icons.tune, size: 22, color: C.secondary),
-                  ),
-                ),
-              ),
+          : RoundButton(
+              icon: Icons.tune,
+              tooltip: 'Services',
+              onTap: () => openPage(context, const ServicesPage()),
             ),
     );
 
@@ -316,6 +316,13 @@ class OverviewPage extends ConsumerWidget {
             body: errorText(dash.error!),
           ),
         ],
+      );
+    }
+    if (d == null && queue.value == null && !queue.hasError) {
+      return PageBody(
+        wide: wide,
+        onRefresh: refresh,
+        children: [header, const SizedBox(height: 16), const SkeletonHome()],
       );
     }
     if (services.isEmpty && !wide) {
@@ -361,8 +368,8 @@ class OverviewPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    downloads(),
                     if (hasJellyfin) const ContinueWatchingSection(),
+                    downloads(),
                     if (hasSeerr) requests(),
                   ],
                 ),
@@ -382,8 +389,8 @@ class OverviewPage extends ConsumerWidget {
             ],
           )
         else ...[
-          downloads(),
           if (hasJellyfin) const ContinueWatchingSection(),
+          downloads(),
           nowPlaying(),
           if (hasSeerr) requests(),
           upcoming(),

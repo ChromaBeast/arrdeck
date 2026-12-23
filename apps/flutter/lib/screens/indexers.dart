@@ -180,7 +180,7 @@ class _IndexersPageState extends ConsumerState<IndexersPage> {
         const SizedBox(height: 12),
       ],
       if (res.isLoading && list.isEmpty)
-        const SizedBox(height: 80)
+        const SkeletonList()
       else if (res.hasError)
         CenterMessage('Couldn’t load indexers', body: errorText(res.error!))
       else if (list.isEmpty && (res.value?.errors.isEmpty ?? true))

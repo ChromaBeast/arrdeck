@@ -257,7 +257,7 @@ void main() {
 
   testWidgets('overview shows continue watching from Jellyfin', (tester) async {
     await pumpApp(tester, phone);
-    expect(find.text('Continue watching'), findsOneWidget);
+    expect(find.text('CONTINUE WATCHING'), findsOneWidget);
     expect(find.byType(ContinueCard), findsWidgets);
     expect(find.text('S1 E4, The Fog Bell · 7 min left'), findsOneWidget);
     await unmount(tester);

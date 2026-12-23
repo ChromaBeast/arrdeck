@@ -695,9 +695,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                   ),
                 if (error == null && (i == null || busy || _opening))
                   const Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: C.secondary,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: C.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(18),
+                        child: BrandLoader(size: 48, label: 'Buffering'),
+                      ),
                     ),
                   ),
                 if (_flash != null)

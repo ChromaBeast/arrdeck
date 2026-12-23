@@ -134,16 +134,7 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
           ],
           Text(widget.label, style: T.sec),
           const SizedBox(height: 16),
-          if (res.isLoading)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: C.secondary,
-                ),
-              ),
-            ),
+          if (res.isLoading) const SkeletonList(count: 5),
           if (res.hasError)
             CenterMessage(
               'Couldn’t search for releases',

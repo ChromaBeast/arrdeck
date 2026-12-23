@@ -116,17 +116,20 @@ class _ServiceTile extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             decoration: BoxDecoration(
               color: C.accentSoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: ExcludeSemantics(
-              child: Text(
-                kind.label.substring(0, 1).toUpperCase(),
-                style: T.row.copyWith(color: C.accent),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: ExcludeSemantics(
+                child: Text(
+                  kind.label.substring(0, 1).toUpperCase(),
+                  style: T.row.copyWith(color: C.accent),
+                ),
               ),
             ),
           ),

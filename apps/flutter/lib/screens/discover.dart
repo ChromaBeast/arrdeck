@@ -520,7 +520,7 @@ class _Backdrop extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               stops: [0.25, 1],
-              colors: [Color(0x0017181A), Color(0xF217181A)],
+              colors: [Color(0x00101114), Color(0xF2101114)],
             ),
           ),
         ),
@@ -963,11 +963,10 @@ class _Skeleton extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         color: C.surface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(R.poster),
       ),
     );
-    return Semantics(
-      label: 'Loading titles',
+    return Shimmer(
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: pad),
         child: Column(

@@ -245,7 +245,7 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
         const SizedBox(height: 12),
       ],
       if (res.isLoading && all.isEmpty)
-        const SizedBox(height: 80)
+        const SkeletonList(count: 4)
       else if (res.hasError && all.isEmpty)
         CenterMessage('Couldn’t load requests', body: errorText(res.error!))
       else if (shown.isEmpty && picks.isNotEmpty)

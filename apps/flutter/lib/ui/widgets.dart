@@ -81,8 +81,13 @@ const _art = [
   (Color(0xFF3D4A8C), Color(0xFF14172E), Color(0xFFC9B6FF)),
 ];
 
-int _artIndex(String seed) =>
-    seed.codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0xffff) % _art.length;
+int _artIndex(String seed) {
+  final h = seed.codeUnits.fold<int>(
+    5381,
+    (a, b) => ((a * 33) ^ b) & 0x3fffffff,
+  );
+  return ((h >> 7) ^ h) % _art.length;
+}
 
 Color posterColor(String seed) => _art[_artIndex(seed)].$1;
 
@@ -1026,37 +1031,61 @@ class SearchField extends StatelessWidget {
   final bool loading, autofocus;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 52,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: BoxDecoration(
-      color: C.surface,
-      borderRadius: BorderRadius.circular(R.input),
-      border: Border.all(color: C.accent, width: 2),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.search, size: 18, color: C.secondary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: controller,
-            autofocus: autofocus,
-            autocorrect: false,
-            textInputAction: TextInputAction.search,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted ?? onChanged,
-            style: T.body,
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              isCollapsed: true,
-              hintText: hint,
-              hintStyle: T.body.copyWith(color: C.meta),
+  Widget build(BuildContext context) => _FocusRing(
+    child: Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        children: [
+          const Icon(Icons.search, size: 18, color: C.secondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              autofocus: autofocus,
+              autocorrect: false,
+              textInputAction: TextInputAction.search,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted ?? onChanged,
+              style: T.body,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                isCollapsed: true,
+                hintText: hint,
+                hintStyle: T.body.copyWith(color: C.meta),
+              ),
             ),
           ),
-        ),
-        if (loading) const BrandLoader(size: 24, label: 'Searching'),
-      ],
+          if (loading) const BrandLoader(size: 24, label: 'Searching'),
+        ],
+      ),
+    ),
+  );
+}
+
+class _FocusRing extends StatefulWidget {
+  const _FocusRing({required this.child});
+  final Widget child;
+
+  @override
+  State<_FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<_FocusRing> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (v) => setState(() => _focused = v),
+    child: Container(
+      decoration: BoxDecoration(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(R.input),
+        border: Border.all(color: _focused ? C.accent : C.surface, width: 2),
+      ),
+      child: widget.child,
     ),
   );
 }
