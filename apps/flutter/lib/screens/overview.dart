@@ -10,6 +10,7 @@ import '../ui/queue_state.dart';
 import '../ui/rows.dart';
 import '../ui/update_panel.dart';
 import '../ui/widgets.dart';
+import 'calendar.dart';
 import 'indexers.dart';
 import 'library.dart';
 import 'queue.dart';
@@ -160,7 +161,11 @@ class OverviewPage extends ConsumerWidget {
           RowList(
             children: [
               for (final e in d.upcoming.take(wide ? 4 : 5))
-                UpcomingRow(entry: e, showDay: wide),
+                UpcomingRow(
+                  entry: e,
+                  showDay: wide,
+                  onTap: () => openCalendarEntry(context, ref, e),
+                ),
             ],
           ),
       ],

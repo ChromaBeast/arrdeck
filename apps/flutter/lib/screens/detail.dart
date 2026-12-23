@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
+import '../ui/episode_state.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
@@ -115,8 +116,14 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     };
 
     Future<void> refresh() async {
-      if (isSeries) ref.invalidate(episodesProvider(item));
+      final downloads = ref.refresh(queueProvider.future);
+      if (!isSeries) {
+        await downloads;
+        return;
+      }
+      ref.invalidate(episodesProvider(item));
       await ref.read(episodesProvider(item).future);
+      await downloads;
     }
 
     final meta = Column(
@@ -228,7 +235,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
                 if (wide || embedded)
                   RefreshIcon(onTap: refresh)
                 else
-                  const Icon(Icons.more_horiz, size: 22, color: C.accent),
+                  RefreshIcon(onTap: refresh),
               ],
             ),
             const SizedBox(height: 16),
@@ -336,23 +343,25 @@ class _EpisodeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = 'S${e.season} E${e.number}, ${e.title}';
-    final importing = queue.any((q) {
-      final m = RegExp(r'^S(\d+)E(\d+)').firstMatch(q.subtitle ?? '');
-      return m != null &&
-          q.title == item.title &&
-          int.parse(m[1]!) == e.season &&
-          int.parse(m[2]!) == e.number;
-    });
+    final download = episodeDownload(item, e, queue);
+    // A failed or stuck download can still be replaced from the release list.
+    final busy =
+        download != null &&
+        download.status != QueueStatus.stalled &&
+        download.status != QueueStatus.failed &&
+        download.status != QueueStatus.warning;
     final air = e.airDate == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(e.airDate! * 1000).toLocal();
     final future = air != null && air.isAfter(DateTime.now());
     final (text, color) = e.hasFile
         ? ('On disk', C.success)
-        : importing
-        ? ('Importing', C.success)
+        : download != null
+        ? (downloadLabel(download.status), busy ? C.success : C.warning)
         : future
-        ? ('Not aired', C.meta)
+        ? (e.monitored ? 'Not aired' : 'Not aired, not monitored', C.meta)
+        : !e.monitored
+        ? ('Not monitored', C.meta)
         : ('Missing', C.warning);
     Widget trailing;
     if (e.hasFile) {
@@ -361,7 +370,7 @@ class _EpisodeRow extends StatelessWidget {
         size: 24,
         color: C.accent,
       );
-    } else if (importing) {
+    } else if (busy) {
       trailing = const SizedBox.shrink();
     } else if (future) {
       trailing = Text(
@@ -374,7 +383,7 @@ class _EpisodeRow extends StatelessWidget {
     return Tappable(
       onTap: e.hasFile
           ? onPlay
-          : (importing || future)
+          : (busy || future)
           ? null
           : () => openRelease(
               context,
