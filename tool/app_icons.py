@@ -103,7 +103,17 @@ def vector(name, colours, extra=""):
     )
 
 
+def store_icon():
+    # Play rounds the corners itself, so it gets the full square.
+    for path in (
+        APP.parent.parent / "docs/play-store/App-icon-512.png",
+        APP / "android/fastlane/metadata/android/en-IN/images/icon.png",
+    ):
+        square(512).convert("RGBA").save(path)
+
+
 def main():
+    store_icon()
     rounded(1024).save(APP / "assets/brand/arrdeck-icon.png")
     res = APP / "android/app/src/main/res"
     for folder in res.glob("mipmap-*dpi"):

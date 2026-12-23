@@ -44,7 +44,7 @@ platform :android do
     validate_play_store_json_key
   end
 
-  desc "Upload the store screenshots and feature graphic in metadata/android to Play"
+  desc "Upload the store icon, screenshots and feature graphic in metadata/android to Play"
   desc "No build and no listing text: only metadata/android/<lang>/images is sent."
   lane :listing_images do
     upload_to_play_store(
