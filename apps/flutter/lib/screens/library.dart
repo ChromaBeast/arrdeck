@@ -82,6 +82,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 .firstOrNull ??
             LibSort.title;
         compactTiles = preferences.getBool('library.compactTiles') ?? false;
+        _reversed = preferences.getBool('library.reversed') ?? false;
         _availability =
             LibStatus.values
                 .where((value) => value.name == savedAvailability)
@@ -97,12 +98,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     LibSort? sortBy,
     bool? compact,
     LibStatus? availability,
+    bool? reversed,
   }) async {
     _editedView = true;
     setState(() {
       sort = sortBy ?? sort;
       compactTiles = compact ?? compactTiles;
       _availability = availability ?? _availability;
+      _reversed = reversed ?? _reversed;
     });
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -110,6 +113,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         await preferences.setString('library.sort', sortBy.name);
       if (compact != null)
         await preferences.setBool('library.compactTiles', compact);
+      if (reversed != null) {
+        await preferences.setBool('library.reversed', reversed);
+      }
       if (availability != null) {
         await preferences.setString('library.availability', availability.name);
       }
@@ -138,9 +144,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         ? serviceFilter
         : '';
     // Only needed for the Downloading filter; don't poll the queue otherwise.
-    final queue = _availability == LibStatus.downloading
-        ? ref.watch(queueProvider).value?.items ?? const <QueueItem>[]
-        : const <QueueItem>[];
+    final downloads = _availability == LibStatus.downloading
+        ? ref.watch(queueProvider)
+        : null;
+    final queue = downloads?.value?.items ?? const <QueueItem>[];
+    // Until the queue is in, an empty list wouldn't mean "nothing downloading".
+    final queuePending = downloads != null && !downloads.hasValue;
 
     final library = lib.value?.items ?? const <MediaItem>[];
     List<String> values(Iterable<String?> all) =>
@@ -292,7 +301,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           label: 'Order',
                           value: _reversed,
                           items: const {false: 'Default', true: 'Reversed'},
-                          onChanged: (v) => setState(() => _reversed = v),
+                          onChanged: (v) => _setView(reversed: v),
                         ),
                       ),
                       SizedBox(
@@ -380,7 +389,18 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     body: errorText(lib.error!),
                     action: Btn('Try again', compact: true, onTap: refresh),
                   ),
-                if (lib.isLoading && items.isEmpty)
+                if (queuePending && downloads.hasError)
+                  CenterMessage(
+                    'Couldn’t load the queue',
+                    body: errorText(downloads.error!),
+                    action: Btn(
+                      'Try again',
+                      compact: true,
+                      onTap: () => ref.invalidate(queueProvider),
+                    ),
+                  ),
+                if ((lib.isLoading && items.isEmpty) ||
+                    (queuePending && !downloads.hasError))
                   const Padding(
                     padding: EdgeInsets.all(32),
                     child: Center(
@@ -390,7 +410,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       ),
                     ),
                   ),
-                if (lib.hasValue &&
+                if (!queuePending &&
+                    lib.hasValue &&
                     items.isEmpty &&
                     (lib.value?.errors.isEmpty ?? true))
                   CenterMessage(

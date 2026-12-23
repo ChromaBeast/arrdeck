@@ -123,10 +123,14 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     ].join(' · ');
 
     Future<void> refresh() async {
-      ref.invalidate(queueProvider);
-      if (!isSeries) return;
+      final downloads = ref.refresh(queueProvider.future);
+      if (!isSeries) {
+        await downloads;
+        return;
+      }
       ref.invalidate(episodesProvider(item));
       await ref.read(episodesProvider(item).future);
+      await downloads;
     }
 
     final meta = Column(
@@ -351,6 +355,7 @@ class _EpisodeRow extends StatelessWidget {
     // A failed or stuck download can still be replaced from the release list.
     final busy =
         download != null &&
+        download.status != QueueStatus.stalled &&
         download.status != QueueStatus.failed &&
         download.status != QueueStatus.warning;
     final air = e.airDate == null

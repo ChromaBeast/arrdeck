@@ -283,6 +283,7 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
           results = r;
           filter = 'All';
           category = null;
+          showAdult = false;
         });
       }
     } catch (e) {
