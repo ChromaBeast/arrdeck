@@ -1,7 +1,7 @@
 name: Deploy to Google Play
 
 # Builds the Play app bundle (tool/build_play.sh) and uploads it with fastlane.
-# Runs on a version tag (v0.3.0 → internal testing) or by hand with a track of your choice.
+# Runs on a version tag (v0.3.0 → internal testing, then promoted to closed testing) or by hand with a track of your choice.
 # By hand with "Listing only" ticked, it only uploads the store screenshots and feature graphic.
 # By hand with "Promote from" set, it skips the build and copies the release that's already
 # on that track to the chosen track (for example internal → alpha).
@@ -103,6 +103,16 @@ jobs:
           bundle exec fastlane deploy
           track:${{ inputs.track || 'internal' }}
           release_status:${{ inputs.release_status || 'completed' }}
+
+      # Closed testers (the alpha track) get every tagged release.
+      - name: Promote to closed testing
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: apps/flutter/android
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          code=$(grep '^version:' ../pubspec.yaml | sed 's/.*+//')
+          bundle exec fastlane promote from:internal to:alpha version_code:"$code"
 
       - uses: actions/upload-artifact@v4
         with:

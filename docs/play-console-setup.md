@@ -36,7 +36,7 @@ Answers and steps for publishing `com.sheersh.arrdeck`. The engineering side is 
 
 `.github/workflows/play.yml` builds the bundle with `tool/build_play.sh` and uploads it with fastlane (`apps/flutter/android/fastlane`).
 
-- **Push a tag** `vX.Y.Z` that matches the pubspec version → uploads to internal testing.
+- **Push a tag** `vX.Y.Z` that matches the pubspec version → uploads to internal testing, then promotes that build to closed testing (alpha). Testers join through the arr-deck@googlegroups.com group (see the website's "Test ArrDeck on Android" section).
 - **Run it by hand** (Actions → Deploy to Google Play → Run workflow) to pick the track (internal, alpha, beta, production) and whether to roll out or leave a draft.
 - **Promote without rebuilding.** Run it by hand with *Promote from* set (internal, alpha or beta) and *Play track to release to* set to the destination. It skips the build and copies the release already on that track, release notes included. Leave *version code* blank to take that track's live release, or enter one when the track has several. Play rejects uploading a version code twice, so use this, not a second build, to move a build to closed testing.
 - The service account can release to testing tracks only. Promoting or releasing to production fails until you also grant it "Release to production" for ArrDeck in Play Console → Users and permissions.
