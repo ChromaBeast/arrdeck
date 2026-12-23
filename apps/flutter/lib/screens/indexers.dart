@@ -417,6 +417,11 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
             ),
             const SizedBox(height: 12),
           ],
+          if (shown.isEmpty)
+            const CenterMessage(
+              'No results match',
+              body: 'Change the filters, or show adult results.',
+            ),
           RowList(
             children: [
               for (final r in shown)
