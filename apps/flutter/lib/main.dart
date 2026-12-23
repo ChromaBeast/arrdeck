@@ -9,6 +9,7 @@ import 'data/content_rating.dart';
 import 'data/download_links.dart';
 import 'data/notify.dart';
 import 'data/surfaces.dart';
+import 'screens/onboarding.dart';
 import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
@@ -24,6 +25,7 @@ Future<void> main() async {
     return;
   }
   await MaxRating.preload();
+  await Onboarded.preload();
   // Best-effort: a failure here must never keep the app from starting.
   initNotifications(handleLaunch: true).catchError((_) {});
   if (widgetsSupported) {
@@ -36,5 +38,7 @@ Future<void> main() async {
         .catchError((_) {});
   }
   initSurfaces().catchError((_) {});
-  runApp(ProviderScope(retry: (_, _) => null, child: const ArrDeckApp()));
+  runApp(
+    ProviderScope(retry: (_, _) => null, child: const ArrDeckApp(splash: true)),
+  );
 }

@@ -14,7 +14,7 @@ void main() {
 
     await tester.tap(find.text('Connect my server'));
     await settle(tester);
-    expect(find.text('Manage your media server from anywhere'), findsOneWidget);
+    expect(find.text('Connect your first server'), findsOneWidget);
     expect(find.text('You’re exploring demo data'), findsNothing);
     await unmount(tester);
   });

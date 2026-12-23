@@ -32,90 +32,117 @@ class WelcomePage extends ConsumerWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const ArrDeckBrand(),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Manage your media server from anywhere',
-                    style: T.title,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+              children: [
+                const Center(child: LogoMark(size: 56)),
+                const SizedBox(height: 20),
+                Text(
+                  'Connect your first server',
+                  style: T.heading,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Pick one to start. You can add the rest later.',
+                  style: T.sec,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    // One column when large text would squeeze two.
+                    final columns =
+                        MediaQuery.textScalerOf(context).scale(10) > 13 ? 1 : 2;
+                    final w = (box.maxWidth - (columns - 1) * 10) / columns;
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final k in ServiceKind.values)
+                          SizedBox(width: w, child: _ServiceTile(k)),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
+                Btn(
+                  'Add a service',
+                  kind: BtnKind.primary,
+                  expand: true,
+                  onTap: () => openPage(
+                    context,
+                    const ConnectPage(kind: ServiceKind.sonarr),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'ArrDeck works with the apps you already run. Connect one now and add the rest later.',
-                    style: T.sec.copyWith(fontSize: 16),
+                ),
+                const SizedBox(height: 10),
+                Btn(
+                  'Explore with demo data',
+                  expand: true,
+                  onTap: ref.read(demoProvider.notifier).enable,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'API keys and passwords stay on this device.',
+                  style: T.meta,
+                  textAlign: TextAlign.center,
+                ),
+                Center(
+                  child: Btn(
+                    'Privacy policy',
+                    kind: BtnKind.text,
+                    compact: true,
+                    onTap: openPrivacyPolicy,
                   ),
-                  const SizedBox(height: 24),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: RowList(
-                        children: [
-                          for (final k in ServiceKind.values)
-                            Tappable(
-                              onTap: () =>
-                                  openPage(context, ConnectPage(kind: k)),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(k.label, style: T.row),
-                                    Text(k.blurb, style: T.sec),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Btn(
-                    'Add a service',
-                    kind: BtnKind.primary,
-                    expand: true,
-                    onTap: () => openPage(
-                      context,
-                      const ConnectPage(kind: ServiceKind.sonarr),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'API keys and passwords stay on this device.',
-                    style: T.meta,
-                    textAlign: TextAlign.center,
-                  ),
-                  Center(
-                    child: Btn(
-                      'Privacy policy',
-                      kind: BtnKind.text,
-                      compact: true,
-                      onTap: openPrivacyPolicy,
-                    ),
-                  ),
-                  Center(
-                    child: Btn(
-                      'Explore with demo data',
-                      kind: BtnKind.text,
-                      compact: true,
-                      onTap: ref.read(demoProvider.notifier).enable,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _ServiceTile extends StatelessWidget {
+  const _ServiceTile(this.kind);
+  final ServiceKind kind;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Tappable(
+      onTap: () => openPage(context, ConnectPage(kind: kind)),
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: C.accentSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ExcludeSemantics(
+              child: Text(
+                kind.label.substring(0, 1).toUpperCase(),
+                style: T.row.copyWith(color: C.accent),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              kind.label,
+              style: T.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class ConnectPage extends StatelessWidget {
