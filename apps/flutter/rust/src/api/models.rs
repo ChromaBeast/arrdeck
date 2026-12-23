@@ -4,7 +4,17 @@
 #![allow(unused_imports)]
 use flutter_rust_bridge::frb;
 
-pub use arr_core::{ServiceKind, ServiceConfig, ServiceInfo, ServiceFailure, MediaKind, MediaItem, LibraryResponse, QueueStatus, TransferProtocol, ArrLink, DownloaderLink, QueueItem, QueueResponse, CalendarEntry, CalendarResponse, SearchResult, Profile, RootFolder, AddContext, AddRequest, NowPlaying, LibraryStats, DashboardResponse, Release, Episode, TrackKind, MediaTrack, PlayMethod, SegmentKind, MediaSegment, Chapter, Trickplay, PlaybackInfo, PlaybackOptions, ReportEvent, PlaybackReport, JellyfinItem, ContinueWatching, RemoteCommand, Indexer, IndexersResponse, IndexerTest, RequestStatus, Availability, MediaRequest, RequestsResponse, DiscoverItem, DiscoverState, DiscoverTitle, DiscoverRow, DiscoverResponse, ActivityKind, ActivityEvent, ActivityResponse};
+pub use arr_core::{
+    ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest, ArrLink, Availability,
+    CalendarEntry, CalendarResponse, Chapter, ContinueWatching, DashboardResponse, DiscoverItem,
+    DiscoverResponse, DiscoverRow, DiscoverState, DiscoverTitle, DownloaderLink, Episode, Indexer,
+    IndexerTest, IndexersResponse, JellyfinItem, LibraryResponse, LibraryStats, MediaItem,
+    MediaKind, MediaRequest, MediaSegment, MediaTrack, NowPlaying, PlayMethod, PlaybackInfo,
+    PlaybackOptions, PlaybackReport, Profile, QueueItem, QueueResponse, QueueStatus, Release,
+    RemoteCommand, ReportEvent, RequestStatus, RequestsResponse, RootFolder, SearchResult,
+    SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
+    TransferProtocol, Trickplay,
+};
 
 #[frb(mirror(ServiceKind))]
 pub enum _ServiceKind {
@@ -71,6 +81,10 @@ pub struct _MediaItem {
     pub total_count: u32,
     pub network: Option<String>,
     pub added_at: Option<i64>,
+    pub genres: Vec<String>,
+    pub certification: Option<String>,
+    pub original_language: Option<String>,
+    pub rating: Option<f64>,
 }
 
 #[frb(mirror(LibraryResponse))]
@@ -172,6 +186,10 @@ pub struct _SearchResult {
     pub poster_url: Option<String>,
     pub remote_id: String,
     pub already_added: bool,
+    pub genres: Vec<String>,
+    pub certification: Option<String>,
+    pub original_language: Option<String>,
+    pub rating: Option<f64>,
     pub payload: String,
 }
 
@@ -202,6 +220,8 @@ pub struct _AddRequest {
     pub root_folder_path: String,
     pub monitored: bool,
     pub search_now: bool,
+    pub monitor: Option<String>,
+    pub minimum_availability: Option<String>,
 }
 
 #[frb(mirror(NowPlaying))]
@@ -517,6 +537,8 @@ pub struct _DiscoverItem {
     pub overview: Option<String>,
     pub poster_url: Option<String>,
     pub availability: Availability,
+    pub rating: Option<f64>,
+    pub original_language: Option<String>,
 }
 
 #[frb(mirror(DiscoverState))]
@@ -539,6 +561,10 @@ pub struct _DiscoverTitle {
     pub poster_url: Option<String>,
     pub backdrop_url: Option<String>,
     pub rating: Option<f64>,
+    pub genres: Vec<String>,
+    pub certification: Option<String>,
+    pub original_language: Option<String>,
+    pub release_date: Option<String>,
     pub state: DiscoverState,
     pub library_id: Option<String>,
     pub seerr_id: Option<String>,

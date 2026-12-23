@@ -115,6 +115,13 @@ class _DetailPageState extends ConsumerState<DetailPage> {
       final s => '${s[0].toUpperCase()}${s.substring(1)}',
     };
 
+    final about = [
+      ?item.certification,
+      if (item.genres.isNotEmpty) item.genres.take(3).join(', '),
+      ?item.originalLanguage,
+      if (item.rating != null) '${item.rating!.toStringAsFixed(1)}/10',
+    ].join(' · ');
+
     Future<void> refresh() async {
       final downloads = ref.refresh(queueProvider.future);
       if (!isSeries) {
@@ -139,6 +146,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
           style: T.sec,
         ),
         if (status.isNotEmpty) Text(status, style: T.sec),
+        if (about.isNotEmpty) Text(about, style: T.sec),
         if (item.kind != MediaKind.movie)
           Text(
             '${item.haveCount} of ${item.totalCount} $unit, ${fmtSize(item.sizeOnDisk.toInt())}',

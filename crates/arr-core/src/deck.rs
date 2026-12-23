@@ -767,10 +767,14 @@ impl ArrDeck {
         self.find_seerr(service_id)?.search(term).await
     }
 
-    /// Requests a movie, or every season of a show.
-    pub async fn request_media(&self, item: &DiscoverItem) -> Result<(), ArrError> {
+    /// Requests a movie, or a show's seasons ("first", "latest", otherwise all).
+    pub async fn request_media(
+        &self,
+        item: &DiscoverItem,
+        seasons: Option<&str>,
+    ) -> Result<(), ArrError> {
         self.find_seerr(&item.service_id)?
-            .request_media(item.kind, item.tmdb_id)
+            .request_media(item.kind, item.tmdb_id, seasons)
             .await
     }
 
@@ -1234,6 +1238,10 @@ mod tests {
             poster_url: None,
             backdrop_url: None,
             rating: None,
+            genres: Vec::new(),
+            certification: None,
+            original_language: None,
+            release_date: None,
             state: DiscoverState::Missing,
             library_id: None,
             seerr_id: None,

@@ -8,6 +8,7 @@ import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
+import '../ui/season_choice.dart';
 import '../ui/widgets.dart';
 import 'services.dart';
 
@@ -374,9 +375,14 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
   }
 
   Future<void> _request(DiscoverItem d) async {
+    String? seasons;
+    if (d.kind == MediaKind.series) {
+      seasons = await askSeasons(context, d.title);
+      if (seasons == null || !mounted) return;
+    }
     setState(() => busy.add(d.tmdbId));
     try {
-      await ref.read(backendProvider).requestMedia(d);
+      await ref.read(backendProvider).requestMedia(d, seasons: seasons);
       ref.invalidate(requestsProvider);
       if (!mounted) return;
       setState(() => requested.add(d.tmdbId));

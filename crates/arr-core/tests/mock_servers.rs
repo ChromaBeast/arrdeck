@@ -511,7 +511,11 @@ async fn jellyfin_playback_and_remote_control() {
     ));
     assert_eq!(p.tracks.len(), 4);
     // The external SRT is loaded by URL; the embedded PGS plays inside the file.
-    assert!(p.tracks[3].url.as_deref().unwrap().contains("/Videos/e2/ms1/Subtitles/4/0/Stream.srt"));
+    assert!(p.tracks[3]
+        .url
+        .as_deref()
+        .unwrap()
+        .contains("/Videos/e2/ms1/Subtitles/4/0/Stream.srt"));
     assert_eq!(p.tracks[2].position, Some(0));
     assert_eq!(p.chapters.len(), 2);
     assert_eq!(p.chapters[1].start_secs, 1200.0);
@@ -559,7 +563,11 @@ async fn jellyfin_playback_and_remote_control() {
 #[tokio::test]
 async fn jellyfin_reports_progress_and_writes_resume_for_api_keys() {
     let jf = jellyfin().await;
-    for p in ["/Sessions/Playing", "/Sessions/Playing/Progress", "/Sessions/Playing/Stopped"] {
+    for p in [
+        "/Sessions/Playing",
+        "/Sessions/Playing/Progress",
+        "/Sessions/Playing/Stopped",
+    ] {
         Mock::given(method("POST"))
             .and(path(p))
             .and(body_string_contains("\"PlaySessionId\":\"ps1\""))
@@ -571,7 +579,9 @@ async fn jellyfin_reports_progress_and_writes_resume_for_api_keys() {
     Mock::given(method("POST"))
         .and(path("/UserItems/e2/UserData"))
         .and(query_param("userId", "u1"))
-        .and(body_string_contains("\"PlaybackPositionTicks\":12000000000"))
+        .and(body_string_contains(
+            "\"PlaybackPositionTicks\":12000000000",
+        ))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
         .expect(1)
         .mount(&jf)
@@ -600,9 +610,15 @@ async fn jellyfin_reports_progress_and_writes_resume_for_api_keys() {
         audio_index: Some(1),
         subtitle_index: None,
     };
-    deck.report_playback(&report(ReportEvent::Start, 0.0)).await.unwrap();
-    deck.report_playback(&report(ReportEvent::Progress, 1200.0)).await.unwrap();
-    deck.report_playback(&report(ReportEvent::Stopped, 3500.0)).await.unwrap();
+    deck.report_playback(&report(ReportEvent::Start, 0.0))
+        .await
+        .unwrap();
+    deck.report_playback(&report(ReportEvent::Progress, 1200.0))
+        .await
+        .unwrap();
+    deck.report_playback(&report(ReportEvent::Stopped, 3500.0))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -694,14 +710,30 @@ async fn jellyfin_user_token_lists_continue_watching_and_toggles_state() {
     assert_eq!(ep.title, "Harbor Lights");
     assert_eq!(ep.subtitle.as_deref(), Some("S01E04 · The Fog Bell"));
     assert_eq!((ep.position_secs, ep.runtime_secs), (1390, Some(2880)));
-    assert!(ep.image_url.as_deref().unwrap().contains("/Items/e4/Images/Primary"));
-    assert!(ep.poster_url.as_deref().unwrap().contains("/Items/hl/Images/Primary"));
+    assert!(ep
+        .image_url
+        .as_deref()
+        .unwrap()
+        .contains("/Items/e4/Images/Primary"));
+    assert!(ep
+        .poster_url
+        .as_deref()
+        .unwrap()
+        .contains("/Items/hl/Images/Primary"));
     assert!(cw.resume[1].favorite);
-    assert!(cw.resume[1].image_url.as_deref().unwrap().contains("/Items/m1/Images/Backdrop"));
+    assert!(cw.resume[1]
+        .image_url
+        .as_deref()
+        .unwrap()
+        .contains("/Items/m1/Images/Backdrop"));
     // Harbor Lights is already in the resume row.
     assert_eq!(cw.next_up.len(), 1);
     assert_eq!(cw.next_up[0].item_id, "x2");
-    assert!(cw.next_up[0].image_url.as_deref().unwrap().contains("/Items/sm/Images/Thumb"));
+    assert!(cw.next_up[0]
+        .image_url
+        .as_deref()
+        .unwrap()
+        .contains("/Items/sm/Images/Thumb"));
 
     let next = deck.next_episode("jf", "hl", "e4").await.unwrap().unwrap();
     assert_eq!((next.item_id.as_str(), next.number), ("e5", Some(5)));
@@ -752,11 +784,13 @@ async fn jellyfin_sessions_expose_remote_state() {
         .await;
     Mock::given(method("GET"))
         .and(path("/Items/m1"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"MediaStreams": [
-            {"Index": 1, "Type": "Audio", "DisplayTitle": "English"},
-            {"Index": 2, "Type": "Audio", "DisplayTitle": "Commentary"},
-            {"Index": 3, "Type": "Subtitle", "Codec": "srt", "DisplayTitle": "English"}
-        ]})))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"MediaStreams": [
+                {"Index": 1, "Type": "Audio", "DisplayTitle": "English"},
+                {"Index": 2, "Type": "Audio", "DisplayTitle": "Commentary"},
+                {"Index": 3, "Type": "Subtitle", "Codec": "srt", "DisplayTitle": "English"}
+            ]})),
+        )
         .mount(&jf)
         .await;
     let deck = ArrDeck::new();
@@ -768,7 +802,10 @@ async fn jellyfin_sessions_expose_remote_state() {
     assert_eq!((n.volume, n.muted), (Some(65), true));
     assert_eq!((n.audio_index, n.subtitle_index), (Some(2), Some(-1)));
     assert_eq!(n.play_method.as_deref(), Some("Transcode"));
-    assert_eq!(n.supported_commands, vec!["SetVolume", "SetAudioStreamIndex"]);
+    assert_eq!(
+        n.supported_commands,
+        vec!["SetVolume", "SetAudioStreamIndex"]
+    );
     let tracks = deck.item_tracks("jf", "m1").await.unwrap();
     assert_eq!(tracks.len(), 3);
     assert!(tracks.iter().all(|t| t.url.is_none()));
@@ -1005,7 +1042,7 @@ async fn jellyseerr_requests_discover_and_actions() {
     assert_eq!(found.len(), 2, "people are skipped");
     assert_eq!(found[0].availability, Availability::Available);
     assert_eq!(found[1].year, None);
-    deck.request_media(&found[1]).await.unwrap();
+    deck.request_media(&found[1], None).await.unwrap();
 }
 
 #[tokio::test]
@@ -1054,7 +1091,9 @@ async fn retry_import_scans_the_download_folder_in_sonarr() {
     Mock::given(method("POST"))
         .and(path("/api/v3/command"))
         .and(body_string_contains("DownloadedEpisodesScan"))
-        .and(body_string_contains("/downloads/Severance.S02E03.1080p.WEB"))
+        .and(body_string_contains(
+            "/downloads/Severance.S02E03.1080p.WEB",
+        ))
         .and(body_string_contains("ABC123"))
         .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": 1})))
         .expect(1)
@@ -1386,6 +1425,10 @@ fn discovered(kind: MediaKind, tmdb_id: i64, title: &str) -> DiscoverTitle {
         poster_url: None,
         backdrop_url: None,
         rating: None,
+        genres: Vec::new(),
+        certification: None,
+        original_language: None,
+        release_date: None,
         state: DiscoverState::Missing,
         library_id: None,
         seerr_id: Some("seerr".into()),
@@ -1461,6 +1504,8 @@ async fn discover_lookup_then_add_monitors_and_searches() {
         root_folder_path: "/data".into(),
         monitored: true,
         search_now: true,
+        monitor: None,
+        minimum_availability: None,
     };
 
     let movie = discovered(MediaKind::Movie, 601, "Copper Sun");
@@ -1494,4 +1539,108 @@ async fn discover_lookup_then_add_monitors_and_searches() {
     echo.year = None;
     let err = deck.discover_lookup("sonarr", &echo).await.unwrap_err();
     assert!(matches!(err, ArrError::NotFound { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn add_options_reach_the_arrs_and_metadata_comes_back() {
+    let sonarr = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v3/series"))
+        .and(body_string_contains("\"monitor\":\"latestSeason\""))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 3, "title": "Quiet Orbit", "genres": ["Drama"], "certification": "TV-14",
+            "originalLanguage": {"id": 1, "name": "English"}, "ratings": {"value": 8.1}
+        })))
+        .expect(1)
+        .mount(&sonarr)
+        .await;
+    let radarr = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v3/movie"))
+        .and(body_string_contains(
+            "\"minimumAvailability\":\"announced\"",
+        ))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": 4, "title": "Copper Sun", "ratings": {"tmdb": {"value": 7.0}}
+        })))
+        .expect(1)
+        .mount(&radarr)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![
+        cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
+        cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
+    ])
+    .unwrap();
+    let request = AddRequest {
+        quality_profile_id: 1,
+        metadata_profile_id: None,
+        root_folder_path: "/data".into(),
+        monitored: true,
+        search_now: false,
+        monitor: Some("latestSeason".into()),
+        minimum_availability: Some("announced".into()),
+    };
+    let result = |service: &str, kind| SearchResult {
+        service_id: service.into(),
+        kind,
+        title: "x".into(),
+        year: None,
+        overview: None,
+        poster_url: None,
+        remote_id: "1".into(),
+        already_added: false,
+        genres: Vec::new(),
+        certification: None,
+        original_language: None,
+        rating: None,
+        payload: "{\"minimumAvailability\":\"tba\"}".into(),
+    };
+    let show = deck
+        .add(&result("sonarr", MediaKind::Series), &request)
+        .await
+        .unwrap();
+    assert_eq!(show.genres, ["Drama"]);
+    assert_eq!(show.certification.as_deref(), Some("TV-14"));
+    assert_eq!(show.original_language.as_deref(), Some("English"));
+    assert_eq!(show.rating, Some(8.1));
+    let movie = deck
+        .add(&result("radarr", MediaKind::Movie), &request)
+        .await
+        .unwrap();
+    assert_eq!(movie.rating, Some(7.0));
+}
+
+#[tokio::test]
+async fn requests_only_the_chosen_season_and_drops_adult_results() {
+    let seerr = MockServer::start().await;
+    json_get(
+        &seerr,
+        "/api/v1/search",
+        json!({"results": [
+            {"id": 1, "mediaType": "movie", "title": "Blue", "adult": true},
+            {"id": 1400, "mediaType": "tv", "name": "Quiet Orbit", "originalLanguage": "en"}
+        ]}),
+    )
+    .await;
+    json_get(
+        &seerr,
+        "/api/v1/tv/1400",
+        json!({"id": 1400, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 3}]}),
+    )
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/request"))
+        .and(body_string_contains("\"seasons\":[3]"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({})))
+        .expect(1)
+        .mount(&seerr)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri())])
+        .unwrap();
+    let found = deck.discover("seerr", "x").await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].original_language.as_deref(), Some("English"));
+    deck.request_media(&found[0], Some("latest")).await.unwrap();
 }

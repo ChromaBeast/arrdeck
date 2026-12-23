@@ -16,9 +16,8 @@ pub(crate) struct Http {
 
 impl Http {
     pub fn new(base_url: &str, service: &str, cookies: bool) -> Result<Self, ArrError> {
-        let parsed = url::Url::parse(base_url.trim()).map_err(|e| {
-            ArrError::config(format!("{service}: invalid server address ({e})"))
-        })?;
+        let parsed = url::Url::parse(base_url.trim())
+            .map_err(|e| ArrError::config(format!("{service}: invalid server address ({e})")))?;
         if !matches!(parsed.scheme(), "http" | "https") {
             return Err(ArrError::config(format!(
                 "{service}: URL must start with http:// or https://"

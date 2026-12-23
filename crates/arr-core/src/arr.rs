@@ -164,6 +164,10 @@ impl ArrClient {
             total_count: total as u32,
             network: str_of(v, "network").or_else(|| str_of(v, "studio")),
             added_at: timestamp(v, "added"),
+            genres: strings(v, "genres"),
+            certification: str_of(v, "certification"),
+            original_language: language_of(v),
+            rating: score(v),
         })
     }
 
@@ -546,6 +550,10 @@ impl ArrClient {
             poster_url: self.image(x, &["poster", "cover"]),
             remote_id,
             already_added: int(x, "id").is_some_and(|id| id > 0),
+            genres: strings(x, "genres"),
+            certification: str_of(x, "certification"),
+            original_language: language_of(x),
+            rating: score(x),
             payload: x.to_string(),
         })
     }
@@ -639,7 +647,6 @@ impl ArrClient {
     }
 
     fn discover_title(&self, x: &Value) -> Option<DiscoverTitle> {
-        let ratings = x.get("ratings");
         Some(DiscoverTitle {
             kind: MediaKind::Movie,
             tmdb_id: int(x, "tmdbId").filter(|id| *id > 0)?,
@@ -649,12 +656,13 @@ impl ArrClient {
             overview: str_of(x, "overview"),
             poster_url: str_of(x, "remotePoster").or_else(|| self.image(x, &["poster"])),
             backdrop_url: self.image(x, &["fanart"]),
-            // Radarr 5 nests scores per source; older versions have one TMDB score.
-            rating: ratings
-                .and_then(|r| r.get("tmdb"))
-                .and_then(|t| num(t, "value"))
-                .or_else(|| ratings.and_then(|r| num(r, "value")))
-                .filter(|r| *r > 0.0),
+            rating: score(x),
+            genres: strings(x, "genres"),
+            certification: str_of(x, "certification"),
+            original_language: language_of(x),
+            release_date: ["digitalRelease", "physicalRelease", "inCinemas"]
+                .iter()
+                .find_map(|k| str_of(x, k)?.get(..10).map(str::to_owned)),
             state: if boolean(x, "isExisting").unwrap_or(false) {
                 DiscoverState::Wanted
             } else {
@@ -702,7 +710,11 @@ impl ArrClient {
         let obj = body
             .as_object_mut()
             .ok_or_else(|| ArrError::config("search result payload is not an object"))?;
-        let monitor = if req.monitored { "all" } else { "none" };
+        let monitor = if req.monitored {
+            req.monitor.as_deref().unwrap_or("all")
+        } else {
+            "none"
+        };
         obj.insert("qualityProfileId".into(), json!(req.quality_profile_id));
         obj.insert("rootFolderPath".into(), json!(req.root_folder_path));
         obj.insert("monitored".into(), json!(req.monitored));
@@ -715,8 +727,15 @@ impl ArrClient {
                 );
             }
             Flavor::Radarr => {
-                obj.entry("minimumAvailability")
-                    .or_insert(json!("released"));
+                match req.minimum_availability.as_deref() {
+                    Some(m) => {
+                        obj.insert("minimumAvailability".into(), json!(m));
+                    }
+                    None => {
+                        obj.entry("minimumAvailability")
+                            .or_insert(json!("released"));
+                    }
+                }
                 obj.insert(
                     "addOptions".into(),
                     json!({ "searchForMovie": req.search_now }),
@@ -890,6 +909,10 @@ fn arr_status(status: &str, state: &str, tracked: &str) -> QueueStatus {
         "warning" => QueueStatus::Warning,
         _ => QueueStatus::Unknown,
     }
+}
+
+fn language_of(v: &Value) -> Option<String> {
+    v.get("originalLanguage").and_then(|l| str_of(l, "name"))
 }
 
 #[cfg(test)]

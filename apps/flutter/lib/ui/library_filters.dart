@@ -6,7 +6,8 @@ enum LibSort {
   completion('Completion'),
   year('Year'),
   size('Size on disk'),
-  missing('Missing count');
+  missing('Missing count'),
+  rating('Rating');
 
   const LibSort(this.label);
   final String label;
@@ -33,7 +34,8 @@ bool isDownloading(MediaItem item, List<QueueItem> queue) => queue.any(
       q.arrLink?.mediaId == item.nativeId,
 );
 
-bool _isComplete(MediaItem i) => i.totalCount > 0 && i.haveCount >= i.totalCount;
+bool _isComplete(MediaItem i) =>
+    i.totalCount > 0 && i.haveCount >= i.totalCount;
 
 bool _isUnreleased(MediaItem i) =>
     i.haveCount == 0 &&
@@ -75,10 +77,32 @@ void sortLibrary(List<MediaItem> items, LibSort sort, {bool reversed = false}) {
     LibSort.year => (b.year ?? 0).compareTo(a.year ?? 0),
     LibSort.size => b.sizeOnDisk.toInt().compareTo(a.sizeOnDisk.toInt()),
     LibSort.missing => _missingCount(b).compareTo(_missingCount(a)),
+    LibSort.rating => (b.rating ?? 0).compareTo(a.rating ?? 0),
   };
   items.sort((a, b) {
     final c = compare(a, b);
     final result = c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
     return reversed ? -result : result;
   });
+}
+
+/// Narrowing by what the *arr knows about a title. Empty means any.
+class LibTags {
+  const LibTags({this.genre = '', this.certification = '', this.language = ''});
+  final String genre, certification, language;
+
+  bool get isEmpty =>
+      genre.isEmpty && certification.isEmpty && language.isEmpty;
+
+  bool matches(MediaItem i) =>
+      (genre.isEmpty || i.genres.contains(genre)) &&
+      (certification.isEmpty || i.certification == certification) &&
+      (language.isEmpty || i.originalLanguage == language);
+
+  LibTags copyWith({String? genre, String? certification, String? language}) =>
+      LibTags(
+        genre: genre ?? this.genre,
+        certification: certification ?? this.certification,
+        language: language ?? this.language,
+      );
 }

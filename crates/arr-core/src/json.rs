@@ -45,6 +45,29 @@ pub(crate) fn array_of(v: &Value) -> &[Value] {
     v.as_array().map(Vec::as_slice).unwrap_or(&[])
 }
 
+/// The non-empty strings in the array at `key`.
+pub(crate) fn strings(v: &Value, key: &str) -> Vec<String> {
+    array(v, key)
+        .iter()
+        .filter_map(|x| x.as_str().filter(|s| !s.is_empty()).map(str::to_owned))
+        .collect()
+}
+
+/// A user score out of 10. Sonarr and Lidarr report one number, Radarr nests one per source.
+pub(crate) fn score(v: &Value) -> Option<f64> {
+    let ratings = v.get("ratings")?;
+    ["tmdb", "imdb"]
+        .iter()
+        .find_map(|k| {
+            ratings
+                .get(k)
+                .and_then(|s| num(s, "value"))
+                .filter(|r| *r > 0.0)
+        })
+        .or_else(|| num(ratings, "value"))
+        .filter(|r| *r > 0.0)
+}
+
 pub(crate) fn timestamp(v: &Value, key: &str) -> Option<i64> {
     parse_time(v.get(key)?.as_str()?)
 }

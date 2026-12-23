@@ -124,6 +124,14 @@ pub struct MediaItem {
     /// Network (TV) or studio (movies).
     pub network: Option<String>,
     pub added_at: Option<i64>,
+    #[serde(default)]
+    pub genres: Vec<String>,
+    /// Age rating as the service reports it ("PG-13", "TV-MA", ...).
+    pub certification: Option<String>,
+    /// English name of the original language.
+    pub original_language: Option<String>,
+    /// User score out of 10.
+    pub rating: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -289,6 +297,11 @@ pub struct SearchResult {
     /// tvdbId, tmdbId or MusicBrainz id.
     pub remote_id: String,
     pub already_added: bool,
+    #[serde(default)]
+    pub genres: Vec<String>,
+    pub certification: Option<String>,
+    pub original_language: Option<String>,
+    pub rating: Option<f64>,
     /// The raw lookup object; sent back unchanged by [`crate::ArrDeck::add`].
     pub payload: String,
 }
@@ -328,6 +341,11 @@ pub struct AddRequest {
     pub monitored: bool,
     /// Start searching for releases right away.
     pub search_now: bool,
+    /// Sonarr's monitor mode ("all", "missing", "future", "latestSeason",
+    /// "firstSeason", "pilot"). Used when `monitored`; defaults to "all".
+    pub monitor: Option<String>,
+    /// Radarr's minimum availability ("announced", "inCinemas", "released").
+    pub minimum_availability: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -657,15 +675,23 @@ pub struct ContinueWatching {
 pub enum RemoteCommand {
     PlayPause,
     Stop,
-    Seek { position_secs: u64 },
+    Seek {
+        position_secs: u64,
+    },
     Next,
     Previous,
     /// 0-100.
-    SetVolume { level: u32 },
+    SetVolume {
+        level: u32,
+    },
     ToggleMute,
-    SetAudio { index: i32 },
+    SetAudio {
+        index: i32,
+    },
     /// -1 turns subtitles off.
-    SetSubtitle { index: i32 },
+    SetSubtitle {
+        index: i32,
+    },
 }
 
 // ---------------------------------------------------------------------------
@@ -782,6 +808,8 @@ pub struct DiscoverItem {
     pub overview: Option<String>,
     pub poster_url: Option<String>,
     pub availability: Availability,
+    pub rating: Option<f64>,
+    pub original_language: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -820,6 +848,12 @@ pub struct DiscoverTitle {
     pub backdrop_url: Option<String>,
     /// TMDB user score out of 10.
     pub rating: Option<f64>,
+    #[serde(default)]
+    pub genres: Vec<String>,
+    pub certification: Option<String>,
+    pub original_language: Option<String>,
+    /// "YYYY-MM-DD" when known.
+    pub release_date: Option<String>,
     pub state: DiscoverState,
     /// The [`MediaItem::id`] when it's already in Sonarr / Radarr.
     pub library_id: Option<String>,
