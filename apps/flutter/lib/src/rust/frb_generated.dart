@@ -96,6 +96,7 @@ abstract class RustLibApi extends BaseApi {
   Future<CalendarResponse> crateApiArrCalendar({
     required PlatformInt64 start,
     required PlatformInt64 end,
+    required bool unmonitored,
   });
 
   Future<ContinueWatching> crateApiArrContinueWatching();
@@ -371,6 +372,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<CalendarResponse> crateApiArrCalendar({
     required PlatformInt64 start,
     required PlatformInt64 end,
+    required bool unmonitored,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -378,6 +380,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(start, serializer);
           sse_encode_i_64(end, serializer);
+          sse_encode_bool(unmonitored, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -390,14 +393,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiArrCalendarConstMeta,
-        argValues: [start, end],
+        argValues: [start, end, unmonitored],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiArrCalendarConstMeta =>
-      const TaskConstMeta(debugName: "calendar", argNames: ["start", "end"]);
+  TaskConstMeta get kCrateApiArrCalendarConstMeta => const TaskConstMeta(
+    debugName: "calendar",
+    argNames: ["start", "end", "unmonitored"],
+  );
 
   @override
   Future<ContinueWatching> crateApiArrContinueWatching() {
@@ -1851,8 +1856,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CalendarEntry dco_decode_calendar_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return CalendarEntry(
       id: dco_decode_String(arr[0]),
       serviceId: dco_decode_String(arr[1]),
@@ -1863,6 +1868,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasFile: dco_decode_bool(arr[6]),
       posterUrl: dco_decode_opt_String(arr[7]),
       mediaId: dco_decode_opt_box_autoadd_i_64(arr[8]),
+      monitored: dco_decode_bool(arr[9]),
     );
   }
 
@@ -3191,6 +3197,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_hasFile = sse_decode_bool(deserializer);
     var var_posterUrl = sse_decode_opt_String(deserializer);
     var var_mediaId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_monitored = sse_decode_bool(deserializer);
     return CalendarEntry(
       id: var_id,
       serviceId: var_serviceId,
@@ -3201,6 +3208,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasFile: var_hasFile,
       posterUrl: var_posterUrl,
       mediaId: var_mediaId,
+      monitored: var_monitored,
     );
   }
 
@@ -4935,6 +4943,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.hasFile, serializer);
     sse_encode_opt_String(self.posterUrl, serializer);
     sse_encode_opt_box_autoadd_i_64(self.mediaId, serializer);
+    sse_encode_bool(self.monitored, serializer);
   }
 
   @protected

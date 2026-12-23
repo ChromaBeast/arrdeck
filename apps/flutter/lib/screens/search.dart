@@ -9,6 +9,8 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/filter_panel.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'library.dart';
@@ -45,6 +47,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   final focus = FocusNode();
   Timer? _debounce;
   String term = '';
+  Map<String, String> picks = const {};
   List<SearchResult>? remote;
   String? error;
   bool loading = false;
@@ -105,6 +108,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final instance = _instance;
     final query = term;
     setState(() {
+      // Genre and language choices come from the results, so they start over.
+      picks = {...picks}
+        ..remove('genre')
+        ..remove('language');
       remote = null;
       error = null;
       loading = query.isNotEmpty && instance != null;
@@ -178,12 +185,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               )
               .where((i) => i.title.toLowerCase().contains(term.toLowerCase()))
               .toList();
-    final results = [
+    final found = [
       for (final item in remote ?? const <SearchResult>[])
         if (item.serviceId == instance?.id &&
             withinRating(item.certification, ref.watch(maxRatingProvider)))
           item,
     ];
+    final results = filterSearch(found, picks);
     final kinds = _kinds;
     final noServices = instances.isEmpty;
     final switcher = kinds.length > 1
@@ -386,8 +394,40 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ],
               ),
             ],
-            if (results.isNotEmpty && svcName != null) ...[
+            if (found.isNotEmpty && svcName != null) ...[
               SectionHeader('Add to $svcName'),
+              FilterPanel(
+                picks: picks,
+                onChanged: (v) => setState(() => picks = v),
+                choices: [
+                  const FilterChoice('added', 'Already added', {
+                    '': 'Show',
+                    'hide': 'Hide',
+                  }),
+                  FilterChoice(
+                    'genre',
+                    'Genre',
+                    anyOption('Any genre', found.expand((r) => r.genres)),
+                  ),
+                  FilterChoice(
+                    'language',
+                    'Language',
+                    anyOption(
+                      'Any language',
+                      found.map((r) => r.originalLanguage),
+                    ),
+                  ),
+                  const FilterChoice('sort', 'Sort by', {
+                    '': 'Relevance',
+                    'year': 'Year',
+                    'rating': 'Rating',
+                    'title': 'Title',
+                  }),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (results.isEmpty)
+                const CenterMessage('No titles match these filters'),
               RowList(children: [for (final r in results) resultRow(r)]),
             ],
             if (error != null)
@@ -399,7 +439,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 !loading &&
                 error == null &&
                 mine.isEmpty &&
-                results.isEmpty &&
+                found.isEmpty &&
                 remote != null)
               CenterMessage(
                 'No matches for “$term”',

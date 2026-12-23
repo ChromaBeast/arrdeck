@@ -272,6 +272,7 @@ pub struct CalendarEntry {
     pub poster_url: Option<String>,
     /// Native id of the series / movie / artist in its *arr.
     pub media_id: Option<i64>,
+    pub monitored: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -846,7 +847,7 @@ pub struct DiscoverTitle {
     pub overview: Option<String>,
     pub poster_url: Option<String>,
     pub backdrop_url: Option<String>,
-    /// TMDB user score out of 10.
+    /// User score out of 10 (TMDB's where there is one).
     pub rating: Option<f64>,
     #[serde(default)]
     pub genres: Vec<String>,

@@ -9,6 +9,8 @@ import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/season_choice.dart';
+import '../ui/filter_panel.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 import 'services.dart';
 
@@ -71,6 +73,7 @@ class RequestsPage extends ConsumerStatefulWidget {
 }
 
 class _RequestsPageState extends ConsumerState<RequestsPage> {
+  Map<String, String> picks = const {};
   bool? pendingOnly;
   final busy = <String>{};
 
@@ -142,9 +145,13 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
     final waiting = all.where((r) => r.status == RequestStatus.pending).length;
     // Open on "Waiting" when something needs a decision.
     final onlyPending = pendingOnly ?? waiting > 0;
-    final shown = onlyPending
-        ? all.where((r) => r.status == RequestStatus.pending).toList()
-        : all;
+    // A status filter looks across all requests, not just the waiting ones.
+    final shown = filterRequests(
+      onlyPending && picks['status'] == null
+          ? all.where((r) => r.status == RequestStatus.pending).toList()
+          : all,
+      picks,
+    );
 
     Future<void> refresh() async {
       ref.invalidate(requestsProvider);
@@ -192,11 +199,57 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
           options: [(true, 'Waiting', waiting), (false, 'All', all.length)],
         ),
         const SizedBox(height: 12),
+        FilterPanel(
+          picks: picks,
+          onChanged: (v) => setState(() => picks = v),
+          choices: [
+            const FilterChoice('status', 'Status', {
+              '': 'Any status',
+              'pending': 'Pending',
+              'approved': 'Approved',
+              'declined': 'Declined',
+              'failed': 'Failed',
+              'completed': 'Completed',
+            }),
+            const FilterChoice('availability', 'Availability', {
+              '': 'Any',
+              'unknown': 'Not available',
+              'pending': 'Pending',
+              'processing': 'Processing',
+              'partial': 'Partly available',
+              'available': 'Available',
+            }),
+            const FilterChoice('kind', 'Type', {
+              '': 'Any type',
+              'series': 'TV',
+              'movie': 'Movies',
+            }),
+            const FilterChoice('quality', 'Quality', {
+              '': 'HD and 4K',
+              'hd': 'HD',
+              '4k': '4K',
+            }),
+            FilterChoice(
+              'by',
+              'Requested by',
+              anyOption('Anyone', all.map((r) => r.requestedBy)),
+            ),
+            const FilterChoice('sort', 'Sort by', {
+              '': 'Newest',
+              'oldest': 'Oldest',
+              'title': 'Title',
+              'status': 'Status',
+            }),
+          ],
+        ),
+        const SizedBox(height: 12),
       ],
       if (res.isLoading && all.isEmpty)
         const SizedBox(height: 80)
       else if (res.hasError && all.isEmpty)
         CenterMessage('Couldn’t load requests', body: errorText(res.error!))
+      else if (shown.isEmpty && picks.isNotEmpty)
+        const CenterMessage('No requests match these filters')
       else if (shown.isEmpty)
         CenterMessage(
           onlyPending ? 'All caught up' : 'No requests yet',
@@ -322,6 +375,7 @@ class DiscoverPage extends ConsumerStatefulWidget {
 }
 
 class _DiscoverPageState extends ConsumerState<DiscoverPage> {
+  Map<String, String> picks = const {};
   final ctrl = TextEditingController();
   Timer? _debounce;
   String term = '';
@@ -397,7 +451,8 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final list = results ?? const <DiscoverItem>[];
+    final found = results ?? const <DiscoverItem>[];
+    final list = filterSeerr(found, picks);
     final body = PageBody(
       wide: wide,
       children: [
@@ -419,9 +474,38 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
         const SizedBox(height: 16),
         if (error != null)
           CenterMessage('Couldn’t search', body: error)
-        else if (results != null && list.isEmpty && !loading)
+        else if (results != null && found.isEmpty && !loading)
           CenterMessage('Nothing found for “$term”')
-        else if (list.isNotEmpty)
+        else if (found.isNotEmpty) ...[
+          FilterPanel(
+            picks: picks,
+            onChanged: (v) => setState(() => picks = v),
+            choices: [
+              const FilterChoice('added', 'Already there', {
+                '': 'Show',
+                'hide': 'Hide',
+              }),
+              const FilterChoice('kind', 'Type', {
+                '': 'Movies and TV',
+                'movie': 'Movies',
+                'series': 'TV',
+              }),
+              FilterChoice(
+                'language',
+                'Language',
+                anyOption('Any language', found.map((d) => d.originalLanguage)),
+              ),
+              const FilterChoice('sort', 'Sort by', {
+                '': 'Relevance',
+                'year': 'Year',
+                'rating': 'Rating',
+                'title': 'Title',
+              }),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            const CenterMessage('No titles match these filters'),
           RowList(
             children: [
               for (final d in list)
@@ -433,6 +517,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                 ),
             ],
           ),
+        ],
       ],
     );
     return Scaffold(body: wide ? body : SafeArea(child: body));

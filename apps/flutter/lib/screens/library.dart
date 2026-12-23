@@ -451,6 +451,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           )
                         : null,
                   ),
+                for (final f
+                    in downloads?.value?.errors ?? const <ServiceFailure>[])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ProblemPanel(
+                      failure: f,
+                      onFix: () => ref.invalidate(queueProvider),
+                    ),
+                  ),
                 for (final f in lib.value?.errors ?? const <ServiceFailure>[])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),

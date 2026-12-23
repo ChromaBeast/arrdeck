@@ -63,8 +63,8 @@ impl ArrDeckClient {
         self.deck.retry_import(&item).await
     }
 
-    pub async fn calendar(&self, start: i64, end: i64) -> CalendarResponse {
-        self.deck.calendar(start, end).await
+    pub async fn calendar(&self, start: i64, end: i64, unmonitored: bool) -> CalendarResponse {
+        self.deck.calendar_with(start, end, unmonitored).await
     }
 
     pub async fn search(

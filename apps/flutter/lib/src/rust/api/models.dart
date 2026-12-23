@@ -197,6 +197,7 @@ class CalendarEntry {
   final bool hasFile;
   final String? posterUrl;
   final PlatformInt64? mediaId;
+  final bool monitored;
 
   const CalendarEntry({
     required this.id,
@@ -208,6 +209,7 @@ class CalendarEntry {
     required this.hasFile,
     this.posterUrl,
     this.mediaId,
+    required this.monitored,
   });
 
   @override
@@ -220,7 +222,8 @@ class CalendarEntry {
       airDate.hashCode ^
       hasFile.hashCode ^
       posterUrl.hashCode ^
-      mediaId.hashCode;
+      mediaId.hashCode ^
+      monitored.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -235,7 +238,8 @@ class CalendarEntry {
           airDate == other.airDate &&
           hasFile == other.hasFile &&
           posterUrl == other.posterUrl &&
-          mediaId == other.mediaId;
+          mediaId == other.mediaId &&
+          monitored == other.monitored;
 }
 
 class CalendarResponse {

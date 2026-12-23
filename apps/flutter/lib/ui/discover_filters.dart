@@ -68,19 +68,22 @@ class DiscoverFilters {
             withinRating(t.certification, maxRating))
           t,
     ];
-    switch (sort) {
-      case DiscoverSort.standard:
-        break;
-      case DiscoverSort.rating:
-        out.sort((a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0));
-      case DiscoverSort.newest:
-        String date(DiscoverTitle t) => t.releaseDate ?? '${t.year ?? 0}';
-        out.sort((a, b) => date(b).compareTo(date(a)));
-      case DiscoverSort.title:
-        out.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        );
-    }
-    return out;
+    String date(DiscoverTitle t) => t.releaseDate ?? '${t.year ?? 0}';
+    final int Function(DiscoverTitle, DiscoverTitle)? compare = switch (sort) {
+      DiscoverSort.standard => null,
+      DiscoverSort.rating => (a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0),
+      DiscoverSort.newest => (a, b) => date(b).compareTo(date(a)),
+      DiscoverSort.title => (a, b) => a.title.toLowerCase().compareTo(
+        b.title.toLowerCase(),
+      ),
+    };
+    if (compare == null) return out;
+    // Ties keep the listed order.
+    final indexed = out.indexed.toList()
+      ..sort((a, b) {
+        final c = compare(a.$2, b.$2);
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, t) in indexed) t];
   }
 }

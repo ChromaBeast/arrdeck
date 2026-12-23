@@ -51,7 +51,12 @@ Future<void> retryImport({required QueueItem item}) =>
 Future<CalendarResponse> calendar({
   required PlatformInt64 start,
   required PlatformInt64 end,
-}) => RustLib.instance.api.crateApiArrCalendar(start: start, end: end);
+  required bool unmonitored,
+}) => RustLib.instance.api.crateApiArrCalendar(
+  start: start,
+  end: end,
+  unmonitored: unmonitored,
+);
 
 Future<List<SearchResult>> search({
   required String serviceId,

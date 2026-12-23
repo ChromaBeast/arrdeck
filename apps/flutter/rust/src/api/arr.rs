@@ -83,8 +83,8 @@ pub async fn retry_import(item: QueueItem) -> Result<(), ApiError> {
     Ok(run(async move { DECK.retry_import(&item).await }).await?)
 }
 
-pub async fn calendar(start: i64, end: i64) -> CalendarResponse {
-    run(DECK.calendar(start, end)).await
+pub async fn calendar(start: i64, end: i64, unmonitored: bool) -> CalendarResponse {
+    run(DECK.calendar_with(start, end, unmonitored)).await
 }
 
 pub async fn search(service_id: String, term: String) -> Result<Vec<SearchResult>, ApiError> {

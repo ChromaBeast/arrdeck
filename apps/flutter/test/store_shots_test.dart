@@ -23,7 +23,7 @@ bool _healthy(QueueItem i) =>
 
 class _AllConnected extends DemoBackend {
   @override
-  Future<QueueResponse> queue() async {
+  Future<QueueResponse> queue({bool includeCompleted = false}) async {
     final q = await super.queue();
     return QueueResponse(
       items: q.items.where(_healthy).toList(),

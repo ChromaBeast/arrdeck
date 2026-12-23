@@ -9,7 +9,7 @@ abstract class Backend {
   Future<DashboardResponse> dashboard();
   Future<LibraryResponse> library(MediaKind? kind);
   Future<void> searchMissing(MediaItem item);
-  Future<QueueResponse> queue();
+  Future<QueueResponse> queue({bool includeCompleted = false});
   Future<void> pause(QueueItem item);
   Future<void> resume(QueueItem item);
   Future<void> remove(
@@ -18,7 +18,11 @@ abstract class Backend {
     bool deleteFiles = true,
   });
   Future<void> retryImport(QueueItem item);
-  Future<CalendarResponse> calendar(DateTime start, DateTime end);
+  Future<CalendarResponse> calendar(
+    DateTime start,
+    DateTime end, {
+    bool unmonitored = false,
+  });
   Future<List<SearchResult>> search(String serviceId, String term);
   Future<AddContext> addContext(String serviceId);
   Future<MediaItem> add(SearchResult result, AddRequest request);
@@ -103,7 +107,8 @@ class RustBackend implements Backend {
   @override
   Future<void> searchMissing(MediaItem item) => api.searchMissing(item: item);
   @override
-  Future<QueueResponse> queue() => api.queue(includeCompleted: false);
+  Future<QueueResponse> queue({bool includeCompleted = false}) =>
+      api.queue(includeCompleted: includeCompleted);
   @override
   Future<void> pause(QueueItem item) => api.pause(item: item);
   @override
@@ -117,8 +122,15 @@ class RustBackend implements Backend {
   @override
   Future<void> retryImport(QueueItem item) => api.retryImport(item: item);
   @override
-  Future<CalendarResponse> calendar(DateTime start, DateTime end) =>
-      api.calendar(start: _secs(start), end: _secs(end));
+  Future<CalendarResponse> calendar(
+    DateTime start,
+    DateTime end, {
+    bool unmonitored = false,
+  }) => api.calendar(
+    start: _secs(start),
+    end: _secs(end),
+    unmonitored: unmonitored,
+  );
   @override
   Future<List<SearchResult>> search(String serviceId, String term) =>
       api.search(serviceId: serviceId, term: term);
