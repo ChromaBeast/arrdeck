@@ -266,6 +266,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ServiceFailure> dco_decode_list_service_failure(dynamic raw);
 
   @protected
+  List<WantedItem> dco_decode_list_wanted_item(dynamic raw);
+
+  @protected
   MediaItem dco_decode_media_item(dynamic raw);
 
   @protected
@@ -402,6 +405,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  WantedItem dco_decode_wanted_item(dynamic raw);
+
+  @protected
+  WantedResponse dco_decode_wanted_response(dynamic raw);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -691,6 +700,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<WantedItem> sse_decode_list_wanted_item(SseDeserializer deserializer);
+
+  @protected
   MediaItem sse_decode_media_item(SseDeserializer deserializer);
 
   @protected
@@ -837,6 +849,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  WantedItem sse_decode_wanted_item(SseDeserializer deserializer);
+
+  @protected
+  WantedResponse sse_decode_wanted_response(SseDeserializer deserializer);
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -1217,6 +1235,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_wanted_item(
+    List<WantedItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_media_item(MediaItem self, SseSerializer serializer);
 
   @protected
@@ -1392,6 +1416,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_wanted_item(WantedItem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_wanted_response(
+    WantedResponse self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class

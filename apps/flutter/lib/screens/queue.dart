@@ -5,10 +5,10 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
+import '../ui/open_media.dart';
 import '../ui/rows.dart';
 import '../ui/queue_state.dart';
 import '../ui/widgets.dart';
-import 'detail.dart';
 import 'services.dart';
 
 enum QueueFilter { all, active, problems }
@@ -413,26 +413,14 @@ class QueueActions {
     final link = i.arrLink;
     final kind = i.mediaKind;
     if (link?.mediaId == null || kind == null) return;
-    try {
-      final lib = await ref.read(libraryProvider(kind).future);
-      final item = lib.items
-          .where(
-            (m) => m.serviceId == link!.serviceId && m.nativeId == link.mediaId,
-          )
-          .firstOrNull;
-      if (!context.mounted) return;
-      if (item == null) {
-        toast(
-          context,
-          '${i.title} isn’t in your library any more',
-          error: true,
-        );
-        return;
-      }
-      openPage(context, DetailPage(item: item));
-    } catch (e) {
-      if (context.mounted) toast(context, errorText(e), error: true);
-    }
+    await openLibraryItem(
+      context,
+      ref,
+      kind: kind,
+      serviceId: link!.serviceId,
+      mediaId: link.mediaId!,
+      title: i.title,
+    );
   }
 
   Future<void> remove(QueueItem i) async {

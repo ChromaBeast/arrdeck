@@ -1644,3 +1644,44 @@ async fn requests_only_the_chosen_season_and_drops_adult_results() {
     assert_eq!(found[0].original_language.as_deref(), Some("English"));
     deck.request_media(&found[0], Some("latest")).await.unwrap();
 }
+
+#[tokio::test]
+async fn wanted_lists_missing_and_below_cutoff() {
+    let radarr = MockServer::start().await;
+    json_get(
+        &radarr,
+        "/api/v3/movie",
+        json!([
+            {"id": 1, "title": "Gone", "monitored": true, "hasFile": false},
+            {"id": 2, "title": "Later", "monitored": true, "hasFile": false, "isAvailable": false},
+            {"id": 3, "title": "Low", "monitored": true, "hasFile": true,
+             "movieFile": {"qualityCutoffNotMet": true}},
+            {"id": 4, "title": "Ignored", "monitored": false, "hasFile": false}
+        ]),
+    )
+    .await;
+    let sonarr = MockServer::start().await;
+    json_get(
+        &sonarr,
+        "/api/v3/wanted/missing",
+        json!({"records": [{
+            "id": 9, "seasonNumber": 1, "episodeNumber": 4, "title": "Undertow",
+            "airDateUtc": "2024-01-02T00:00:00Z", "series": {"title": "Harbor Lights"}
+        }]}),
+    )
+    .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![
+        cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
+        cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
+    ])
+    .unwrap();
+    let missing = deck.wanted(false).await;
+    assert!(missing.errors.is_empty());
+    let titles: Vec<_> = missing.items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(titles, ["Harbor Lights", "Gone"]);
+    assert_eq!(missing.items[0].subtitle, "S01E04 · Undertow");
+    let low = deck.wanted(true).await;
+    assert_eq!(low.items.len(), 1);
+    assert_eq!(low.items[0].target_id, 3);
+}

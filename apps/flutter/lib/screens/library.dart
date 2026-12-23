@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../src/rust/api/models.dart';
+import '../data/content_rating.dart';
 import '../data/providers.dart';
 import '../theme.dart';
 import '../ui/library_filters.dart';
@@ -11,6 +12,7 @@ import '../ui/rows.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'search.dart';
+import 'wanted.dart';
 
 class KindNotifier extends Notifier<MediaKind> {
   @override
@@ -166,18 +168,24 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       language: languages.contains(_tags.language) ? _tags.language : '',
     );
 
+    final limit = ref.watch(maxRatingProvider);
     final items = [
       for (final item in library)
         if ((selected.isEmpty || item.serviceId == selected) &&
             matchesStatus(item, _availability, queue) &&
             matchesSearch(item, _search.text) &&
-            tags.matches(item))
+            tags.matches(item) &&
+            withinRating(item.certification, limit))
           item,
     ];
     sortLibrary(items, sort, reversed: _reversed);
     final filtered =
         _availability != LibStatus.all || selected.isNotEmpty || !tags.isEmpty;
-    final narrowed = filtered || _search.text.trim().isNotEmpty;
+    // Also when the age limit alone is hiding everything.
+    final narrowed =
+        filtered ||
+        _search.text.trim().isNotEmpty ||
+        (items.isEmpty && library.isNotEmpty);
     void clearFilters() {
       _search.clear();
       _tags = const LibTags();
@@ -244,6 +252,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Btn(
+                        'Wanted',
+                        compact: true,
+                        onTap: () => openPage(context, const WantedPage()),
+                      ),
+                      const SizedBox(width: 4),
                       optionsButton,
                       if (wide) RefreshIcon(onTap: refresh),
                     ],
@@ -421,7 +435,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     body: services.any((s) => s.kind == _svc(kind))
                         ? !narrowed
                               ? 'Find your first ${kindNoun(kind)} with Search.'
-                              : 'There are no titles matching the current filters.'
+                              : 'No titles match the current filters or age limit.'
                         : 'Add ${_svcName(kind)} in Services to see your ${kind == MediaKind.artist
                               ? 'music'
                               : kind == MediaKind.movie

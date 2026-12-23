@@ -79,10 +79,10 @@ impl SeerrClient {
         Ok(str_of(&status?, "version").unwrap_or_else(|| "unknown".into()))
     }
 
-    /// The 50 most recent requests, newest first, with titles and posters filled in from TMDB.
+    /// The 200 most recent requests, newest first, with titles and posters filled in from TMDB.
     pub async fn requests(&self) -> Result<Vec<MediaRequest>, ArrError> {
         let rb = self.req(Method::GET, "/request").query(&[
-            ("take", "50"),
+            ("take", "200"),
             ("skip", "0"),
             ("filter", "all"),
             ("sort", "added"),
@@ -257,6 +257,27 @@ impl SeerrClient {
             Some(e) if rows.is_empty() => Err(e),
             _ => Ok(rows),
         }
+    }
+
+    /// One more page of the Discover row `row_id`.
+    pub async fn discover_page(
+        &self,
+        row_id: &str,
+        page: u32,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
+        let path = SECTIONS
+            .iter()
+            .find(|(id, _, _)| *id == row_id)
+            .map(|(_, _, path)| *path)
+            .ok_or_else(|| ArrError::unsupported("That list has no more pages"))?;
+        let rb = self
+            .req(Method::GET, path)
+            .query(&[("page", page.to_string())]);
+        let v = self.http.json(rb).await?;
+        Ok(array(&v, "results")
+            .iter()
+            .filter_map(|x| self.discover_title(x))
+            .collect())
     }
 
     fn discover_title(&self, x: &Value) -> Option<DiscoverTitle> {

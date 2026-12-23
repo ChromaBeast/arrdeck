@@ -3,9 +3,11 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/content_rating.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
+import '../ui/discover_filters.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/season_choice.dart';
@@ -221,7 +223,15 @@ class DiscoverSection extends ConsumerWidget {
         ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
     if (!canDiscover(services)) return const SizedBox.shrink();
     final res = ref.watch(discoverProvider);
-    final rows = res.value?.rows ?? const <DiscoverRow>[];
+    final limit = ref.watch(maxRatingProvider);
+    final rows = [
+      for (final r in res.value?.rows ?? const <DiscoverRow>[])
+        DiscoverRow(
+          id: r.id,
+          title: r.title,
+          items: const DiscoverFilters().apply(r.items, limit),
+        ),
+    ];
     final movies = discoverPicks(rows, MediaKind.movie);
     final shows = discoverPicks(rows, MediaKind.series);
     final header = SectionHeader(
@@ -282,11 +292,19 @@ class DiscoverSection extends ConsumerWidget {
 // Home: hero plus themed rows
 // ---------------------------------------------------------------------------
 
-class DiscoverHomePage extends ConsumerWidget {
+class DiscoverHomePage extends ConsumerStatefulWidget {
   const DiscoverHomePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DiscoverHomePage> createState() => _DiscoverHomePageState();
+}
+
+class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
+  DiscoverFilters filters = const DiscoverFilters();
+  bool showFilters = false;
+
+  @override
+  Widget build(BuildContext context) {
     final wide = isWide(context);
     final pad = wide ? 32.0 : 16.0;
     final services =
@@ -319,7 +337,19 @@ class DiscoverHomePage extends ConsumerWidget {
         ),
         child: PageTitle(
           'Discover',
-          trailing: wide && canBrowse ? RefreshIcon(onTap: refresh) : null,
+          trailing: !canBrowse
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Btn(
+                      showFilters ? 'Hide filters' : 'Filters',
+                      compact: true,
+                      onTap: () => setState(() => showFilters = !showFilters),
+                    ),
+                    if (wide) RefreshIcon(onTap: refresh),
+                  ],
+                ),
         ),
       ),
     ];
@@ -356,8 +386,49 @@ class DiscoverHomePage extends ConsumerWidget {
           ),
         );
       }
-      final hero = _pickHero(data.rows);
-      if (hero == null) {
+      final limit = ref.watch(maxRatingProvider);
+      final everything = [for (final r in data.rows) ...r.items];
+      // A row with more pages stays, even if nothing on the first one matches.
+      final rows =
+          [for (final r in data.rows) (r, filters.apply(r.items, limit))]
+              .where(
+                (e) =>
+                    e.$2.isNotEmpty || e.$1.items.firstOrNull?.seerrId != null,
+              )
+              .toList();
+      if (showFilters) {
+        children.add(
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
+            child: _FilterPanel(
+              filters: filters,
+              titles: everything,
+              wide: wide,
+              onChanged: (f) => setState(() => filters = f),
+            ),
+          ),
+        );
+      }
+      final hero = _pickHero([
+        for (final (r, items) in rows)
+          DiscoverRow(id: r.id, title: r.title, items: items),
+      ]);
+      if (rows.isEmpty && everything.isNotEmpty) {
+        children.add(
+          CenterMessage(
+            'No titles match',
+            body: 'Loosen the filters or the age limit in Services.',
+            action: filters.isDefault
+                ? null
+                : Btn(
+                    'Clear filters',
+                    compact: true,
+                    onTap: () =>
+                        setState(() => filters = const DiscoverFilters()),
+                  ),
+          ),
+        );
+      } else if (everything.isEmpty) {
         children.add(
           const CenterMessage(
             'Nothing to show right now',
@@ -365,18 +436,24 @@ class DiscoverHomePage extends ConsumerWidget {
           ),
         );
       } else {
-        children.add(
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: _Hero(title: hero, wide: wide),
-          ),
-        );
-        for (final row in data.rows) {
+        if (hero != null) {
+          children.add(
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: _Hero(title: hero, wide: wide),
+            ),
+          );
+        }
+        for (final (row, _) in rows) {
           children.add(
             _PosterRow(
+              key: ValueKey('row-${row.id}'),
               id: row.id,
               title: row.title,
               items: row.items,
+              // Only Jellyseerr's lists have further pages.
+              source: row.items.firstOrNull?.seerrId,
+              narrow: (more) => filters.apply(more, limit),
               pad: pad,
               wide: wide,
             ),
@@ -591,8 +668,106 @@ class _DragAnything extends ScrollBehavior {
   Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
 }
 
-class _PosterRow extends StatelessWidget {
+class _FilterPanel extends StatelessWidget {
+  const _FilterPanel({
+    required this.filters,
+    required this.titles,
+    required this.wide,
+    required this.onChanged,
+  });
+  final DiscoverFilters filters;
+  final List<DiscoverTitle> titles;
+  final bool wide;
+  final ValueChanged<DiscoverFilters> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    List<String> values(Iterable<String?> all, String chosen) =>
+        {...all.whereType<String>(), if (chosen.isNotEmpty) chosen}.toList()
+          ..sort();
+    final genres = values(titles.expand((t) => t.genres), filters.genre);
+    final languages = values(
+      titles.map((t) => t.originalLanguage),
+      filters.language,
+    );
+    final year = DateTime.now().year;
+    Widget box<V>(
+      String label,
+      V value,
+      Map<V, String> items,
+      DiscoverFilters Function(V) apply,
+    ) => SizedBox(
+      width: wide ? 210 : 150,
+      child: Select<V>(
+        label: label,
+        value: value,
+        items: items,
+        onChanged: (v) => onChanged(apply(v)),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            box<String>(
+              'Type',
+              filters.kind?.name ?? '',
+              const {'': 'Movies and TV', 'movie': 'Movies', 'series': 'TV'},
+              (v) => filters.copyWith(
+                kind: (MediaKind.values.where((k) => k.name == v).firstOrNull,),
+              ),
+            ),
+            if (genres.isNotEmpty)
+              box<String>('Genre', filters.genre, {
+                '': 'Any genre',
+                for (final g in genres) g: g,
+              }, (v) => filters.copyWith(genre: v)),
+            if (languages.isNotEmpty)
+              box<String>('Language', filters.language, {
+                '': 'Any language',
+                for (final l in languages) l: l,
+              }, (v) => filters.copyWith(language: v)),
+            box<int>('Minimum score', filters.minRating, const {
+              0: 'Any score',
+              6: '6 and up',
+              7: '7 and up',
+              8: '8 and up',
+            }, (v) => filters.copyWith(minRating: v)),
+            box<int>('Released since', filters.sinceYear, {
+              0: 'Any year',
+              year: '$year',
+              year - 4: '${year - 4}',
+              year - 9: '${year - 9}',
+              year - 26: '${year - 26}',
+            }, (v) => filters.copyWith(sinceYear: v)),
+            box<DiscoverSort>('Sort by', filters.sort, {
+              for (final s in DiscoverSort.values) s: s.label,
+            }, (v) => filters.copyWith(sort: v)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Panel(
+          child: ToggleRow(
+            title: 'Hide what I already have',
+            subtitle:
+                'Leaves out titles in the library, requested or downloading.',
+            value: filters.hideOwned,
+            onChanged: (v) => onChanged(filters.copyWith(hideOwned: v)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PosterRow extends ConsumerStatefulWidget {
   const _PosterRow({
+    super.key,
+    this.source,
+    this.narrow,
     required this.id,
     required this.title,
     required this.items,
@@ -600,6 +775,12 @@ class _PosterRow extends StatelessWidget {
     required this.wide,
     this.first = false,
   });
+
+  /// The Jellyseerr that can page through this row, if any.
+  final String? source;
+
+  /// Applies the page's filters to titles loaded later.
+  final List<DiscoverTitle> Function(List<DiscoverTitle>)? narrow;
   final String id;
   final String title;
   final List<DiscoverTitle> items;
@@ -610,7 +791,46 @@ class _PosterRow extends StatelessWidget {
   final bool first;
 
   @override
+  ConsumerState<_PosterRow> createState() => _PosterRowState();
+}
+
+class _PosterRowState extends ConsumerState<_PosterRow> {
+  List<DiscoverTitle> extra = const [];
+  int page = 1;
+  bool loading = false, done = false;
+
+  Future<void> _more() async {
+    setState(() => loading = true);
+    try {
+      final next = await ref
+          .read(backendProvider)
+          .discoverMore(widget.source!, widget.id, page + 1);
+      if (!mounted) return;
+      setState(() {
+        page++;
+        done = next.isEmpty;
+        extra = [...extra, ...next];
+      });
+    } catch (e) {
+      if (mounted) toast(context, errorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final id = widget.id, title = widget.title;
+    final pad = widget.pad;
+    final wide = widget.wide, first = widget.first;
+    // TVmaze titles have no TMDB id, so compare the way the rest of Discover does.
+    final all = <DiscoverTitle>[];
+    for (final t in [...widget.items, ...extra]) {
+      if (!all.any((x) => sameDiscoverTitle(x, t))) all.add(t);
+    }
+    // Filtered and sorted as one list, so later pages fall into place.
+    final items = widget.narrow?.call(all) ?? all;
+    final paged = widget.source != null && !done;
     final w = wide ? 144.0 : 112.0;
     final small = pad == 0;
     return Column(
@@ -636,9 +856,21 @@ class _PosterRow extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: pad),
-              itemCount: items.length,
+              itemCount: items.length + (paged ? 1 : 0),
               separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _PosterTile(title: items[i], width: w),
+              itemBuilder: (_, i) => i < items.length
+                  ? _PosterTile(title: items[i], width: w)
+                  : SizedBox(
+                      width: w,
+                      child: Center(
+                        child: Btn(
+                          'See more',
+                          compact: true,
+                          loading: loading,
+                          onTap: _more,
+                        ),
+                      ),
+                    ),
             ),
           ),
         ),

@@ -850,23 +850,7 @@ impl ArrDeck {
             rows.splice(at..at, tv_rows);
         }
 
-        let mut holdings = Holdings::default();
-        for ((a, owned), queue) in arrs.iter().zip(owned).zip(queues) {
-            let downloading: HashSet<i64> = match queue {
-                Ok(records) => records
-                    .iter()
-                    .filter_map(|r| r.item.arr_link.as_ref()?.media_id)
-                    .collect(),
-                Err(e) => {
-                    errors.push(failure(&a.id, &a.name, e));
-                    HashSet::new()
-                }
-            };
-            match owned {
-                Ok(list) => holdings.add(a, &list, &downloading),
-                Err(e) => errors.push(failure(&a.id, &a.name, e)),
-            }
-        }
+        let holdings = Holdings::gather(&arrs, owned, queues, &mut errors);
         for row in &mut rows {
             for t in &mut row.items {
                 holdings.mark(t);
@@ -875,6 +859,50 @@ impl ArrDeck {
         let mut seen = HashSet::new();
         errors.retain(|e| seen.insert(e.service_id.clone()));
         DiscoverResponse { rows, errors }
+    }
+
+    /// The next page of a Jellyseerr Discover row, marked like [`ArrDeck::discover_home`].
+    pub async fn discover_more(
+        &self,
+        service_id: &str,
+        row_id: &str,
+        page: u32,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
+        let seerr = self.find_seerr(service_id)?;
+        let arrs: Vec<ArrClient> = self
+            .arrs(None)
+            .into_iter()
+            .filter(|a| a.flavor != Flavor::Lidarr)
+            .collect();
+        let (items, owned, queues) = futures::join!(
+            seerr.discover_page(row_id, page),
+            join_all(arrs.iter().map(|a| a.owned())),
+            join_all(arrs.iter().map(|a| a.queue())),
+        );
+        let mut items = items?;
+        // A dead *arr only means fewer titles are marked; the rows already say so.
+        let holdings = Holdings::gather(&arrs, owned, queues, &mut Vec::new());
+        for t in &mut items {
+            holdings.mark(t);
+        }
+        Ok(items)
+    }
+
+    /// Monitored items that are missing (or below the quality cutoff) across every *arr,
+    /// newest first.
+    pub async fn wanted(&self, cutoff: bool) -> WantedResponse {
+        let arrs = self.arrs(None);
+        let results = join_all(arrs.iter().map(|a| a.wanted(cutoff))).await;
+        let mut items = Vec::new();
+        let mut errors = Vec::new();
+        for (a, r) in arrs.iter().zip(results) {
+            match r {
+                Ok(mut v) => items.append(&mut v),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        items.sort_by(|a, b| b.date.cmp(&a.date).then(a.title.cmp(&b.title)));
+        WantedResponse { items, errors }
     }
 
     /// The Sonarr / Radarr lookup result for a discovered title, to add with [`ArrDeck::add`]
@@ -1030,6 +1058,33 @@ struct Held {
 }
 
 impl Holdings {
+    /// What every Sonarr / Radarr library and queue holds. Failures go to `errors`.
+    fn gather(
+        arrs: &[ArrClient],
+        owned: Vec<Result<Vec<Owned>, ArrError>>,
+        queues: Vec<Result<Vec<ArrQueueRecord>, ArrError>>,
+        errors: &mut Vec<ServiceFailure>,
+    ) -> Self {
+        let mut holdings = Self::default();
+        for ((a, owned), queue) in arrs.iter().zip(owned).zip(queues) {
+            let downloading: HashSet<i64> = match queue {
+                Ok(records) => records
+                    .iter()
+                    .filter_map(|r| r.item.arr_link.as_ref()?.media_id)
+                    .collect(),
+                Err(e) => {
+                    errors.push(failure(&a.id, &a.name, e));
+                    HashSet::new()
+                }
+            };
+            match owned {
+                Ok(list) => holdings.add(a, &list, &downloading),
+                Err(e) => errors.push(failure(&a.id, &a.name, e)),
+            }
+        }
+        holdings
+    }
+
     fn add(&mut self, arr: &ArrClient, owned: &[Owned], downloading: &HashSet<i64>) {
         for o in owned {
             let held = Held {

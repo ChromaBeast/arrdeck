@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_errors.dart';
 import '../data/kinds.dart';
+import '../data/content_rating.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
@@ -675,6 +676,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
               const PageTitle('Services'),
               const SizedBox(height: 16),
               list,
+              const _RatingLimit(),
               const NotifyPanel(),
               const VersionRow(),
             ],
@@ -696,7 +698,12 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
               SizedBox(
                 width: 300,
                 child: Column(
-                  children: [list, const NotifyPanel(), const VersionRow()],
+                  children: [
+                    list,
+                    const _RatingLimit(),
+                    const NotifyPanel(),
+                    const VersionRow(),
+                  ],
                 ),
               ),
               const SizedBox(width: 24),
@@ -760,4 +767,31 @@ bool isLocalHost(String host) {
         h.startsWith('fe80');
   }
   return false;
+}
+
+/// The household's age limit for the Library, Discover and search.
+class _RatingLimit extends ConsumerWidget {
+  const _RatingLimit();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Select<String>(
+          label: 'Highest age rating shown',
+          value: ref.watch(maxRatingProvider),
+          items: ratingLimits,
+          onChanged: ref.read(maxRatingProvider.notifier).set,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Unrated titles and Jellyseerr lists, which carry no rating, are '
+          'still shown.',
+          style: T.meta,
+        ),
+      ],
+    ),
+  );
 }

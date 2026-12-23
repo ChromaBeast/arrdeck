@@ -1468,6 +1468,14 @@ class DemoBackend implements Backend {
         'You',
         0,
         tmdbId: item.tmdbId,
+        // Demo shows have two seasons.
+        seasons: item.kind != MediaKind.series
+            ? const []
+            : switch (seasons) {
+                'first' => const [1],
+                'latest' => const [2],
+                _ => const [1, 2],
+              },
       ),
     );
   }
@@ -1694,7 +1702,8 @@ class DemoBackend implements Backend {
       year: year,
       overview: overview,
       rating: rating > 0 ? rating : null,
-      genres: const [],
+      genres: [kind == MediaKind.series ? 'Drama' : 'Adventure'],
+      originalLanguage: 'English',
       state: state,
       libraryId: libraryId,
       seerrId: 'seerr',
@@ -1729,6 +1738,35 @@ class DemoBackend implements Backend {
     alreadyAdded: title.libraryId != null,
     genres: title.genres,
     payload: 'discover:${title.tmdbId}',
+  );
+
+  @override
+  Future<List<DiscoverTitle>> discoverMore(
+    String serviceId,
+    String rowId,
+    int page,
+  ) async => page > 2
+      ? const []
+      : [
+          for (final (_, _, ids) in _rows)
+            for (final i in ids) _discoverTitle(i),
+        ];
+
+  @override
+  Future<WantedResponse> wanted(bool cutoff) async => WantedResponse(
+    errors: const [],
+    items: cutoff
+        ? const []
+        : [
+            WantedItem(
+              id: 'sonarr:w105',
+              serviceId: 'sonarr',
+              kind: MediaKind.series,
+              title: 'Harbor Lights',
+              subtitle: 'S01E05 · Breakwater',
+              targetId: 105,
+            ),
+          ],
   );
 
   // -- Activity ---------------------------------------------------------------

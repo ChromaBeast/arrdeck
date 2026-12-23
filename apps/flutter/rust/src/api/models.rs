@@ -4,17 +4,7 @@
 #![allow(unused_imports)]
 use flutter_rust_bridge::frb;
 
-pub use arr_core::{
-    ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest, ArrLink, Availability,
-    CalendarEntry, CalendarResponse, Chapter, ContinueWatching, DashboardResponse, DiscoverItem,
-    DiscoverResponse, DiscoverRow, DiscoverState, DiscoverTitle, DownloaderLink, Episode, Indexer,
-    IndexerTest, IndexersResponse, JellyfinItem, LibraryResponse, LibraryStats, MediaItem,
-    MediaKind, MediaRequest, MediaSegment, MediaTrack, NowPlaying, PlayMethod, PlaybackInfo,
-    PlaybackOptions, PlaybackReport, Profile, QueueItem, QueueResponse, QueueStatus, Release,
-    RemoteCommand, ReportEvent, RequestStatus, RequestsResponse, RootFolder, SearchResult,
-    SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
-    TransferProtocol, Trickplay,
-};
+pub use arr_core::{ServiceKind, ServiceConfig, ServiceInfo, ServiceFailure, MediaKind, MediaItem, LibraryResponse, QueueStatus, TransferProtocol, ArrLink, DownloaderLink, QueueItem, QueueResponse, CalendarEntry, CalendarResponse, SearchResult, Profile, RootFolder, AddContext, AddRequest, NowPlaying, LibraryStats, DashboardResponse, Release, Episode, TrackKind, MediaTrack, PlayMethod, SegmentKind, MediaSegment, Chapter, Trickplay, PlaybackInfo, PlaybackOptions, ReportEvent, PlaybackReport, JellyfinItem, ContinueWatching, RemoteCommand, Indexer, IndexersResponse, IndexerTest, RequestStatus, Availability, MediaRequest, RequestsResponse, DiscoverItem, DiscoverState, DiscoverTitle, DiscoverRow, DiscoverResponse, WantedItem, WantedResponse, ActivityKind, ActivityEvent, ActivityResponse};
 
 #[frb(mirror(ServiceKind))]
 pub enum _ServiceKind {
@@ -445,13 +435,21 @@ pub struct _ContinueWatching {
 pub enum _RemoteCommand {
     PlayPause,
     Stop,
-    Seek { position_secs: u64 },
+    Seek {
+        position_secs: u64,
+    },
     Next,
     Previous,
-    SetVolume { level: u32 },
+    SetVolume {
+        level: u32,
+    },
     ToggleMute,
-    SetAudio { index: i32 },
-    SetSubtitle { index: i32 },
+    SetAudio {
+        index: i32,
+    },
+    SetSubtitle {
+        index: i32,
+    },
 }
 
 #[frb(mirror(Indexer))]
@@ -580,6 +578,24 @@ pub struct _DiscoverRow {
 #[frb(mirror(DiscoverResponse))]
 pub struct _DiscoverResponse {
     pub rows: Vec<DiscoverRow>,
+    pub errors: Vec<ServiceFailure>,
+}
+
+#[frb(mirror(WantedItem))]
+pub struct _WantedItem {
+    pub id: String,
+    pub service_id: String,
+    pub kind: MediaKind,
+    pub title: String,
+    pub subtitle: String,
+    pub date: Option<i64>,
+    pub poster_url: Option<String>,
+    pub target_id: i64,
+}
+
+#[frb(mirror(WantedResponse))]
+pub struct _WantedResponse {
+    pub items: Vec<WantedItem>,
     pub errors: Vec<ServiceFailure>,
 }
 

@@ -409,6 +409,113 @@ impl ArrClient {
             .collect())
     }
 
+    // -- Wanted -------------------------------------------------------------
+
+    /// Monitored items that are missing, or with `cutoff` set, on disk in a quality
+    /// below the profile's cutoff. Sonarr and Lidarr give the newest 100.
+    pub async fn wanted(&self, cutoff: bool) -> Result<Vec<WantedItem>, ArrError> {
+        // Radarr's movie list has all this, on every version.
+        if self.flavor == Flavor::Radarr {
+            let v = self.http.json(self.req(Method::GET, "/movie")).await?;
+            let list = v
+                .as_array()
+                .ok_or_else(|| self.http.parse_err("expected a list"))?;
+            return Ok(list
+                .iter()
+                .filter(|x| boolean(x, "monitored").unwrap_or(false))
+                .filter(|x| {
+                    let has = boolean(x, "hasFile").unwrap_or(false);
+                    if cutoff {
+                        has && x
+                            .get("movieFile")
+                            .and_then(|f| boolean(f, "qualityCutoffNotMet"))
+                            .unwrap_or(false)
+                    } else {
+                        !has && boolean(x, "isAvailable").unwrap_or(true)
+                    }
+                })
+                .filter_map(|x| {
+                    let id = int(x, "id")?;
+                    Some(WantedItem {
+                        id: format!("{}:w{}", self.id, id),
+                        service_id: self.id.clone(),
+                        kind: MediaKind::Movie,
+                        title: str_of(x, "title")?,
+                        subtitle: int(x, "year")
+                            .filter(|y| *y > 0)
+                            .map(|y| y.to_string())
+                            .unwrap_or_default(),
+                        date: timestamp(x, "digitalRelease")
+                            .or_else(|| timestamp(x, "physicalRelease"))
+                            .or_else(|| timestamp(x, "inCinemas")),
+                        poster_url: self.image(x, &["poster"]),
+                        target_id: id,
+                    })
+                })
+                .collect());
+        }
+        let path = if cutoff {
+            "/wanted/cutoff"
+        } else {
+            "/wanted/missing"
+        };
+        let (sort, include) = match self.flavor {
+            Flavor::Sonarr => ("airDateUtc", "includeSeries"),
+            _ => ("releaseDate", "includeArtist"),
+        };
+        let v = self
+            .http
+            .json(self.req(Method::GET, path).query(&[
+                ("page", "1"),
+                ("pageSize", "100"),
+                ("sortKey", sort),
+                ("sortDirection", "descending"),
+                ("monitored", "true"),
+                (include, "true"),
+            ]))
+            .await?;
+        Ok(array(&v, "records")
+            .iter()
+            .filter_map(|x| {
+                let id = int(x, "id")?;
+                let parent = match self.flavor {
+                    Flavor::Sonarr => x.get("series"),
+                    _ => x.get("artist"),
+                };
+                let (title, subtitle, date) = if self.flavor == Flavor::Sonarr {
+                    (
+                        parent.and_then(|s| str_of(s, "title")),
+                        format!(
+                            "S{:02}E{:02}{}",
+                            int(x, "seasonNumber").unwrap_or(0),
+                            int(x, "episodeNumber").unwrap_or(0),
+                            str_of(x, "title")
+                                .map(|t| format!(" · {t}"))
+                                .unwrap_or_default()
+                        ),
+                        timestamp(x, "airDateUtc"),
+                    )
+                } else {
+                    (
+                        parent.and_then(|a| str_of(a, "artistName")),
+                        str_of(x, "title").unwrap_or_default(),
+                        timestamp(x, "releaseDate"),
+                    )
+                };
+                Some(WantedItem {
+                    id: format!("{}:w{}", self.id, id),
+                    service_id: self.id.clone(),
+                    kind: self.flavor.media_kind(),
+                    title: title.unwrap_or_else(|| "Unknown".into()),
+                    subtitle,
+                    date,
+                    poster_url: parent.and_then(|p| self.image(p, &["poster"])),
+                    target_id: id,
+                })
+            })
+            .collect())
+    }
+
     // -- Calendar -----------------------------------------------------------
 
     pub async fn calendar(&self, start: i64, end: i64) -> Result<Vec<CalendarEntry>, ArrError> {

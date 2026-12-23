@@ -5,6 +5,7 @@ import 'package:home_widget/home_widget.dart';
 
 import 'app.dart';
 import 'app_errors.dart';
+import 'data/content_rating.dart';
 import 'data/download_links.dart';
 import 'data/notify.dart';
 import 'data/surfaces.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
     runApp(const StartupErrorApp());
     return;
   }
+  await MaxRating.preload();
   // Best-effort: a failure here must never keep the app from starting.
   initNotifications(handleLaunch: true).catchError((_) {});
   if (widgetsSupported) {

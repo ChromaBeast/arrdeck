@@ -151,6 +151,19 @@ impl ArrDeckClient {
         self.deck.discover_home().await
     }
 
+    pub async fn discover_more(
+        &self,
+        service_id: String,
+        row_id: String,
+        page: u32,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
+        self.deck.discover_more(&service_id, &row_id, page).await
+    }
+
+    pub async fn wanted(&self, cutoff: bool) -> WantedResponse {
+        self.deck.wanted(cutoff).await
+    }
+
     pub async fn discover_lookup(
         &self,
         service_id: String,
