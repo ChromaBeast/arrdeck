@@ -108,6 +108,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final instance = _instance;
     final query = term;
     setState(() {
+      // Genre and language choices come from the results, so they start over.
+      picks = {...picks}
+        ..remove('genre')
+        ..remove('language');
       remote = null;
       error = null;
       loading = query.isNotEmpty && instance != null;
@@ -422,6 +426,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 ],
               ),
               const SizedBox(height: 8),
+              if (results.isEmpty)
+                const CenterMessage('No titles match these filters'),
               RowList(children: [for (final r in results) resultRow(r)]),
             ],
             if (error != null)

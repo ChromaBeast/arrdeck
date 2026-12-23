@@ -847,7 +847,7 @@ pub struct DiscoverTitle {
     pub overview: Option<String>,
     pub poster_url: Option<String>,
     pub backdrop_url: Option<String>,
-    /// TMDB user score out of 10.
+    /// User score out of 10 (TMDB's where there is one).
     pub rating: Option<f64>,
     #[serde(default)]
     pub genres: Vec<String>,

@@ -91,10 +91,12 @@ class _FilterPanelState extends State<FilterPanel> {
                   width: wide ? 210 : 150,
                   child: Select<String>(
                     label: c.label,
-                    value: c.options.containsKey(widget.picks[c.key])
-                        ? widget.picks[c.key]!
-                        : c.options.keys.first,
-                    items: c.options,
+                    value: widget.picks[c.key] ?? c.options.keys.first,
+                    items: {
+                      ...c.options,
+                      if (widget.picks[c.key] case final gone?)
+                        if (!c.options.containsKey(gone)) gone: gone,
+                    },
                     onChanged: (v) => _set(c.key, v, c.options.keys.first),
                   ),
                 ),

@@ -1670,6 +1670,7 @@ async fn wanted_lists_missing_and_below_cutoff() {
         }]}),
     )
     .await;
+    json_get(&sonarr, "/api/v3/wanted/cutoff", json!({"records": []})).await;
     let deck = ArrDeck::new();
     deck.set_services(vec![
         cfg("radarr", ServiceKind::Radarr, &radarr.uri()),
@@ -1682,6 +1683,7 @@ async fn wanted_lists_missing_and_below_cutoff() {
     assert_eq!(titles, ["Harbor Lights", "Gone"]);
     assert_eq!(missing.items[0].subtitle, "S01E04 · Undertow");
     let low = deck.wanted(true).await;
+    assert!(low.errors.is_empty());
     assert_eq!(low.items.len(), 1);
     assert_eq!(low.items[0].target_id, 3);
 }

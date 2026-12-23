@@ -227,7 +227,20 @@ class DemoBackend implements Backend {
   @override
   Future<QueueResponse> queue({bool includeCompleted = false}) async =>
       QueueResponse(
-        items: List.of(_queue),
+        items: [
+          ..._queue,
+          if (includeCompleted)
+            _q(
+              'z',
+              'Glasswork',
+              '2025',
+              QueueStatus.completed,
+              1,
+              (4.2 * _gb).toInt(),
+              kind: MediaKind.movie,
+              media: 'glass',
+            ),
+        ],
         errors: const [_sabFailure],
         totalSpeedBps: _b(18.4 * _mb),
       );
@@ -316,6 +329,17 @@ class DemoBackend implements Backend {
     return CalendarResponse(
       errors: const [],
       entries: [
+        if (unmonitored)
+          CalendarEntry(
+            id: 'u',
+            serviceId: 'sonarr',
+            kind: MediaKind.series,
+            title: 'Night Shift Radio',
+            subtitle: 'S01E01 · Sign On',
+            airDate: _s(_at(1, 20, 0)),
+            hasFile: false,
+            monitored: false,
+          ),
         e(
           '1',
           _at(0, 18, 0),
@@ -600,7 +624,8 @@ class DemoBackend implements Backend {
             overview: note,
             remoteId: title.hashCode.toString(),
             alreadyAdded: have.contains(title.toLowerCase()),
-            genres: const [],
+            genres: const ['Drama'],
+            originalLanguage: 'English',
             payload: '{}',
           ),
     ];

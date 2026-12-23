@@ -8,6 +8,7 @@ import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
 import 'releases.dart';
+import 'services.dart';
 
 /// Missing items, or (true) ones on disk below the quality cutoff.
 final wantedProvider = FutureProvider.autoDispose.family<WantedResponse, bool>((
@@ -92,7 +93,11 @@ class _WantedPageState extends ConsumerState<WantedPage> {
         for (final f in res.value?.errors ?? const <ServiceFailure>[])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: ProblemPanel(failure: f, onFix: refresh),
+            child: ProblemPanel(
+              failure: f,
+              onFix: () =>
+                  openPage(context, ServicesPage(selectId: f.serviceId)),
+            ),
           ),
         if (res.hasError)
           CenterMessage(

@@ -13,7 +13,7 @@ const ratingLimits = {
 const _levels = {
   'G': 0,
   'TV-Y': 0,
-  'TV-Y7': 0,
+  'TV-Y7': 1,
   'TV-G': 0,
   'PG': 1,
   'TV-PG': 1,

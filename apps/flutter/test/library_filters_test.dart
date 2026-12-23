@@ -68,6 +68,8 @@ void main() {
     bool m(QueueItem q) => matchesStatus(movie, LibStatus.downloading, [q]);
     expect(m(row(QueueStatus.downloading)), isTrue);
     expect(m(row(QueueStatus.importing)), isTrue);
+    expect(m(row(QueueStatus.stalled)), isTrue);
+    expect(m(row(QueueStatus.checking)), isTrue);
     expect(m(row(QueueStatus.paused)), isFalse);
     expect(m(row(QueueStatus.failed)), isFalse);
     expect(m(row(QueueStatus.completed)), isFalse);

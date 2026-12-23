@@ -188,6 +188,8 @@ class _IndexersPageState extends ConsumerState<IndexersPage> {
           'No indexers yet',
           body: 'Add indexers in Prowlarr and they show up here.',
         )
+      else if (shown.isEmpty && list.isNotEmpty)
+        const CenterMessage('No indexers match these filters')
       else
         RowList(
           children: [

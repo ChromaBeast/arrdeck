@@ -222,7 +222,7 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
             if (shown.isEmpty)
               const CenterMessage(
                 'No releases match',
-                body: 'Loosen the filters or show rejected releases.',
+                body: 'Change the filters or the resolution.',
               )
             else
               RowList(

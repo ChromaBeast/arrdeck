@@ -21,6 +21,7 @@ void main() {
 
   test('filters requests and indexers', () async {
     final requests = (await demo.requests()).requests;
+    expect(filterRequests(requests, const {'status': 'pending'}), isNotEmpty);
     expect(
       filterRequests(requests, const {'status': 'pending'}),
       everyElement(
@@ -42,6 +43,7 @@ void main() {
     final releases = await demo.releases('sonarr', 105);
     expect(filterReleases(releases, const {'protocol': 'usenet'}).length, 2);
     final seeded = filterReleases(releases, const {'seeders': '50'});
+    expect(seeded, isNotEmpty);
     expect(seeded.any((r) => (r.seeders ?? 99) < 50), isFalse);
     expect(filterReleases(releases, const {}, 'hdr').length, 1);
   });

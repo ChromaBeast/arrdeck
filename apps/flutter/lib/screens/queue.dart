@@ -64,7 +64,8 @@ class _QueuePageState extends ConsumerState<QueuePage> {
     final wide = isWide(context);
     final split = MediaQuery.sizeOf(context).width >= 1480;
     final showCompleted = _picks['completed'] != null;
-    final q = ref.watch(showCompleted ? completedQueueProvider : queueProvider);
+    final source = showCompleted ? completedQueueProvider : queueProvider;
+    final q = ref.watch(source);
     final filter = ref.watch(queueFilterProvider);
     final services = [
       for (final service
@@ -133,7 +134,7 @@ class _QueuePageState extends ConsumerState<QueuePage> {
           action: Btn(
             'Try again',
             compact: true,
-            onTap: () => ref.invalidate(queueProvider),
+            onTap: () => ref.invalidate(source),
           ),
         ),
       );
@@ -210,8 +211,8 @@ class _QueuePageState extends ConsumerState<QueuePage> {
       key: const PageStorageKey('queue'),
       wide: wide,
       onRefresh: () async {
-        ref.invalidate(queueProvider);
-        await ref.read(queueProvider.future);
+        ref.invalidate(source);
+        await ref.read(source.future);
       },
       children: [
         PageTitle(
@@ -223,7 +224,7 @@ class _QueuePageState extends ConsumerState<QueuePage> {
                   children: [
                     activity,
                     const SizedBox(width: 8),
-                    RefreshIcon(onTap: () => ref.invalidate(queueProvider)),
+                    RefreshIcon(onTap: () => ref.invalidate(source)),
                     const SizedBox(width: 8),
                     Btn(
                       'Pause all',
@@ -237,7 +238,7 @@ class _QueuePageState extends ConsumerState<QueuePage> {
                                     .pause(i)
                                     .catchError((_) {});
                               }
-                              ref.invalidate(queueProvider);
+                              ref.invalidate(source);
                             },
                     ),
                   ],
@@ -248,7 +249,7 @@ class _QueuePageState extends ConsumerState<QueuePage> {
           CenterMessage(
             'Showing the last loaded queue',
             body: 'A refresh failed. Retry for the current download status.',
-            action: Btn('Retry', onTap: () => ref.invalidate(queueProvider)),
+            action: Btn('Retry', onTap: () => ref.invalidate(source)),
           ),
         for (final f in failures) ...[
           const SizedBox(height: 8),
@@ -452,6 +453,7 @@ class QueueActions {
       await action();
       if (!context.mounted) return;
       ref.invalidate(queueProvider);
+      ref.invalidate(completedQueueProvider);
       if (done != null) toast(context, done);
     } catch (e) {
       if (context.mounted) toast(context, errorText(e), error: true);
@@ -586,7 +588,10 @@ class QueueActions {
     if (ok != true || !context.mounted) return;
     final backend = ref.read(backendProvider);
     await _run(() async {
-      final live = await backend.queue();
+      // Finished downloads are only in the full list.
+      final live = await backend.queue(
+        includeCompleted: i.status == QueueStatus.completed,
+      );
       final current = live.items
           .where(
             (item) =>

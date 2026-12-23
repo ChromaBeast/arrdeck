@@ -228,9 +228,10 @@ class CalendarUnmonitored extends Notifier<bool> {
 }
 
 /// Whether the calendar lists titles that aren't monitored too.
-final calendarUnmonitoredProvider = NotifierProvider<CalendarUnmonitored, bool>(
-  CalendarUnmonitored.new,
-);
+final calendarUnmonitoredProvider =
+    NotifierProvider.autoDispose<CalendarUnmonitored, bool>(
+      CalendarUnmonitored.new,
+    );
 
 /// Whether at least one service of [kind] is configured.
 final hasKindProvider = Provider.autoDispose.family<bool, ServiceKind>((

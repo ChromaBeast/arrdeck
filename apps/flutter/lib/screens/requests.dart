@@ -145,8 +145,9 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
     final waiting = all.where((r) => r.status == RequestStatus.pending).length;
     // Open on "Waiting" when something needs a decision.
     final onlyPending = pendingOnly ?? waiting > 0;
+    // A status filter looks across all requests, not just the waiting ones.
     final shown = filterRequests(
-      onlyPending
+      onlyPending && picks['status'] == null
           ? all.where((r) => r.status == RequestStatus.pending).toList()
           : all,
       picks,
@@ -247,6 +248,8 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
         const SizedBox(height: 80)
       else if (res.hasError && all.isEmpty)
         CenterMessage('Couldn’t load requests', body: errorText(res.error!))
+      else if (shown.isEmpty && picks.isNotEmpty)
+        const CenterMessage('No requests match these filters')
       else if (shown.isEmpty)
         CenterMessage(
           onlyPending ? 'All caught up' : 'No requests yet',
@@ -501,6 +504,8 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
             ],
           ),
           const SizedBox(height: 12),
+          if (list.isEmpty)
+            const CenterMessage('No titles match these filters'),
           RowList(
             children: [
               for (final d in list)

@@ -120,7 +120,10 @@ List<Release> filterReleases(
   String term = '',
 ]) => [
   for (final r in items)
-    if ((picks['protocol'] == null || r.protocol?.name == picks['protocol']) &&
+    if ((picks['protocol'] == null ||
+            // Shown as Torrent when the service names no protocol.
+            (r.protocol ?? TransferProtocol.torrent).name ==
+                picks['protocol']) &&
         (picks['indexer'] == null || r.indexer == picks['indexer']) &&
         (picks['language'] == null ||
             ReleaseMeta.of(r).languages.contains(picks['language'])) &&
@@ -161,7 +164,9 @@ List<DiscoverItem> filterSeerr(
 ) => _stable(
   [
     for (final d in items)
-      if ((picks['added'] == null || d.availability == Availability.unknown) &&
+      if ((picks['added'] == null ||
+              d.availability == Availability.unknown ||
+              d.availability == Availability.partial) &&
           (picks['kind'] == null || d.kind.name == picks['kind']) &&
           (picks['language'] == null ||
               d.originalLanguage == picks['language']))
