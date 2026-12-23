@@ -1474,6 +1474,14 @@ class DemoBackend implements Backend {
         'You',
         0,
         tmdbId: item.tmdbId,
+        // Demo shows have two seasons.
+        seasons: item.kind != MediaKind.series
+            ? const []
+            : switch (seasons) {
+                'first' => const [1],
+                'latest' => const [2],
+                _ => const [1, 2],
+              },
       ),
     );
   }
