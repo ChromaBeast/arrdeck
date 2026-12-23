@@ -228,7 +228,13 @@ class UpcomingRow extends StatelessWidget {
         : null;
     final pill =
         status ??
-        (showUpcoming && local.isAfter(now) ? ('Upcoming', C.meta) : null);
+        (showUpcoming &&
+                // All-day entries are dated in UTC, not by local time.
+                (allDay
+                    ? DateTime(d.year, d.month, d.day).isAfter(today)
+                    : local.isAfter(now))
+            ? ('Upcoming', C.meta)
+            : null);
     return Tappable(
       onTap: onTap,
       padding: const EdgeInsets.all(12),

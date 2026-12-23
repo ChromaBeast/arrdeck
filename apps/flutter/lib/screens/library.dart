@@ -586,7 +586,10 @@ class _Tile extends StatelessWidget {
                       right: 8,
                       child: Align(
                         alignment: Alignment.topLeft,
-                        child: StatusPill(status.$1, status.$2),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: StatusPill(status.$1, status.$2),
+                        ),
                       ),
                     ),
                   ],

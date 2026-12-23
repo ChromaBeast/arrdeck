@@ -42,7 +42,7 @@ class ContinueWatchingSection extends ConsumerWidget {
       children: [
         ContinueHero(item: items.first, onTap: () => open(items.first)),
         if (items.length > 1) ...[
-          const SectionHeader('Up next'),
+          const SectionHeader('More to watch'),
           SizedBox(
             height: 124 + MediaQuery.textScalerOf(context).scale(44),
             child: ListView.separated(
@@ -138,7 +138,9 @@ class ContinueHero extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'CONTINUE WATCHING',
+                              item.positionSecs.toInt() > 0
+                                  ? 'CONTINUE WATCHING'
+                                  : 'UP NEXT',
                               style: T.meta.copyWith(
                                 color: C.text,
                                 fontWeight: FontWeight.w700,

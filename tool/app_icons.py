@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 APP = Path(__file__).resolve().parent.parent / "apps/flutter"
 
-# (start, segments, colour) on a 100 x 100 grid. L = line, C = cubic.
+# (colour, path) on a 100 x 100 grid. L = line, C = cubic.
 LAYERS = [
     ("#B4CCFF", "M24 17C24 11.5 27 10.5 31 13L59 29.6C66 33.8 65 35.5 58 35.5L28 35.5C25.5 35.5 24 34 24 31.5Z"),
     ("#6E9BFF", "M28 40L67 40C70 40 72 40.8 74.5 42.3L83 47.4C87 49.8 87 50.2 83 52.6L74.5 57.7C72 59.2 70 60 67 60L28 60C25.5 60 24 58.5 24 56L24 44C24 41.5 25.5 40 28 40Z"),
