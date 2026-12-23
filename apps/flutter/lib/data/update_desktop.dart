@@ -30,9 +30,13 @@ if [ "$4" = 1 ]; then open "$3"; fi
 const windowsInstallScript = r'''
 param($AppPid, $Zip, $Dir, $Relaunch)
 if ($AppPid) { Wait-Process -Id $AppPid -ErrorAction SilentlyContinue }
+$Error.Clear()
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('arrdeck-' + [guid]::NewGuid())
 try {
-  Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force -ErrorAction Stop
+  # .NET rather than Expand-Archive: a PowerShell 7 module path inherited from
+  # the parent makes Windows PowerShell load a module it can't run.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $tmp)
   if (Test-Path -LiteralPath (Join-Path $tmp 'arrdeck.exe')) {
     # Keep a copy of every file about to be replaced, so a failure part way
     # through can't leave a mix of versions.
