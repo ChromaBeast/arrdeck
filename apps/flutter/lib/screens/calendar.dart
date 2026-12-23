@@ -7,6 +7,30 @@ import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
+import 'detail.dart';
+
+/// Opens the title page behind a calendar entry, where it can be searched for.
+Future<void> openCalendarEntry(
+  BuildContext context,
+  WidgetRef ref,
+  CalendarEntry e,
+) async {
+  if (e.mediaId == null) return;
+  try {
+    final lib = await ref.read(libraryProvider(e.kind).future);
+    final item = lib.items
+        .where((m) => m.serviceId == e.serviceId && m.nativeId == e.mediaId)
+        .firstOrNull;
+    if (!context.mounted) return;
+    if (item == null) {
+      toast(context, '${e.title} isn’t in your library any more', error: true);
+      return;
+    }
+    openPage(context, DetailPage(item: item));
+  } catch (err) {
+    if (context.mounted) toast(context, errorText(err), error: true);
+  }
+}
 
 DateTime _sunday(DateTime d) {
   final day = DateTime(d.year, d.month, d.day);
@@ -134,7 +158,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
               child: Text(d == today ? 'Today' : longDay(d), style: T.sec),
             ),
             RowList(
-              children: [for (final e in byDay[d]!) UpcomingRow(entry: e)],
+              children: [
+                for (final e in byDay[d]!)
+                  UpcomingRow(
+                    entry: e,
+                    onTap: () => openCalendarEntry(context, ref, e),
+                  ),
+              ],
             ),
           ],
         ],
@@ -218,7 +248,11 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                                 ),
                               for (final e
                                   in byDay[days[i]] ?? const <CalendarEntry>[])
-                                _Card(e),
+                                Tappable(
+                                  onTap: () =>
+                                      openCalendarEntry(context, ref, e),
+                                  child: _Card(e),
+                                ),
                             ],
                           ),
                         ),

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../src/rust/api/models.dart';
 import '../data/providers.dart';
 import '../theme.dart';
+import '../ui/library_filters.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
@@ -20,10 +21,6 @@ class KindNotifier extends Notifier<MediaKind> {
 final libKindProvider = NotifierProvider<KindNotifier, MediaKind>(
   KindNotifier.new,
 );
-
-enum LibSort { title, added, completion }
-
-enum _Availability { all, complete, missing }
 
 class LibraryServiceFilter extends Notifier<String> {
   @override
@@ -51,7 +48,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   LibSort sort = LibSort.title;
   bool compactTiles = false;
   bool _editedView = false;
-  _Availability _availability = _Availability.all;
+  LibStatus _availability = LibStatus.all;
+  bool _reversed = false;
+  final _search = TextEditingController();
   String? _selectedId;
 
   /// Sort, artwork and filter controls stay folded away until asked for.
@@ -61,6 +60,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   void initState() {
     super.initState();
     _loadView();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _loadView() async {
@@ -77,10 +82,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             LibSort.title;
         compactTiles = preferences.getBool('library.compactTiles') ?? false;
         _availability =
-            _Availability.values
+            LibStatus.values
                 .where((value) => value.name == savedAvailability)
                 .firstOrNull ??
-            _Availability.all;
+            LibStatus.all;
       });
     } catch (_) {
       // Defaults stay available while preferences are unavailable.
@@ -90,7 +95,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Future<void> _setView({
     LibSort? sortBy,
     bool? compact,
-    _Availability? availability,
+    LibStatus? availability,
   }) async {
     _editedView = true;
     setState(() {
@@ -131,30 +136,27 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final selected = instances.any((service) => service.id == serviceFilter)
         ? serviceFilter
         : '';
-    bool matchesAvailability(MediaItem item) {
-      final complete = item.totalCount > 0 && item.haveCount >= item.totalCount;
-      return switch (_availability) {
-        _Availability.all => true,
-        _Availability.complete => complete,
-        _Availability.missing => !complete,
-      };
-    }
+    // Only needed for the Downloading filter; don't poll the queue otherwise.
+    final queue = _availability == LibStatus.downloading
+        ? ref.watch(queueProvider).value?.items ?? const <QueueItem>[]
+        : const <QueueItem>[];
 
     final items = [
       for (final item in lib.value?.items ?? const <MediaItem>[])
         if ((selected.isEmpty || item.serviceId == selected) &&
-            matchesAvailability(item))
+            matchesStatus(item, _availability, queue) &&
+            matchesSearch(item, _search.text))
           item,
     ];
-    switch (sort) {
-      case LibSort.title:
-        break;
-      case LibSort.added:
-        items.sort((a, b) => (b.addedAt ?? 0).compareTo(a.addedAt ?? 0));
-      case LibSort.completion:
-        items.sort((a, b) => a.completion.compareTo(b.completion));
+    sortLibrary(items, sort, reversed: _reversed);
+    final filtered = _availability != LibStatus.all || selected.isNotEmpty;
+    final narrowed = filtered || _search.text.trim().isNotEmpty;
+    void clearFilters() {
+      _search.clear();
+      ref.read(libraryServiceProvider.notifier).set('');
+      _setView(availability: LibStatus.all);
     }
-    final filtered = _availability != _Availability.all || selected.isNotEmpty;
+
     final optionsButton = Tooltip(
       message: _showOptions ? 'Hide view options' : 'Sort and filter',
       child: Semantics(
@@ -222,6 +224,35 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 const SizedBox(height: 16),
                 if (wide) SizedBox(width: 360, child: seg) else seg,
                 const SizedBox(height: 16),
+                SizedBox(
+                  width: wide ? 360 : double.infinity,
+                  child: SearchField(
+                    controller: _search,
+                    hint: 'Filter by title',
+                    autofocus: false,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (narrowed && lib.hasValue) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${pluralize(items.length, 'title')} shown',
+                          style: T.meta,
+                        ),
+                      ),
+                      Btn(
+                        'Clear filters',
+                        compact: true,
+                        kind: BtnKind.text,
+                        onTap: clearFilters,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (_showOptions) ...[
                   Wrap(
                     spacing: 12,
@@ -232,12 +263,19 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         child: Select<LibSort>(
                           label: 'Sort by',
                           value: sort,
-                          items: const {
-                            LibSort.title: 'Title',
-                            LibSort.added: 'Date added',
-                            LibSort.completion: 'Completion',
+                          items: {
+                            for (final s in LibSort.values) s: s.label,
                           },
                           onChanged: (sortBy) => _setView(sortBy: sortBy),
+                        ),
+                      ),
+                      SizedBox(
+                        width: wide ? 210 : 150,
+                        child: Select<bool>(
+                          label: 'Order',
+                          value: _reversed,
+                          items: const {false: 'Default', true: 'Reversed'},
+                          onChanged: (v) => setState(() => _reversed = v),
                         ),
                       ),
                       SizedBox(
@@ -251,13 +289,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       ),
                       SizedBox(
                         width: wide ? 210 : 150,
-                        child: Select<_Availability>(
+                        child: Select<LibStatus>(
                           label: 'Availability',
                           value: _availability,
-                          items: const {
-                            _Availability.all: 'All titles',
-                            _Availability.complete: 'Complete',
-                            _Availability.missing: 'Missing files',
+                          items: {
+                            for (final s in LibStatus.values) s: s.label,
                           },
                           onChanged: (availability) =>
                               _setView(availability: availability),
@@ -306,7 +342,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         ? 'Nothing here yet'
                         : 'No ${_svcName(kind)} connected',
                     body: services.any((s) => s.kind == _svc(kind))
-                        ? selected.isEmpty && _availability == _Availability.all
+                        ? !narrowed
                               ? 'Find your first ${kindNoun(kind)} with Search.'
                               : 'There are no titles matching the current filters.'
                         : 'Add ${_svcName(kind)} in Services to see your ${kind == MediaKind.artist
@@ -316,8 +352,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                               : 'shows'} here.',
                     action:
                         services.any((s) => s.kind == _svc(kind)) &&
-                            selected.isEmpty &&
-                            _availability == _Availability.all
+                            !narrowed
                         ? Btn(
                             'Search and add',
                             kind: BtnKind.primary,
