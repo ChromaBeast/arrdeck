@@ -13,6 +13,7 @@ on:
       - .github/workflows/desktop.yml
       - apps/flutter/macos/**
       - apps/flutter/windows/**
+      - apps/flutter/lib/data/update*.dart
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,9 @@ jobs:
       - name: Get packages
         working-directory: apps/flutter
         run: flutter pub get --enforce-lockfile
+      - name: Test the updater
+        working-directory: apps/flutter
+        run: flutter test test/update_test.dart test/update_install_test.dart
 
       - name: Build macOS disk image
         if: runner.os == 'macOS'

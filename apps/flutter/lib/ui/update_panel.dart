@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,10 +34,21 @@ class _UpdatePanelState extends ConsumerState<UpdatePanel> {
     }
   }
 
+  Future<void> _installDesktop(UpdateInfo u) async {
+    final update = ref.read(desktopUpdateProvider.notifier);
+    await update.download(u);
+    // The script waits for this process to end before touching anything.
+    if (await update.startInstall(relaunch: true)) exit(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final u = ref.watch(updateProvider).value;
     if (u == null) return const SizedBox.shrink();
+    final desktop = isDesktop ? ref.watch(desktopUpdateProvider) : null;
+    final progress = desktop?.progress ?? this.progress;
+    final error = desktop?.error ?? this.error;
+    final action = desktop?.ready != null ? 'Restart to update' : 'Update';
     final firstLine = u.notes
         .split('\n')
         .map((l) => l.replaceFirst(RegExp(r'^[-*#\s]+'), ''))
@@ -71,23 +84,23 @@ class _UpdatePanelState extends ConsumerState<UpdatePanel> {
                   const SizedBox(width: 12),
                   if (progress == null)
                     GestureDetector(
-                      onTap: () => _install(u),
+                      onTap: () => isDesktop ? _installDesktop(u) : _install(u),
                       child: Text(
-                        'Update',
+                        action,
                         style: T.sec.copyWith(color: C.accent),
                       ),
                     )
                   else
-                    Text('${(progress! * 100).round()}%', style: T.sec),
+                    Text('${(progress * 100).round()}%', style: T.sec),
                 ],
               ),
               if (progress != null) ...[
                 const SizedBox(height: 12),
-                Bar2(progress!),
+                Bar2(progress),
               ],
               if (error != null) ...[
                 const SizedBox(height: 8),
-                Text(error!, style: T.meta.copyWith(color: C.error)),
+                Text(error, style: T.meta.copyWith(color: C.error)),
               ],
             ],
           ),
@@ -140,6 +153,24 @@ class _VersionRowState extends ConsumerState<VersionRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (updatesSupported && isDesktop) ...[
+            const SectionHeader('Updates'),
+            RowList(
+              children: [
+                ToggleRow(
+                  title: 'Update automatically',
+                  subtitle:
+                      'Download new versions and install them when you quit',
+                  value: ref.watch(autoUpdateProvider).value ?? false,
+                  onChanged: (on) =>
+                      ref.read(autoUpdateProvider.notifier).set(on),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const UpdatePanel(),
+            const SizedBox(height: 4),
+          ],
           Row(
             children: [
               Expanded(child: Text('ArrDeck ${v ?? ''}', style: T.sec)),

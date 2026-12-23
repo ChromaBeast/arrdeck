@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'data/download_links.dart';
 import 'data/providers.dart';
 import 'data/review.dart';
 import 'data/store.dart';
+import 'data/update.dart';
 import 'screens/onboarding.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
@@ -232,6 +234,7 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   Timer? _review;
   bool _refreshing = false;
   int _linkRevision = 0;
+  AppLifecycleListener? _quit;
 
   /// Notifications, widgets and the Live Activity refresh every minute while
   /// the app is open; the OS runs the same pass in the background on phones.
@@ -312,6 +315,31 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
     toast(context, 'Couldn’t find that item. Showing the current queue.');
   }
 
+  /// Desktop: check as the app opens and, if the user asked for it, download
+  /// now and install when they quit.
+  void _startUpdater() {
+    if (isFlutterTest || !updatesSupported || !isDesktop) return;
+    Future<void> fetch() async {
+      final u = ref.read(updateProvider).value;
+      if (u != null && (ref.read(autoUpdateProvider).value ?? false)) {
+        await ref.read(desktopUpdateProvider.notifier).download(u);
+      }
+    }
+
+    ref.listenManual(updateProvider, (_, _) => fetch(), fireImmediately: true);
+    ref.listenManual(autoUpdateProvider, (_, _) => fetch());
+    _quit = AppLifecycleListener(
+      onExitRequested: () async {
+        if (ref.read(autoUpdateProvider).value ?? false) {
+          await ref
+              .read(desktopUpdateProvider.notifier)
+              .startInstall(relaunch: false);
+        }
+        return AppExitResponse.exit;
+      },
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     ref
@@ -331,6 +359,7 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
     pendingDownloadLink.removeListener(_openDownloadLink);
     _refresh?.cancel();
     _review?.cancel();
+    _quit?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -339,6 +368,7 @@ class _BootState extends ConsumerState<_Boot> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _startRefresher();
+    _startUpdater();
     pendingDownloadLink.addListener(_openDownloadLink);
     _openDownloadLink();
     final screen = kScreenDefine;
