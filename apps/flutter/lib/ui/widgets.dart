@@ -2,6 +2,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'brand.dart';
+
+export 'brand.dart';
+export 'skeleton.dart';
 
 class ArrDeckBrand extends StatelessWidget {
   const ArrDeckBrand({super.key});
@@ -9,52 +13,46 @@ class ArrDeckBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Image.asset(
-        'assets/brand/arrdeck-icon.png',
-        width: 28,
-        height: 28,
-        excludeFromSemantics: true,
-      ),
+      const LogoMark(size: 32),
       const SizedBox(width: 8),
-      Text('ArrDeck', style: T.label),
+      Text('ArrDeck', style: T.section),
     ],
   );
 }
 
-/// Bordered surface panel, 8 px radius, no shadow.
+/// Rounded surface card. Depth comes from the fill, not a border.
 class Panel extends StatelessWidget {
   const Panel({super.key, required this.child, this.color = C.surface});
   final Widget child;
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: C.line),
-    ),
+  Widget build(BuildContext context) => Material(
+    color: color,
+    borderRadius: BorderRadius.circular(R.card),
     clipBehavior: Clip.antiAlias,
     child: child,
   );
 }
 
-/// One bordered panel with hairline dividers between rows.
+/// A stack of rows, each in its own card.
 class RowList extends StatelessWidget {
   const RowList({super.key, required this.children});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final out = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
-      if (i > 0) out.add(const Divider(height: 1, thickness: 1, color: C.line));
-      out.add(children[i]);
-    }
-    return Panel(
-      child: Column(mainAxisSize: MainAxisSize.min, children: out),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i++)
+        Padding(
+          key: children[i].key == null ? null : ValueKey(children[i].key),
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+          child: Panel(child: children[i]),
+        ),
+    ],
+  );
 }
 
 class Tappable extends StatelessWidget {
@@ -73,18 +71,62 @@ class Tappable extends StatelessWidget {
   );
 }
 
-const _posterColors = [
-  Color(0xFF3A4756),
-  Color(0xFF4A3F46),
-  Color(0xFF5E4533),
-  Color(0xFF5D6B63),
-  Color(0xFF2F4747),
-  Color(0xFF454766),
+/// Stand-in artwork palettes: top, bottom, sun.
+const _art = [
+  (Color(0xFF1F6B62), Color(0xFF0B211F), Color(0xFFFFD27A)),
+  (Color(0xFF5B4692), Color(0xFF181230), Color(0xFFF2D4FF)),
+  (Color(0xFF8A4B2A), Color(0xFF24130F), Color(0xFFF2B36B)),
+  (Color(0xFF24506B), Color(0xFF0E1C2E), Color(0xFF7FD1E0)),
+  (Color(0xFF7A3B4E), Color(0xFF220F17), Color(0xFFFFB3C1)),
+  (Color(0xFF3D4A8C), Color(0xFF14172E), Color(0xFFC9B6FF)),
 ];
 
-Color posterColor(String seed) =>
-    _posterColors[seed.codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0xffff) %
-        _posterColors.length];
+int _artIndex(String seed) =>
+    seed.codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0xffff) % _art.length;
+
+Color posterColor(String seed) => _art[_artIndex(seed)].$1;
+
+class _ArtPainter extends CustomPainter {
+  _ArtPainter(this.index);
+  final int index;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (top, bottom, sun) = _art[index];
+    final w = size.width, h = size.height;
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [top, bottom],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(w * .5, h * .08, w * .62, w * .62),
+      Paint()..color = sun.withValues(alpha: .85),
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(-w * .7, h * .62, w * 1.8, h * .9),
+      Paint()..color = bottom.withValues(alpha: .9),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArtPainter old) => old.index != index;
+}
+
+/// Artwork for a title with none: the same picture every time for [seed].
+class ArtPlaceholder extends StatelessWidget {
+  const ArtPlaceholder(this.seed, {super.key});
+  final String seed;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _ArtPainter(_artIndex(seed)), size: Size.infinite);
+}
 
 class Poster extends StatelessWidget {
   const Poster({
@@ -93,22 +135,31 @@ class Poster extends StatelessWidget {
     required this.seed,
     this.width = 40,
     this.height,
+    this.radius,
   });
   final String? url;
   final String seed;
   final double width;
   final double? height;
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
     final h = height ?? width * 1.5;
-    final fallback = Container(
+    final fallback = SizedBox(
       width: width,
       height: h,
-      color: posterColor(seed),
+      child: ArtPlaceholder(seed),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(
+        radius ??
+            (width >= 90
+                ? R.poster
+                : width >= 56
+                ? R.tile
+                : 12),
+      ),
       child: url == null || url!.isEmpty
           ? fallback
           : CachedNetworkImage(
@@ -118,10 +169,67 @@ class Poster extends StatelessWidget {
               fit: BoxFit.cover,
               placeholder: (_, _) => fallback,
               errorWidget: (_, _, _) => fallback,
-              fadeInDuration: const Duration(milliseconds: 120),
+              fadeInDuration: const Duration(milliseconds: 200),
             ),
     );
   }
+}
+
+/// A status in its own colour on a tinted pill.
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.text, this.color, {super.key});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: C.soft(color),
+      borderRadius: BorderRadius.circular(R.pill),
+    ),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: T.meta.copyWith(color: color, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+/// A circular icon button, at least 44 px across.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+    this.size = 44,
+    this.color = C.raised,
+    this.iconColor = C.text,
+  });
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final double size;
+  final Color color, iconColor;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: color,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: size,
+          child: Icon(icon, size: size * .5, color: iconColor),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Plain coloured status text, no pill.
@@ -145,15 +253,26 @@ class Bar2 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(1),
+    borderRadius: BorderRadius.circular(3),
     child: SizedBox(
-      height: 2,
+      height: 6,
       child: Stack(
         children: [
-          Container(color: C.line),
-          FractionallySizedBox(
-            widthFactor: value.clamp(0.0, 1.0),
-            child: Container(color: color),
+          Container(color: C.raised),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: value.clamp(0.0, 1.0)),
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeOut,
+            builder: (_, v, _) => FractionallySizedBox(
+              widthFactor: v,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -239,29 +358,26 @@ class Btn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, border) = switch (kind) {
-      BtnKind.primary => (C.accent, C.onAccent, null),
-      BtnKind.secondary => (C.raised, C.text, C.line),
-      BtnKind.text => (null, C.accent, null),
-      BtnKind.danger => (null, C.error, C.error),
+    final (bg, fg) = switch (kind) {
+      BtnKind.primary => (C.accent, C.onAccent),
+      BtnKind.secondary => (C.raised, C.text),
+      BtnKind.text => (null, C.accent),
+      BtnKind.danger => (C.errorSoft, C.error),
     };
     final enabled = onTap != null && !loading;
     return Opacity(
       opacity: onTap == null ? 0.5 : 1,
       child: Material(
         color: bg ?? Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: border == null ? BorderSide.none : BorderSide(color: border),
-        ),
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
           onTap: enabled ? onTap : null,
           child: Container(
-            constraints: BoxConstraints(minHeight: compact ? 32 : 48),
+            constraints: BoxConstraints(minHeight: compact ? 36 : 52),
             width: expand ? double.infinity : null,
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 12 : 20,
+              horizontal: compact ? 16 : 24,
               vertical: compact ? 6 : 10,
             ),
             alignment: expand ? Alignment.center : null,
@@ -270,15 +386,11 @@ class Btn extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (loading)
-                  const Padding(
-                    padding: EdgeInsets.only(right: 8),
-                    child: SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: C.secondary,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: BrandLoader(
+                      size: 22,
+                      mono: kind == BtnKind.primary ? C.onAccent : null,
                     ),
                   ),
                 Flexible(
@@ -287,7 +399,7 @@ class Btn extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: T.label.copyWith(
                       color: fg,
-                      fontSize: compact ? 14 : 16,
+                      fontSize: compact ? 14 : 15,
                     ),
                   ),
                 ),
@@ -354,17 +466,17 @@ class _FieldState extends State<_Field> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(f.label, style: T.secText),
+        Text(f.label, style: T.label.copyWith(color: C.secondary)),
         const SizedBox(height: 8),
         Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: C.surface,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(R.input),
             border: Border.all(
-              color: focus.hasFocus ? C.accent : C.line,
-              width: focus.hasFocus ? 2 : 1,
+              color: focus.hasFocus ? C.accent : C.surface,
+              width: 2,
             ),
           ),
           child: Row(
@@ -426,22 +538,21 @@ class Select<V> extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: T.secText),
+      Text(label, style: T.label.copyWith(color: C.secondary)),
       const SizedBox(height: 8),
       Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: C.surface,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: C.line),
+          borderRadius: BorderRadius.circular(R.input),
         ),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<V>(
             value: value,
             isExpanded: true,
             dropdownColor: C.raised,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(R.input),
             icon: const Icon(
               Icons.keyboard_arrow_down,
               size: 20,
@@ -474,19 +585,18 @@ class Switch2 extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     onTap: () => onChanged(!value),
     child: AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      width: 44,
-      height: 26,
-      padding: const EdgeInsets.all(3),
+      duration: const Duration(milliseconds: 160),
+      width: 50,
+      height: 30,
+      padding: const EdgeInsets.all(4),
       alignment: value ? Alignment.centerRight : Alignment.centerLeft,
       decoration: BoxDecoration(
         color: value ? C.accent : C.raised,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: value ? C.accent : C.line),
+        borderRadius: BorderRadius.circular(R.pill),
       ),
       child: Container(
-        width: 20,
-        height: 20,
+        width: 22,
+        height: 22,
         decoration: BoxDecoration(
           color: value ? C.onAccent : C.secondary,
           shape: BoxShape.circle,
@@ -529,7 +639,60 @@ class ToggleRow extends StatelessWidget {
   );
 }
 
-/// Segmented control: a bordered panel with the selected segment raised.
+/// One pill in a row of choices.
+class ChoicePill extends StatelessWidget {
+  const ChoicePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.meta,
+  });
+  final String label;
+  final String? meta;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? C.onAccent : C.secondary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? C.accent : C.raised,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Center(
+              widthFactor: 1,
+              child: Text.rich(
+                TextSpan(
+                  text: label,
+                  style: T.label.copyWith(color: fg),
+                  children: [
+                    if (meta != null)
+                      TextSpan(
+                        text: '  $meta',
+                        style: T.meta.copyWith(color: fg),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A short set of choices as pills; scrolls if they don't fit.
 class Segmented<V> extends StatelessWidget {
   const Segmented({
     super.key,
@@ -542,41 +705,21 @@ class Segmented<V> extends StatelessWidget {
   final ValueChanged<V> onChanged;
 
   @override
-  Widget build(BuildContext context) => Panel(
-    child: Padding(
-      padding: const EdgeInsets.all(3),
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          for (final (v, label, count) in options)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(v),
-                child: Container(
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: v == value ? C.raised : null,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text.rich(
-                    TextSpan(
-                      text: label,
-                      style: T.secText.copyWith(
-                        color: v == value ? C.text : C.secondary,
-                      ),
-                      children: [
-                        if (count != null)
-                          TextSpan(
-                            text: '  $count',
-                            style: T.sec.copyWith(color: C.meta),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ChoicePill(
+              label: options[i].$2,
+              meta: options[i].$3?.toString(),
+              selected: options[i].$1 == value,
+              onTap: () => onChanged(options[i].$1),
             ),
+          ],
         ],
       ),
     ),
@@ -596,34 +739,37 @@ class CenterMessage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title, style: T.row, textAlign: TextAlign.center),
+          const LogoMark(size: 56, mono: C.raised),
+          const SizedBox(height: 16),
+          Text(title, style: T.section, textAlign: TextAlign.center),
           if (body != null) ...[
             const SizedBox(height: 8),
             Text(body!, style: T.sec, textAlign: TextAlign.center),
           ],
-          if (action != null) ...[const SizedBox(height: 16), action!],
+          if (action != null) ...[const SizedBox(height: 20), action!],
         ],
       ),
     ),
   );
 }
 
+/// Round back button. [label] names where it goes, for screen readers.
 class BackLink extends StatelessWidget {
   const BackLink(this.label, {super.key, this.onTap});
   final String label;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Tappable(
-    onTap: onTap ?? () => Navigator.of(context).maybePop(),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.chevron_left, size: 22, color: C.accent),
-          Text(label, style: T.body.copyWith(color: C.accent)),
-        ],
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    widthFactor: 1,
+    heightFactor: 1,
+    child: Semantics(
+      label: label,
+      child: RoundButton(
+        icon: Icons.arrow_back,
+        tooltip: 'Back',
+        onTap: onTap ?? () => Navigator.of(context).maybePop(),
       ),
     ),
   );
@@ -640,13 +786,12 @@ void toast(
   m?.hideCurrentSnackBar();
   m?.showSnackBar(
     SnackBar(
-      backgroundColor: C.surface,
+      backgroundColor: C.raised,
       elevation: 0,
       behavior: SnackBarBehavior.floating,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: C.line),
+        borderRadius: BorderRadius.circular(R.input),
       ),
       duration: const Duration(seconds: 4),
       content: Row(
@@ -701,21 +846,57 @@ String fmtClock(int secs) {
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
 }
 
-/// Pull-to-refresh wrapper in the app's colours.
-class Refreshable extends StatelessWidget {
+/// Pull-to-refresh with the brand loader instead of the platform spinner.
+class Refreshable extends StatefulWidget {
   const Refreshable({super.key, required this.onRefresh, required this.child});
   final Future<void> Function()? onRefresh;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => onRefresh == null
-      ? child
-      : RefreshIndicator(
-          color: C.accent,
-          backgroundColor: C.raised,
-          onRefresh: onRefresh!,
-          child: child,
-        );
+  State<Refreshable> createState() => _RefreshableState();
+}
+
+class _RefreshableState extends State<Refreshable> {
+  bool _show = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final onRefresh = widget.onRefresh;
+    if (onRefresh == null) return widget.child;
+    return Stack(
+      children: [
+        RefreshIndicator.noSpinner(
+          onRefresh: onRefresh,
+          onStatusChange: (status) {
+            final show =
+                status == RefreshIndicatorStatus.armed ||
+                status == RefreshIndicatorStatus.snap ||
+                status == RefreshIndicatorStatus.refresh;
+            if (show != _show && mounted) setState(() => _show = show);
+          },
+          child: widget.child,
+        ),
+        if (_show)
+          const Positioned(
+            top: 8,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: C.raised,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(10),
+                  child: BrandLoader(size: 28, label: 'Refreshing'),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// Small refresh button for desktop headers, where there is no pull gesture.
@@ -787,29 +968,12 @@ class _ChipScrollerState<V> extends State<ChipScroller<V>> {
       separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemBuilder: (_, i) {
         final (v, label, meta) = widget.options[i];
-        final on = v == widget.value;
-        return GestureDetector(
+        return ChoicePill(
           key: keys.putIfAbsent(v, GlobalKey.new),
-          behavior: HitTestBehavior.opaque,
+          label: label,
+          meta: meta,
+          selected: v == widget.value,
           onTap: () => widget.onChanged(v),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? C.raised : C.surface,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: on ? C.meta : C.line),
-            ),
-            child: Text.rich(
-              TextSpan(
-                text: label,
-                style: T.secText.copyWith(color: on ? C.text : C.secondary),
-                children: [
-                  if (meta != null) TextSpan(text: '  $meta', style: T.meta),
-                ],
-              ),
-            ),
-          ),
         );
       },
     ),
@@ -863,11 +1027,11 @@ class SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 48,
-    padding: const EdgeInsets.symmetric(horizontal: 12),
+    height: 52,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
     decoration: BoxDecoration(
       color: C.surface,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(R.input),
       border: Border.all(color: C.accent, width: 2),
     ),
     child: Row(
@@ -891,15 +1055,7 @@ class SearchField extends StatelessWidget {
             ),
           ),
         ),
-        if (loading)
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: C.secondary,
-            ),
-          ),
+        if (loading) const BrandLoader(size: 24, label: 'Searching'),
       ],
     ),
   );

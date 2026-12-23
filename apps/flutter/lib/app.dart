@@ -8,6 +8,7 @@ import 'data/download_links.dart';
 import 'data/providers.dart';
 import 'data/review.dart';
 import 'data/store.dart';
+import 'screens/onboarding.dart';
 import 'screens/shell.dart';
 import 'screens/services.dart';
 import 'screens/detail.dart';
@@ -23,7 +24,10 @@ import 'ui/nav.dart';
 import 'ui/widgets.dart';
 
 class ArrDeckApp extends StatelessWidget {
-  const ArrDeckApp({super.key});
+  const ArrDeckApp({super.key, this.splash = false});
+
+  /// Play the launch animation over the first screen.
+  final bool splash;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -33,6 +37,46 @@ class ArrDeckApp extends StatelessWidget {
     themeMode: ThemeMode.dark,
     darkTheme: buildTheme(),
     home: const Root(),
+    builder: splash
+        ? (context, child) => _SplashOver(child: child ?? const SizedBox())
+        : null,
+  );
+}
+
+/// The app loads underneath while the splash plays, then fades in.
+class _SplashOver extends StatefulWidget {
+  const _SplashOver({required this.child});
+  final Widget child;
+
+  @override
+  State<_SplashOver> createState() => _SplashOverState();
+}
+
+class _SplashOverState extends State<_SplashOver> {
+  bool _done = false;
+  bool _gone = false;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      widget.child,
+      if (!_gone)
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: _done,
+            child: AnimatedOpacity(
+              opacity: _done ? 0 : 1,
+              duration: const Duration(milliseconds: 300),
+              onEnd: () => setState(() => _gone = true),
+              child: Material(
+                child: AnimatedSplash(
+                  onDone: () => setState(() => _done = true),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
   );
 }
 
@@ -49,12 +93,13 @@ class Root extends ConsumerWidget {
     });
     final services = ref.watch(servicesProvider);
     return services.when(
-      data: (list) =>
-          list.isEmpty ? const WelcomePage() : const _Boot(child: Shell()),
+      data: (list) => list.isEmpty
+          ? (ref.watch(onboardedProvider)
+                ? const WelcomePage()
+                : const OnboardingPage())
+          : const _Boot(child: Shell()),
       loading: () => const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(semanticsLabel: 'Loading services'),
-        ),
+        body: Center(child: BrandLoader(size: 72, label: 'Loading services')),
       ),
       error: (e, _) => _ServicesUnavailable(error: e),
     );

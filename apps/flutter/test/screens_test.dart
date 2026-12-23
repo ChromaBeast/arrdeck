@@ -60,7 +60,7 @@ void main() {
 
   testWidgets('first run shows the welcome screen', (tester) async {
     await pumpApp(tester, phone, demo: false);
-    expect(find.text('Manage your media server from anywhere'), findsOneWidget);
+    expect(find.text('Connect your first server'), findsOneWidget);
     expect(find.text('Add a service'), findsOneWidget);
     for (final k in [
       'Sonarr',
@@ -346,7 +346,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await settle(tester);
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Manage your media server from anywhere'), findsNothing);
+    expect(find.text('Connect your first server'), findsNothing);
     await unmount(tester);
   });
 
@@ -679,7 +679,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
 
       // Back on Discover, the refreshed rows mark it too.
-      await tester.tap(find.text('Back').first);
+      await tester.tap(find.byTooltip('Back').first);
       await settle(tester);
       expect(
         find.bySemanticsLabel(
@@ -703,7 +703,7 @@ void main() {
         expect(find.text('Downloading'), findsWidgets);
         expect(find.text('Download'), findsNothing);
         expect(find.text('Request'), findsNothing);
-        await tester.tap(find.text('Back').first);
+        await tester.tap(find.byTooltip('Back').first);
         await settle(tester);
 
         await openPoster(tester, 'Saltmarsh');

@@ -96,10 +96,7 @@ class Shell extends ConsumerWidget {
       child: Scaffold(
         body: Row(
           children: [
-            if (wide) ...[
-              _Sidebar(compact: compact),
-              const VerticalDivider(width: 1, thickness: 1, color: C.line),
-            ],
+            if (wide) ...[_Sidebar(compact: compact)],
             Expanded(
               key: const ValueKey('shell-content'),
               child: Column(
@@ -197,6 +194,7 @@ class _DemoBanner extends ConsumerWidget {
   }
 }
 
+/// The floating pill bar on phones.
 class _TabBar extends StatelessWidget {
   const _TabBar({
     required this.index,
@@ -213,57 +211,84 @@ class _TabBar extends StatelessWidget {
     required bool selected,
     required VoidCallback onTap,
     Key? key,
-  }) => Expanded(
-    child: Semantics(
-      button: true,
-      selected: selected,
-      child: Tappable(
-        key: key,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 24, color: selected ? C.accent : C.meta),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: T.meta.copyWith(color: selected ? C.accent : C.meta),
+  }) {
+    final color = selected ? C.accent : C.meta;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? C.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(R.hero),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 24, color: color),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: T.meta.copyWith(
+                      color: color,
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w600 : null,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: C.surface,
-      border: Border(top: BorderSide(color: C.line)),
-    ),
-    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-    child: Row(
-      children: [
-        for (var i = 0; i < _tabs.length; i++)
-          _item(
-            label: _tabs[i].$1,
-            icon: _tabs[i].$2,
-            selected: i == index,
-            onTap: () => onTap(i),
-          ),
-        // Opens search and add over the current tab rather than switching tabs.
-        _item(
-          key: const Key('add-title'),
-          label: 'Search',
-          icon: Icons.search,
-          selected: false,
-          onTap: onSearch,
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: C.surface,
+          borderRadius: BorderRadius.circular(34),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 24,
+              offset: Offset(0, 8),
+            ),
+          ],
         ),
-      ],
+        child: Row(
+          children: [
+            for (var i = 0; i < _tabs.length; i++)
+              _item(
+                label: _tabs[i].$1,
+                icon: _tabs[i].$2,
+                selected: i == index,
+                onTap: () => onTap(i),
+              ),
+            // Opens search and add over the current tab rather than switching.
+            _item(
+              key: const Key('add-title'),
+              label: 'Search',
+              icon: Icons.search,
+              selected: false,
+              onTap: onSearch,
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -289,35 +314,42 @@ class _Sidebar extends ConsumerWidget {
         selected: selected,
         button: true,
         label: compact ? label : null,
-        child: Tappable(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            margin: const EdgeInsets.symmetric(vertical: 1),
-            padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 12),
-            decoration: BoxDecoration(
-              color: selected ? C.raised : null,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisAlignment: compact
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              children: [
-                Icon(icon, size: 20, color: selected ? C.accent : C.secondary),
-                if (!compact) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: T.secText.copyWith(
-                        color: selected ? C.text : C.secondary,
-                      ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 1),
+          child: Material(
+            color: selected ? C.accentSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(R.input),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 46),
+                padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 14),
+                child: Row(
+                  mainAxisAlignment: compact
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: selected ? C.accent : C.secondary,
                     ),
-                  ),
-                  ?trailing,
-                ],
-              ],
+                    if (!compact) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: selected
+                              ? T.label
+                              : T.secText.copyWith(color: C.secondary),
+                        ),
+                      ),
+                      ?trailing,
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -332,7 +364,7 @@ class _Sidebar extends ConsumerWidget {
           children: [
             if (!compact)
               const Padding(
-                padding: EdgeInsets.fromLTRB(12, 8, 12, 20),
+                padding: EdgeInsets.fromLTRB(14, 8, 12, 20),
                 child: ArrDeckBrand(),
               ),
             for (var i = 0; i < _tabs.length; i++)

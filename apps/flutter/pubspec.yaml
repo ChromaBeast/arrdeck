@@ -88,3 +88,5 @@ flutter:
           weight: 500
         - asset: assets/fonts/SchibstedGrotesk.ttf
           weight: 600
+        - asset: assets/fonts/SchibstedGrotesk.ttf
+          weight: 700
