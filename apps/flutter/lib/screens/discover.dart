@@ -520,7 +520,7 @@ class _Backdrop extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               stops: [0.25, 1],
-              colors: [Color(0x0017181A), Color(0xF217181A)],
+              colors: [Color(0x00101114), Color(0xF2101114)],
             ),
           ),
         ),

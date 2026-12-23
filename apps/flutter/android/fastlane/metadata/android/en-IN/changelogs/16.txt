@@ -1,0 +1,6 @@
+A new look for ArrDeck.
+• Redesigned screens, navigation and artwork
+• New logo, app icon and launch animation
+• A short introduction on first run
+• Custom loading animations and placeholders
+• Continue watching front and centre on Home
