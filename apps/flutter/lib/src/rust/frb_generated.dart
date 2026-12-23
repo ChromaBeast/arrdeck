@@ -189,7 +189,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiArrReportPlayback({required PlaybackReport report});
 
-  Future<void> crateApiArrRequestMedia({required DiscoverItem item});
+  Future<void> crateApiArrRequestMedia({
+    required DiscoverItem item,
+    String? seasons,
+  });
 
   Future<RequestsResponse> crateApiArrRequests();
 
@@ -1142,12 +1145,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "report_playback", argNames: ["report"]);
 
   @override
-  Future<void> crateApiArrRequestMedia({required DiscoverItem item}) {
+  Future<void> crateApiArrRequestMedia({
+    required DiscoverItem item,
+    String? seasons,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_box_autoadd_discover_item(item, serializer);
+          sse_encode_opt_String(seasons, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1160,14 +1167,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_api_error,
         ),
         constMeta: kCrateApiArrRequestMediaConstMeta,
-        argValues: [item],
+        argValues: [item, seasons],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiArrRequestMediaConstMeta =>
-      const TaskConstMeta(debugName: "request_media", argNames: ["item"]);
+  TaskConstMeta get kCrateApiArrRequestMediaConstMeta => const TaskConstMeta(
+    debugName: "request_media",
+    argNames: ["item", "seasons"],
+  );
 
   @override
   Future<RequestsResponse> crateApiArrRequests() {
@@ -1567,14 +1576,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AddRequest dco_decode_add_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return AddRequest(
       qualityProfileId: dco_decode_i_64(arr[0]),
       metadataProfileId: dco_decode_opt_box_autoadd_i_64(arr[1]),
       rootFolderPath: dco_decode_String(arr[2]),
       monitored: dco_decode_bool(arr[3]),
       searchNow: dco_decode_bool(arr[4]),
+      monitor: dco_decode_opt_String(arr[5]),
+      minimumAvailability: dco_decode_opt_String(arr[6]),
     );
   }
 
@@ -1841,8 +1852,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DiscoverItem dco_decode_discover_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return DiscoverItem(
       serviceId: dco_decode_String(arr[0]),
       kind: dco_decode_media_kind(arr[1]),
@@ -1852,6 +1863,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       overview: dco_decode_opt_String(arr[5]),
       posterUrl: dco_decode_opt_String(arr[6]),
       availability: dco_decode_availability(arr[7]),
+      rating: dco_decode_opt_box_autoadd_f_64(arr[8]),
+      originalLanguage: dco_decode_opt_String(arr[9]),
     );
   }
 
@@ -1890,8 +1903,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DiscoverTitle dco_decode_discover_title(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 16)
+      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
     return DiscoverTitle(
       kind: dco_decode_media_kind(arr[0]),
       tmdbId: dco_decode_i_64(arr[1]),
@@ -1902,9 +1915,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       posterUrl: dco_decode_opt_String(arr[6]),
       backdropUrl: dco_decode_opt_String(arr[7]),
       rating: dco_decode_opt_box_autoadd_f_64(arr[8]),
-      state: dco_decode_discover_state(arr[9]),
-      libraryId: dco_decode_opt_String(arr[10]),
-      seerrId: dco_decode_opt_String(arr[11]),
+      genres: dco_decode_list_String(arr[9]),
+      certification: dco_decode_opt_String(arr[10]),
+      originalLanguage: dco_decode_opt_String(arr[11]),
+      releaseDate: dco_decode_opt_String(arr[12]),
+      state: dco_decode_discover_state(arr[13]),
+      libraryId: dco_decode_opt_String(arr[14]),
+      seerrId: dco_decode_opt_String(arr[15]),
     );
   }
 
@@ -2214,8 +2231,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   MediaItem dco_decode_media_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 18)
-      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
+    if (arr.length != 22)
+      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
     return MediaItem(
       id: dco_decode_String(arr[0]),
       serviceId: dco_decode_String(arr[1]),
@@ -2235,6 +2252,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       totalCount: dco_decode_u_32(arr[15]),
       network: dco_decode_opt_String(arr[16]),
       addedAt: dco_decode_opt_box_autoadd_i_64(arr[17]),
+      genres: dco_decode_list_String(arr[18]),
+      certification: dco_decode_opt_String(arr[19]),
+      originalLanguage: dco_decode_opt_String(arr[20]),
+      rating: dco_decode_opt_box_autoadd_f_64(arr[21]),
     );
   }
 
@@ -2630,8 +2651,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SearchResult dco_decode_search_result(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return SearchResult(
       serviceId: dco_decode_String(arr[0]),
       kind: dco_decode_media_kind(arr[1]),
@@ -2641,7 +2662,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       posterUrl: dco_decode_opt_String(arr[5]),
       remoteId: dco_decode_String(arr[6]),
       alreadyAdded: dco_decode_bool(arr[7]),
-      payload: dco_decode_String(arr[8]),
+      genres: dco_decode_list_String(arr[8]),
+      certification: dco_decode_opt_String(arr[9]),
+      originalLanguage: dco_decode_opt_String(arr[10]),
+      rating: dco_decode_opt_box_autoadd_f_64(arr[11]),
+      payload: dco_decode_String(arr[12]),
     );
   }
 
@@ -2822,12 +2847,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_rootFolderPath = sse_decode_String(deserializer);
     var var_monitored = sse_decode_bool(deserializer);
     var var_searchNow = sse_decode_bool(deserializer);
+    var var_monitor = sse_decode_opt_String(deserializer);
+    var var_minimumAvailability = sse_decode_opt_String(deserializer);
     return AddRequest(
       qualityProfileId: var_qualityProfileId,
       metadataProfileId: var_metadataProfileId,
       rootFolderPath: var_rootFolderPath,
       monitored: var_monitored,
       searchNow: var_searchNow,
+      monitor: var_monitor,
+      minimumAvailability: var_minimumAvailability,
     );
   }
 
@@ -3130,6 +3159,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_overview = sse_decode_opt_String(deserializer);
     var var_posterUrl = sse_decode_opt_String(deserializer);
     var var_availability = sse_decode_availability(deserializer);
+    var var_rating = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_originalLanguage = sse_decode_opt_String(deserializer);
     return DiscoverItem(
       serviceId: var_serviceId,
       kind: var_kind,
@@ -3139,6 +3170,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       overview: var_overview,
       posterUrl: var_posterUrl,
       availability: var_availability,
+      rating: var_rating,
+      originalLanguage: var_originalLanguage,
     );
   }
 
@@ -3178,6 +3211,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_posterUrl = sse_decode_opt_String(deserializer);
     var var_backdropUrl = sse_decode_opt_String(deserializer);
     var var_rating = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_genres = sse_decode_list_String(deserializer);
+    var var_certification = sse_decode_opt_String(deserializer);
+    var var_originalLanguage = sse_decode_opt_String(deserializer);
+    var var_releaseDate = sse_decode_opt_String(deserializer);
     var var_state = sse_decode_discover_state(deserializer);
     var var_libraryId = sse_decode_opt_String(deserializer);
     var var_seerrId = sse_decode_opt_String(deserializer);
@@ -3191,6 +3228,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       posterUrl: var_posterUrl,
       backdropUrl: var_backdropUrl,
       rating: var_rating,
+      genres: var_genres,
+      certification: var_certification,
+      originalLanguage: var_originalLanguage,
+      releaseDate: var_releaseDate,
       state: var_state,
       libraryId: var_libraryId,
       seerrId: var_seerrId,
@@ -3703,6 +3744,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_totalCount = sse_decode_u_32(deserializer);
     var var_network = sse_decode_opt_String(deserializer);
     var var_addedAt = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_genres = sse_decode_list_String(deserializer);
+    var var_certification = sse_decode_opt_String(deserializer);
+    var var_originalLanguage = sse_decode_opt_String(deserializer);
+    var var_rating = sse_decode_opt_box_autoadd_f_64(deserializer);
     return MediaItem(
       id: var_id,
       serviceId: var_serviceId,
@@ -3722,6 +3767,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       totalCount: var_totalCount,
       network: var_network,
       addedAt: var_addedAt,
+      genres: var_genres,
+      certification: var_certification,
+      originalLanguage: var_originalLanguage,
+      rating: var_rating,
     );
   }
 
@@ -4292,6 +4341,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_posterUrl = sse_decode_opt_String(deserializer);
     var var_remoteId = sse_decode_String(deserializer);
     var var_alreadyAdded = sse_decode_bool(deserializer);
+    var var_genres = sse_decode_list_String(deserializer);
+    var var_certification = sse_decode_opt_String(deserializer);
+    var var_originalLanguage = sse_decode_opt_String(deserializer);
+    var var_rating = sse_decode_opt_box_autoadd_f_64(deserializer);
     var var_payload = sse_decode_String(deserializer);
     return SearchResult(
       serviceId: var_serviceId,
@@ -4302,6 +4355,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       posterUrl: var_posterUrl,
       remoteId: var_remoteId,
       alreadyAdded: var_alreadyAdded,
+      genres: var_genres,
+      certification: var_certification,
+      originalLanguage: var_originalLanguage,
+      rating: var_rating,
       payload: var_payload,
     );
   }
@@ -4479,6 +4536,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.rootFolderPath, serializer);
     sse_encode_bool(self.monitored, serializer);
     sse_encode_bool(self.searchNow, serializer);
+    sse_encode_opt_String(self.monitor, serializer);
+    sse_encode_opt_String(self.minimumAvailability, serializer);
   }
 
   @protected
@@ -4781,6 +4840,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.overview, serializer);
     sse_encode_opt_String(self.posterUrl, serializer);
     sse_encode_availability(self.availability, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.rating, serializer);
+    sse_encode_opt_String(self.originalLanguage, serializer);
   }
 
   @protected
@@ -4819,6 +4880,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.posterUrl, serializer);
     sse_encode_opt_String(self.backdropUrl, serializer);
     sse_encode_opt_box_autoadd_f_64(self.rating, serializer);
+    sse_encode_list_String(self.genres, serializer);
+    sse_encode_opt_String(self.certification, serializer);
+    sse_encode_opt_String(self.originalLanguage, serializer);
+    sse_encode_opt_String(self.releaseDate, serializer);
     sse_encode_discover_state(self.state, serializer);
     sse_encode_opt_String(self.libraryId, serializer);
     sse_encode_opt_String(self.seerrId, serializer);
@@ -5244,6 +5309,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.totalCount, serializer);
     sse_encode_opt_String(self.network, serializer);
     sse_encode_opt_box_autoadd_i_64(self.addedAt, serializer);
+    sse_encode_list_String(self.genres, serializer);
+    sse_encode_opt_String(self.certification, serializer);
+    sse_encode_opt_String(self.originalLanguage, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.rating, serializer);
   }
 
   @protected
@@ -5670,6 +5739,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.posterUrl, serializer);
     sse_encode_String(self.remoteId, serializer);
     sse_encode_bool(self.alreadyAdded, serializer);
+    sse_encode_list_String(self.genres, serializer);
+    sse_encode_opt_String(self.certification, serializer);
+    sse_encode_opt_String(self.originalLanguage, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.rating, serializer);
     sse_encode_String(self.payload, serializer);
   }
 

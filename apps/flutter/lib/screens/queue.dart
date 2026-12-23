@@ -336,8 +336,7 @@ class _QueueActivityPage extends ConsumerWidget {
             if (activity.hasValue && events.isEmpty)
               const CenterMessage(
                 'No recent download activity',
-                body:
-                    'Grabs, imports, and failures from your connected media services appear here.',
+                body: 'Grabs, imports, and failures from your connected media services appear here.',
               ),
             for (final event in events)
               Padding(

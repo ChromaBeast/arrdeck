@@ -143,8 +143,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       player.stream.error.listen((_) {
         if (!mounted) return;
         setState(
-          () => error =
-              'The stream stopped. Check the Jellyfin connection or try another quality.',
+          () => error = 'The stream stopped. Check the Jellyfin connection or try another quality.',
         );
         _syncPip();
       }),
@@ -278,8 +277,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Check that this title is still available in Jellyfin and that your connection can play it.',
+          () => error = 'Check that this title is still available in Jellyfin and that your connection can play it.',
         );
       }
     } finally {
@@ -378,9 +376,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       }
     }
     // Keep the viewer's subtitle across stream changes; burned-in ones are part of the video.
-    final s = subtitleTracks(
-      i,
-    ).where((t) => t.index == subtitleIndex).firstOrNull;
+    final s = subtitleTracks(i)
+        .where((t) => t.index == subtitleIndex)
+        .firstOrNull;
     if (s != null && i.burnedSubtitle != s.index) {
       _showSubtitle(i, s);
     } else if (s == null || i.burnedSubtitle == s.index) {

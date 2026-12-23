@@ -116,9 +116,8 @@ ReleaseCategory categoryOf(Release r) {
   final meta = ReleaseMeta.of(r);
   // Without categories in the payload, the label is the category name.
   final names = [
-    for (final n in meta.categoryNames.isEmpty
-        ? [r.quality]
-        : meta.categoryNames)
+    for (final n
+        in meta.categoryNames.isEmpty ? [r.quality] : meta.categoryNames)
       n.toLowerCase().split('/').first,
   ];
   bool has(int family, String name) =>

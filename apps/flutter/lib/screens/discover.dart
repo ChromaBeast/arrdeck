@@ -8,6 +8,7 @@ import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
+import '../ui/season_choice.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'search.dart';
@@ -108,6 +109,12 @@ Future<DiscoverState?> sendForDownload(
   }
   final seerr = _seerrFor(services, t);
   if (seerr == null) return null;
+  String? seasons;
+  if (t.kind == MediaKind.series) {
+    if (!context.mounted) return null;
+    seasons = await askSeasons(context, t.title);
+    if (seasons == null) return null;
+  }
   try {
     await backend.requestMedia(
       DiscoverItem(
@@ -120,6 +127,7 @@ Future<DiscoverState?> sendForDownload(
         posterUrl: t.posterUrl,
         availability: Availability.unknown,
       ),
+      seasons: seasons,
     );
   } catch (e) {
     if (context.mounted) toast(context, errorText(e), error: true);

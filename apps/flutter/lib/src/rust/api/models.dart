@@ -113,6 +113,8 @@ class AddRequest {
   final String rootFolderPath;
   final bool monitored;
   final bool searchNow;
+  final String? monitor;
+  final String? minimumAvailability;
 
   const AddRequest({
     required this.qualityProfileId,
@@ -120,6 +122,8 @@ class AddRequest {
     required this.rootFolderPath,
     required this.monitored,
     required this.searchNow,
+    this.monitor,
+    this.minimumAvailability,
   });
 
   @override
@@ -128,7 +132,9 @@ class AddRequest {
       metadataProfileId.hashCode ^
       rootFolderPath.hashCode ^
       monitored.hashCode ^
-      searchNow.hashCode;
+      searchNow.hashCode ^
+      monitor.hashCode ^
+      minimumAvailability.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -139,7 +145,9 @@ class AddRequest {
           metadataProfileId == other.metadataProfileId &&
           rootFolderPath == other.rootFolderPath &&
           monitored == other.monitored &&
-          searchNow == other.searchNow;
+          searchNow == other.searchNow &&
+          monitor == other.monitor &&
+          minimumAvailability == other.minimumAvailability;
 }
 
 class ArrLink {
@@ -342,6 +350,8 @@ class DiscoverItem {
   final String? overview;
   final String? posterUrl;
   final Availability availability;
+  final double? rating;
+  final String? originalLanguage;
 
   const DiscoverItem({
     required this.serviceId,
@@ -352,6 +362,8 @@ class DiscoverItem {
     this.overview,
     this.posterUrl,
     required this.availability,
+    this.rating,
+    this.originalLanguage,
   });
 
   @override
@@ -363,7 +375,9 @@ class DiscoverItem {
       year.hashCode ^
       overview.hashCode ^
       posterUrl.hashCode ^
-      availability.hashCode;
+      availability.hashCode ^
+      rating.hashCode ^
+      originalLanguage.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -377,7 +391,9 @@ class DiscoverItem {
           year == other.year &&
           overview == other.overview &&
           posterUrl == other.posterUrl &&
-          availability == other.availability;
+          availability == other.availability &&
+          rating == other.rating &&
+          originalLanguage == other.originalLanguage;
 }
 
 class DiscoverResponse {
@@ -434,6 +450,10 @@ class DiscoverTitle {
   final String? posterUrl;
   final String? backdropUrl;
   final double? rating;
+  final List<String> genres;
+  final String? certification;
+  final String? originalLanguage;
+  final String? releaseDate;
   final DiscoverState state;
   final String? libraryId;
   final String? seerrId;
@@ -448,6 +468,10 @@ class DiscoverTitle {
     this.posterUrl,
     this.backdropUrl,
     this.rating,
+    required this.genres,
+    this.certification,
+    this.originalLanguage,
+    this.releaseDate,
     required this.state,
     this.libraryId,
     this.seerrId,
@@ -464,6 +488,10 @@ class DiscoverTitle {
       posterUrl.hashCode ^
       backdropUrl.hashCode ^
       rating.hashCode ^
+      genres.hashCode ^
+      certification.hashCode ^
+      originalLanguage.hashCode ^
+      releaseDate.hashCode ^
       state.hashCode ^
       libraryId.hashCode ^
       seerrId.hashCode;
@@ -482,6 +510,10 @@ class DiscoverTitle {
           posterUrl == other.posterUrl &&
           backdropUrl == other.backdropUrl &&
           rating == other.rating &&
+          genres == other.genres &&
+          certification == other.certification &&
+          originalLanguage == other.originalLanguage &&
+          releaseDate == other.releaseDate &&
           state == other.state &&
           libraryId == other.libraryId &&
           seerrId == other.seerrId;
@@ -820,6 +852,10 @@ class MediaItem {
   final int totalCount;
   final String? network;
   final PlatformInt64? addedAt;
+  final List<String> genres;
+  final String? certification;
+  final String? originalLanguage;
+  final double? rating;
 
   const MediaItem({
     required this.id,
@@ -840,6 +876,10 @@ class MediaItem {
     required this.totalCount,
     this.network,
     this.addedAt,
+    required this.genres,
+    this.certification,
+    this.originalLanguage,
+    this.rating,
   });
 
   @override
@@ -861,7 +901,11 @@ class MediaItem {
       haveCount.hashCode ^
       totalCount.hashCode ^
       network.hashCode ^
-      addedAt.hashCode;
+      addedAt.hashCode ^
+      genres.hashCode ^
+      certification.hashCode ^
+      originalLanguage.hashCode ^
+      rating.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -885,7 +929,11 @@ class MediaItem {
           haveCount == other.haveCount &&
           totalCount == other.totalCount &&
           network == other.network &&
-          addedAt == other.addedAt;
+          addedAt == other.addedAt &&
+          genres == other.genres &&
+          certification == other.certification &&
+          originalLanguage == other.originalLanguage &&
+          rating == other.rating;
 }
 
 enum MediaKind { series, movie, artist }
@@ -1601,6 +1649,10 @@ class SearchResult {
   final String? posterUrl;
   final String remoteId;
   final bool alreadyAdded;
+  final List<String> genres;
+  final String? certification;
+  final String? originalLanguage;
+  final double? rating;
   final String payload;
 
   const SearchResult({
@@ -1612,6 +1664,10 @@ class SearchResult {
     this.posterUrl,
     required this.remoteId,
     required this.alreadyAdded,
+    required this.genres,
+    this.certification,
+    this.originalLanguage,
+    this.rating,
     required this.payload,
   });
 
@@ -1625,6 +1681,10 @@ class SearchResult {
       posterUrl.hashCode ^
       remoteId.hashCode ^
       alreadyAdded.hashCode ^
+      genres.hashCode ^
+      certification.hashCode ^
+      originalLanguage.hashCode ^
+      rating.hashCode ^
       payload.hashCode;
 
   @override
@@ -1640,6 +1700,10 @@ class SearchResult {
           posterUrl == other.posterUrl &&
           remoteId == other.remoteId &&
           alreadyAdded == other.alreadyAdded &&
+          genres == other.genres &&
+          certification == other.certification &&
+          originalLanguage == other.originalLanguage &&
+          rating == other.rating &&
           payload == other.payload;
 }
 

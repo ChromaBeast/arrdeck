@@ -50,6 +50,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   bool _editedView = false;
   LibStatus _availability = LibStatus.all;
   bool _reversed = false;
+  LibTags _tags = const LibTags();
   final _search = TextEditingController();
   String? _selectedId;
 
@@ -141,18 +142,36 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         ? ref.watch(queueProvider).value?.items ?? const <QueueItem>[]
         : const <QueueItem>[];
 
+    final library = lib.value?.items ?? const <MediaItem>[];
+    List<String> values(Iterable<String?> all) =>
+        all.whereType<String>().toSet().toList()..sort();
+    final genres = values(library.expand((i) => i.genres));
+    final certifications = values(library.map((i) => i.certification));
+    final languages = values(library.map((i) => i.originalLanguage));
+    // A choice made under another tab or server may not exist here.
+    final tags = LibTags(
+      genre: genres.contains(_tags.genre) ? _tags.genre : '',
+      certification: certifications.contains(_tags.certification)
+          ? _tags.certification
+          : '',
+      language: languages.contains(_tags.language) ? _tags.language : '',
+    );
+
     final items = [
-      for (final item in lib.value?.items ?? const <MediaItem>[])
+      for (final item in library)
         if ((selected.isEmpty || item.serviceId == selected) &&
             matchesStatus(item, _availability, queue) &&
-            matchesSearch(item, _search.text))
+            matchesSearch(item, _search.text) &&
+            tags.matches(item))
           item,
     ];
     sortLibrary(items, sort, reversed: _reversed);
-    final filtered = _availability != LibStatus.all || selected.isNotEmpty;
+    final filtered =
+        _availability != LibStatus.all || selected.isNotEmpty || !tags.isEmpty;
     final narrowed = filtered || _search.text.trim().isNotEmpty;
     void clearFilters() {
       _search.clear();
+      _tags = const LibTags();
       ref.read(libraryServiceProvider.notifier).set('');
       _setView(availability: LibStatus.all);
     }
@@ -263,9 +282,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         child: Select<LibSort>(
                           label: 'Sort by',
                           value: sort,
-                          items: {
-                            for (final s in LibSort.values) s: s.label,
-                          },
+                          items: {for (final s in LibSort.values) s: s.label},
                           onChanged: (sortBy) => _setView(sortBy: sortBy),
                         ),
                       ),
@@ -292,13 +309,52 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                         child: Select<LibStatus>(
                           label: 'Availability',
                           value: _availability,
-                          items: {
-                            for (final s in LibStatus.values) s: s.label,
-                          },
+                          items: {for (final s in LibStatus.values) s: s.label},
                           onChanged: (availability) =>
                               _setView(availability: availability),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final (label, any, choices, value, apply) in [
+                        (
+                          'Genre',
+                          'Any genre',
+                          genres,
+                          tags.genre,
+                          (String v) => _tags.copyWith(genre: v),
+                        ),
+                        (
+                          'Age rating',
+                          'Any rating',
+                          certifications,
+                          tags.certification,
+                          (String v) => _tags.copyWith(certification: v),
+                        ),
+                        (
+                          'Language',
+                          'Any language',
+                          languages,
+                          tags.language,
+                          (String v) => _tags.copyWith(language: v),
+                        ),
+                      ])
+                        if (choices.isNotEmpty)
+                          SizedBox(
+                            width: wide ? 210 : 150,
+                            child: Select<String>(
+                              label: label,
+                              value: value,
+                              items: {'': any, for (final c in choices) c: c},
+                              onChanged: (v) =>
+                                  setState(() => _tags = apply(v)),
+                            ),
+                          ),
                     ],
                   ),
                   if (instances.length > 1)
@@ -351,8 +407,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                               ? 'movies'
                               : 'shows'} here.',
                     action:
-                        services.any((s) => s.kind == _svc(kind)) &&
-                            !narrowed
+                        services.any((s) => s.kind == _svc(kind)) && !narrowed
                         ? Btn(
                             'Search and add',
                             kind: BtnKind.primary,

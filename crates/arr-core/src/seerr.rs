@@ -203,6 +203,7 @@ impl SeerrClient {
         let v = self.http.json(self.req(Method::GET, &path)).await?;
         Ok(array(&v, "results")
             .iter()
+            .filter(|x| !is_adult(x))
             .filter_map(|x| {
                 let kind = media_kind(&str_of(x, "mediaType")?)?;
                 Some(DiscoverItem {
@@ -214,6 +215,8 @@ impl SeerrClient {
                     overview: str_of(x, "overview"),
                     poster_url: poster_of(x),
                     availability: availability(x.get("mediaInfo").and_then(|m| int(m, "status"))),
+                    rating: num(x, "voteAverage").filter(|r| *r > 0.0),
+                    original_language: language_of(x),
                 })
             })
             .collect())
@@ -259,6 +262,9 @@ impl SeerrClient {
     fn discover_title(&self, x: &Value) -> Option<DiscoverTitle> {
         // Trending also lists people; only movies and shows can be added.
         let kind = media_kind(&str_of(x, "mediaType")?)?;
+        if is_adult(x) {
+            return None;
+        }
         let info = x.get("mediaInfo");
         Some(DiscoverTitle {
             kind,
@@ -270,6 +276,13 @@ impl SeerrClient {
             poster_url: poster_of(x),
             backdrop_url: str_of(x, "backdropPath").map(|p| format!("{TMDB_BACKDROP}{p}")),
             rating: num(x, "voteAverage").filter(|r| *r > 0.0),
+            genres: array(x, "genreIds")
+                .iter()
+                .filter_map(|g| genre_name(g.as_i64()?).map(str::to_owned))
+                .collect(),
+            certification: None,
+            original_language: language_of(x),
+            release_date: str_of(x, "releaseDate").or_else(|| str_of(x, "firstAirDate")),
             state: match availability(info.and_then(|m| int(m, "status"))) {
                 Availability::Pending | Availability::Processing => DiscoverState::Requested,
                 Availability::Partial | Availability::Available => DiscoverState::Available,
@@ -280,6 +293,17 @@ impl SeerrClient {
         })
     }
 
+    /// The first or latest regular season (specials don't count).
+    async fn season_number(&self, tmdb_id: i64, latest: bool) -> Result<i64, ArrError> {
+        let v = self.details(MediaKind::Series, tmdb_id).await?;
+        let numbers = array(&v, "seasons")
+            .iter()
+            .filter_map(|s| int(s, "seasonNumber"))
+            .filter(|n| *n > 0);
+        let found = if latest { numbers.max() } else { numbers.min() };
+        found.ok_or_else(|| ArrError::config("Jellyseerr lists no seasons for this show"))
+    }
+
     /// The TVDB id of a show, which Sonarr needs to add it.
     pub async fn tvdb_id(&self, tmdb_id: i64) -> Result<Option<i64>, ArrError> {
         let v = self.details(MediaKind::Series, tmdb_id).await?;
@@ -288,11 +312,25 @@ impl SeerrClient {
             .filter(|id| *id > 0))
     }
 
-    /// Requests a movie, or every season of a show.
-    pub async fn request_media(&self, kind: MediaKind, tmdb_id: i64) -> Result<(), ArrError> {
+    /// Requests a movie or a show. For a show, `seasons` is "first" or "latest";
+    /// anything else asks for every season.
+    pub async fn request_media(
+        &self,
+        kind: MediaKind,
+        tmdb_id: i64,
+        seasons: Option<&str>,
+    ) -> Result<(), ArrError> {
         let body = match kind {
             MediaKind::Movie => json!({ "mediaType": "movie", "mediaId": tmdb_id }),
-            MediaKind::Series => json!({ "mediaType": "tv", "mediaId": tmdb_id, "seasons": "all" }),
+            MediaKind::Series => {
+                let seasons = match seasons {
+                    Some(which @ ("first" | "latest")) => {
+                        json!([self.season_number(tmdb_id, which == "latest").await?])
+                    }
+                    _ => json!("all"),
+                };
+                json!({ "mediaType": "tv", "mediaId": tmdb_id, "seasons": seasons })
+            }
             MediaKind::Artist => {
                 return Err(ArrError::unsupported("Jellyseerr can't request music"));
             }
@@ -302,6 +340,74 @@ impl SeerrClient {
             .await
             .map(|_| ())
     }
+}
+
+/// TMDB marks pornographic titles; they're never offered.
+fn is_adult(x: &Value) -> bool {
+    boolean(x, "adult").unwrap_or(false)
+}
+
+/// TMDB's genre ids, shared by every TMDB-backed listing.
+fn genre_name(id: i64) -> Option<&'static str> {
+    Some(match id {
+        28 => "Action",
+        12 => "Adventure",
+        16 => "Animation",
+        35 => "Comedy",
+        80 => "Crime",
+        99 => "Documentary",
+        18 => "Drama",
+        10751 => "Family",
+        14 => "Fantasy",
+        36 => "History",
+        27 => "Horror",
+        10402 => "Music",
+        9648 => "Mystery",
+        10749 => "Romance",
+        878 => "Science Fiction",
+        53 => "Thriller",
+        10752 => "War",
+        37 => "Western",
+        10759 => "Action & Adventure",
+        10762 => "Kids",
+        10763 => "News",
+        10764 => "Reality",
+        10765 => "Sci-Fi & Fantasy",
+        10766 => "Soap",
+        10767 => "Talk",
+        10768 => "War & Politics",
+        _ => return None,
+    })
+}
+
+/// The English name of TMDB's two-letter language code, or the code if it's a rare one.
+fn language_of(x: &Value) -> Option<String> {
+    let code = str_of(x, "originalLanguage")?;
+    let name = match code.as_str() {
+        "en" => "English",
+        "es" => "Spanish",
+        "fr" => "French",
+        "de" => "German",
+        "it" => "Italian",
+        "pt" => "Portuguese",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        "zh" | "cn" => "Chinese",
+        "hi" => "Hindi",
+        "ta" => "Tamil",
+        "te" => "Telugu",
+        "ru" => "Russian",
+        "sv" => "Swedish",
+        "da" => "Danish",
+        "no" => "Norwegian",
+        "nl" => "Dutch",
+        "pl" => "Polish",
+        "tr" => "Turkish",
+        "ar" => "Arabic",
+        "th" => "Thai",
+        _ => return Some(code),
+    };
+    Some(name.to_owned())
 }
 
 fn media_kind(t: &str) -> Option<MediaKind> {

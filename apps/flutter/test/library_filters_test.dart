@@ -23,6 +23,8 @@ MediaItem item(
   completion: total == 0 ? 0 : have / total,
   haveCount: have,
   totalCount: total,
+  genres: const ['Drama'],
+  certification: 'PG',
 );
 
 void main() {
@@ -35,6 +37,13 @@ void main() {
     expect(m(item('a', monitored: false), LibStatus.unmonitored), isTrue);
     expect(m(item('a', status: 'announced'), LibStatus.missing), isFalse);
     expect(m(item('a', status: 'inCinemas'), LibStatus.unreleased), isTrue);
+  });
+
+  test('narrows by genre, rating and language', () {
+    final i = item('a');
+    expect(const LibTags(genre: 'Drama').matches(i), isTrue);
+    expect(const LibTags(certification: 'R').matches(i), isFalse);
+    expect(const LibTags(language: 'French').matches(i), isFalse);
   });
 
   test('searches titles', () {

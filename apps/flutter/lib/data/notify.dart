@@ -141,9 +141,8 @@ Future<int> checkActivity(
     await prefs.setInt(_sinceKey, now.millisecondsSinceEpoch ~/ 1000);
     return 0;
   }
-  final from = DateTime.fromMillisecondsSinceEpoch(
-    since * 1000,
-  ).subtract(_overlap);
+  final from = DateTime.fromMillisecondsSinceEpoch(since * 1000)
+      .subtract(_overlap);
   final res = await backend.activity(from);
   final seen = (prefs.getStringList(_seenKey) ?? const []).toSet();
   final fresh = res.events

@@ -215,8 +215,8 @@ Future<List<DiscoverItem>> discover({
 }) =>
     RustLib.instance.api.crateApiArrDiscover(serviceId: serviceId, term: term);
 
-Future<void> requestMedia({required DiscoverItem item}) =>
-    RustLib.instance.api.crateApiArrRequestMedia(item: item);
+Future<void> requestMedia({required DiscoverItem item, String? seasons}) =>
+    RustLib.instance.api.crateApiArrRequestMedia(item: item, seasons: seasons);
 
 /// Themed rows of titles to browse, each marked with where it already is.
 Future<DiscoverResponse> discoverHome() =>

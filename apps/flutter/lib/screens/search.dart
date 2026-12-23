@@ -318,8 +318,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             if (noServices)
               CenterMessage(
                 'No services to add to',
-                body:
-                    'Connect Sonarr, Radarr or Lidarr to search for shows, movies and music.',
+                body: 'Connect Sonarr, Radarr or Lidarr to search for shows, movies and music.',
                 action: Btn(
                   'Add a service',
                   kind: BtnKind.primary,
@@ -419,6 +418,8 @@ class _AddSheetState extends ConsumerState<AddSheet> {
   int? quality, metadata;
   String? folder;
   bool monitored = true, searchNow = true, busy = false;
+  String monitor = 'all';
+  String minimumAvailability = 'released';
 
   @override
   void initState() {
@@ -515,6 +516,10 @@ class _AddSheetState extends ConsumerState<AddSheet> {
         rootFolderPath: folder!,
         monitored: monitored,
         searchNow: searchNow,
+        monitor: widget.result.kind == MediaKind.series ? monitor : null,
+        minimumAvailability: widget.result.kind == MediaKind.movie
+            ? minimumAvailability
+            : null,
       );
       final m = await ref.read(backendProvider).add(widget.result, request);
       if (!demo) unawaited(_remember(request));
@@ -617,26 +622,54 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                 onChanged: (v) => setState(() => folder = v),
               ),
               const SizedBox(height: 16),
-              Select<bool>(
-                label: 'Monitor',
-                value: monitored,
-                items: {
-                  true: r.kind == MediaKind.series
-                      ? 'All episodes'
-                      : r.kind == MediaKind.artist
-                      ? 'All albums'
-                      : 'Movie',
-                  false: 'Nothing',
-                },
-                onChanged: (v) => setState(() => monitored = v),
-              ),
+              if (r.kind == MediaKind.series)
+                Select<String>(
+                  label: 'Monitor',
+                  value: monitored ? monitor : 'none',
+                  items: const {
+                    'all': 'All episodes',
+                    'missing': 'Missing episodes',
+                    'future': 'Future episodes',
+                    'latestSeason': 'Latest season',
+                    'firstSeason': 'First season',
+                    'pilot': 'Pilot only',
+                    'none': 'Nothing',
+                  },
+                  onChanged: (v) => setState(() {
+                    monitored = v != 'none';
+                    if (monitored) monitor = v;
+                  }),
+                )
+              else
+                Select<bool>(
+                  label: 'Monitor',
+                  value: monitored,
+                  items: {
+                    true: r.kind == MediaKind.artist ? 'All albums' : 'Movie',
+                    false: 'Nothing',
+                  },
+                  onChanged: (v) => setState(() => monitored = v),
+                ),
+              if (r.kind == MediaKind.movie) ...[
+                const SizedBox(height: 16),
+                Select<String>(
+                  label: 'Minimum availability',
+                  value: minimumAvailability,
+                  items: const {
+                    'released': 'Released',
+                    'inCinemas': 'In cinemas',
+                    'announced': 'Announced',
+                  },
+                  onChanged: (v) => setState(() => minimumAvailability = v),
+                ),
+              ],
               const SizedBox(height: 16),
               Panel(
                 child: ToggleRow(
                   title: 'Search now',
                   subtitle:
                       'Look for ${r.kind == MediaKind.series
-                          ? 'all episodes'
+                          ? 'the monitored episodes'
                           : r.kind == MediaKind.artist
                           ? 'all albums'
                           : 'the movie'} right after adding',

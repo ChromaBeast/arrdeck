@@ -179,16 +179,16 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
               )
             else
               RowList(
-              children: [
-                for (var i = 0; i < shown.length; i++)
-                  ReleaseRow(
-                    r: shown[i],
-                    primary: i == firstGood,
-                    busy: grabbing.contains(shown[i].guid),
-                    onGrab: () => _grab(shown[i]),
-                  ),
-              ],
-            ),
+                children: [
+                  for (var i = 0; i < shown.length; i++)
+                    ReleaseRow(
+                      r: shown[i],
+                      primary: i == firstGood,
+                      busy: grabbing.contains(shown[i].guid),
+                      onGrab: () => _grab(shown[i]),
+                    ),
+                ],
+              ),
           ],
         ],
       ),
@@ -251,8 +251,7 @@ class ReleaseRow extends StatelessWidget {
                 ),
                 Text(bits, style: T.meta),
                 if (details.isNotEmpty) Text(details, style: T.meta),
-                for (final why in r.rejections)
-                  StatusText(why, C.warning),
+                for (final why in r.rejections) StatusText(why, C.warning),
               ],
             ),
           ),

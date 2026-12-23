@@ -63,8 +63,7 @@ class DemoBackend implements Backend {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (c.id == 'sab' || (c.apiKey ?? '').contains('bad')) {
       throw const ApiError(
-        message:
-            'SABnzbd rejected the credentials. Check the API key or username and password.',
+        message: 'SABnzbd rejected the credentials. Check the API key or username and password.',
       );
     }
     return ServiceInfo(
@@ -192,8 +191,7 @@ class DemoBackend implements Backend {
       QueueStatus.failed,
       1,
       (1.9 * _gb).toInt(),
-      msg:
-          'Import failed: no video file in the download. Remove it and pick another release.',
+      msg: 'Import failed: no video file in the download. Remove it and pick another release.',
       media: 'copper',
     ),
     _q(
@@ -457,6 +455,13 @@ class DemoBackend implements Backend {
     haveCount: have,
     totalCount: total,
     network: 'Northline',
+    genres: k == MediaKind.artist ? const ['Ambient'] : const ['Drama'],
+    certification: switch (k) {
+      MediaKind.series => 'TV-14',
+      MediaKind.movie => 'PG-13',
+      MediaKind.artist => null,
+    },
+    originalLanguage: 'English',
   );
 
   late final _tv = [
@@ -468,8 +473,7 @@ class DemoBackend implements Backend {
       6,
       10,
       year: 2025,
-      overview:
-          'A harbour pilot keeps the lights burning while the town she grew up in slowly leaves for the city.',
+      overview: 'A harbour pilot keeps the lights burning while the town she grew up in slowly leaves for the city.',
     ),
     _m('paper', MediaKind.series, 'Paper Moons', 0, 12, year: 2026),
     _m(
@@ -567,9 +571,9 @@ class DemoBackend implements Backend {
         ('The Lanternmen', 2014, 'Rock'),
       ],
     };
-    final have = (await library(
-      kind,
-    )).items.map((i) => i.title.toLowerCase()).toSet();
+    final have = (await library(kind)).items
+        .map((i) => i.title.toLowerCase())
+        .toSet();
     final t = term.toLowerCase();
     return [
       for (final (title, year, note) in all)
@@ -582,6 +586,7 @@ class DemoBackend implements Backend {
             overview: note,
             remoteId: title.hashCode.toString(),
             alreadyAdded: have.contains(title.toLowerCase()),
+            genres: const [],
             payload: '{}',
           ),
     ];
@@ -1441,7 +1446,7 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<void> requestMedia(DiscoverItem item) async {
+  Future<void> requestMedia(DiscoverItem item, {String? seasons}) async {
     _discoverRequested.add(item.tmdbId);
     _requests.insert(
       0,
@@ -1681,6 +1686,7 @@ class DemoBackend implements Backend {
       year: year,
       overview: overview,
       rating: rating > 0 ? rating : null,
+      genres: const [],
       state: state,
       libraryId: libraryId,
       seerrId: 'seerr',
@@ -1713,6 +1719,7 @@ class DemoBackend implements Backend {
     posterUrl: title.posterUrl,
     remoteId: '${title.tmdbId}',
     alreadyAdded: title.libraryId != null,
+    genres: title.genres,
     payload: 'discover:${title.tmdbId}',
   );
 

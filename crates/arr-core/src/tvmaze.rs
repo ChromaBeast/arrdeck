@@ -128,6 +128,10 @@ fn show_title(show: &Value) -> Option<DiscoverTitle> {
             .get("rating")
             .and_then(|r| num(r, "average"))
             .filter(|r| *r > 0.0),
+        genres: strings(show, "genres"),
+        certification: None,
+        original_language: str_of(show, "language"),
+        release_date: str_of(show, "premiered"),
         state: DiscoverState::Missing,
         library_id: None,
         seerr_id: None,

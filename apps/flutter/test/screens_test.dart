@@ -173,9 +173,9 @@ void main() {
 
   testWidgets('queue filters between all, active and problems', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(1);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
     await settle(tester);
     expect(find.text('8 downloads, 18.4 MB/s'), findsOneWidget);
     expect(find.text('Nightjar'), findsOneWidget);
@@ -199,9 +199,9 @@ void main() {
 
   testWidgets('tapping a phone queue row opens its actions', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(1);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
     await settle(tester);
     await tester.tap(find.text('Copper Sun'));
     await settle(tester);
@@ -220,9 +220,9 @@ void main() {
 
   testWidgets('pause and resume from the sheet', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(1);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
     await settle(tester);
     await tester.tap(find.text('The Long Static'));
     await settle(tester);
@@ -242,9 +242,9 @@ void main() {
 
   testWidgets('removing asks first and names what is lost', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(1);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
     await settle(tester);
     await scrollTo(tester, find.text('Nightjar'));
     await tester.tap(find.text('Nightjar'));
@@ -283,9 +283,9 @@ void main() {
 
   testWidgets('desktop queue is a table', (tester) async {
     await pumpApp(tester, desktop);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(1);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(1);
     await settle(tester);
     for (final h in ['Name', 'Progress', 'Size', 'Speed', 'Time left']) {
       expect(find.text(h), findsOneWidget);
@@ -298,9 +298,9 @@ void main() {
 
   testWidgets('calendar groups entries by day', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(3);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(3);
     await settle(tester);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Harbor Lights'), findsWidgets);
@@ -310,9 +310,9 @@ void main() {
 
   testWidgets('library shows a poster grid with progress', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(2);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(2);
     await settle(tester);
     expect(find.text('Copper Sun'), findsOneWidget);
     expect(find.text('24 of 30'), findsOneWidget);
@@ -543,9 +543,9 @@ void main() {
 
   testWidgets('the + button opens search with a type switch', (tester) async {
     await pumpApp(tester, phone);
-    ProviderScope.containerOf(
-      appContext(tester),
-    ).read(tabProvider.notifier).set(2);
+    ProviderScope.containerOf(appContext(tester))
+        .read(tabProvider.notifier)
+        .set(2);
     await settle(tester);
     await tester.tap(find.byKey(const Key('add-title')));
     await settle(tester);
@@ -735,6 +735,9 @@ void main() {
       await openPoster(tester, 'Lowlight');
       expect(find.text('Sends a request to Jellyseerr.'), findsOneWidget);
       await tester.tap(find.text('Request'));
+      await settle(tester);
+      // A show asks which seasons first.
+      await tester.tap(find.text('All seasons'));
       await settle(tester);
       expect(find.text('Requested Lowlight'), findsOneWidget);
       expect(find.text('Requested'), findsWidgets);

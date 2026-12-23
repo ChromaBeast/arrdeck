@@ -139,8 +139,12 @@ impl ArrDeckClient {
         self.deck.discover(&service_id, &term).await
     }
 
-    pub async fn request_media(&self, item: DiscoverItem) -> Result<(), ArrError> {
-        self.deck.request_media(&item).await
+    pub async fn request_media(
+        &self,
+        item: DiscoverItem,
+        seasons: Option<String>,
+    ) -> Result<(), ArrError> {
+        self.deck.request_media(&item, seasons.as_deref()).await
     }
 
     pub async fn discover_home(&self) -> DiscoverResponse {

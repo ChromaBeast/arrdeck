@@ -114,7 +114,10 @@ impl JellyfinClient {
             .ok()
             .and_then(|v| str_of(&v, "Id"));
         let ctx = match me {
-            Some(id) => UserCtx { id, own_token: true },
+            Some(id) => UserCtx {
+                id,
+                own_token: true,
+            },
             None => {
                 let v = self.http.json(self.req(Method::GET, "/Users")).await?;
                 let id = pick_user(array_of(&v), self.user_name.as_deref()).ok_or_else(|| {
@@ -217,7 +220,9 @@ impl JellyfinClient {
                 )
             }),
             item_id: str_of(item, "Id"),
-            audio_index: play.and_then(|p| int(p, "AudioStreamIndex")).map(|i| i as i32),
+            audio_index: play
+                .and_then(|p| int(p, "AudioStreamIndex"))
+                .map(|i| i as i32),
             subtitle_index: play
                 .and_then(|p| int(p, "SubtitleStreamIndex"))
                 .map(|i| i as i32),
@@ -473,15 +478,19 @@ impl JellyfinClient {
         let source = opts
             .media_source_id
             .as_deref()
-            .and_then(|m| sources.iter().find(|s| str_of(s, "Id").as_deref() == Some(m)))
+            .and_then(|m| {
+                sources
+                    .iter()
+                    .find(|s| str_of(s, "Id").as_deref() == Some(m))
+            })
             .or_else(|| sources.first())
             .cloned()
             .unwrap_or(Value::Null);
         let msid = str_of(&source, "Id");
         let play_session_id = str_of(info, "PlaySessionId");
 
-        let direct = boolean(&source, "SupportsDirectPlay").unwrap_or(true)
-            && opts.burn_subtitle.is_none();
+        let direct =
+            boolean(&source, "SupportsDirectPlay").unwrap_or(true) && opts.burn_subtitle.is_none();
         let transcode_url = str_of(&source, "TranscodingUrl");
         let (play_method, stream_url) = match (&transcode_url, direct) {
             (Some(url), false) => {
@@ -830,7 +839,11 @@ impl JellyfinClient {
         let user = self.user().await.ok();
         let mut rb = self
             .req(Method::GET, &format!("/Shows/{series_id}/Episodes"))
-            .query(&[("startItemId", item_id), ("limit", "2"), ("fields", ROW_FIELDS)]);
+            .query(&[
+                ("startItemId", item_id),
+                ("limit", "2"),
+                ("fields", ROW_FIELDS),
+            ]);
         if let Some(u) = &user {
             rb = rb.query(&[("userId", u.id.as_str())]);
         }
@@ -849,7 +862,8 @@ impl JellyfinClient {
     }
 
     pub async fn set_favorite(&self, item_id: &str, favorite: bool) -> Result<(), ArrError> {
-        self.user_toggle("UserFavoriteItems", item_id, favorite).await
+        self.user_toggle("UserFavoriteItems", item_id, favorite)
+            .await
     }
 
     async fn user_toggle(&self, what: &str, item_id: &str, on: bool) -> Result<(), ArrError> {
@@ -887,9 +901,12 @@ impl JellyfinClient {
             RemoteCommand::Stop => self.req(Method::POST, &playing("Stop")),
             RemoteCommand::Next => self.req(Method::POST, &playing("NextTrack")),
             RemoteCommand::Previous => self.req(Method::POST, &playing("PreviousTrack")),
-            RemoteCommand::Seek { position_secs } => self
-                .req(Method::POST, &playing("Seek"))
-                .query(&[("seekPositionTicks", (position_secs * TICKS_PER_SECOND).to_string())]),
+            RemoteCommand::Seek { position_secs } => {
+                self.req(Method::POST, &playing("Seek")).query(&[(
+                    "seekPositionTicks",
+                    (position_secs * TICKS_PER_SECOND).to_string(),
+                )])
+            }
             RemoteCommand::ToggleMute => self.req(
                 Method::POST,
                 &format!("/Sessions/{session_id}/Command/ToggleMute"),
@@ -900,9 +917,10 @@ impl JellyfinClient {
             RemoteCommand::SetAudio { index } => {
                 general("SetAudioStreamIndex", json!({"Index": index.to_string()}))
             }
-            RemoteCommand::SetSubtitle { index } => {
-                general("SetSubtitleStreamIndex", json!({"Index": index.to_string()}))
-            }
+            RemoteCommand::SetSubtitle { index } => general(
+                "SetSubtitleStreamIndex",
+                json!({"Index": index.to_string()}),
+            ),
         };
         self.http.send(rb).await.map(|_| ())
     }
@@ -916,10 +934,12 @@ const MAX_BITRATE: u64 = 400_000_000;
 /// image subtitles, so asking for one in a transcode makes the server burn it in.
 fn device_profile(max_bitrate: Option<u64>) -> Value {
     let max = max_bitrate.unwrap_or(MAX_BITRATE);
-    let subtitles: Vec<Value> = ["srt", "subrip", "ass", "ssa", "vtt", "webvtt", "sub", "smi", "ttml"]
-        .iter()
-        .map(|f| json!({"Format": f, "Method": "External"}))
-        .collect();
+    let subtitles: Vec<Value> = [
+        "srt", "subrip", "ass", "ssa", "vtt", "webvtt", "sub", "smi", "ttml",
+    ]
+    .iter()
+    .map(|f| json!({"Format": f, "Method": "External"}))
+    .collect();
     json!({
         "Name": "ArrDeck",
         "MaxStreamingBitrate": max,
@@ -946,7 +966,17 @@ fn device_profile(max_bitrate: Option<u64>) -> Value {
 fn is_text_codec(c: &str) -> bool {
     matches!(
         c,
-        "srt" | "subrip" | "ass" | "ssa" | "vtt" | "webvtt" | "mov_text" | "smi" | "sami" | "ttml" | "text"
+        "srt"
+            | "subrip"
+            | "ass"
+            | "ssa"
+            | "vtt"
+            | "webvtt"
+            | "mov_text"
+            | "smi"
+            | "sami"
+            | "ttml"
+            | "text"
     )
 }
 
@@ -970,7 +1000,11 @@ fn video_label(v: &Value) -> String {
         _ => None,
     };
     let codec = str_of(v, "Codec").map(|c| c.to_ascii_uppercase());
-    [res, codec].into_iter().flatten().collect::<Vec<_>>().join(" ")
+    [res, codec]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The configured user by name, else the first administrator, else the first user.
@@ -1055,7 +1089,11 @@ mod tests {
         );
         // Over HLS the embedded text subtitle needs a URL too; the image one still can't have one.
         let hls = c.tracks("i", "m", array_of(&streams), true);
-        assert!(hls[3].url.as_deref().unwrap().ends_with("/4/0/Stream.srt?api_key=tok"));
+        assert!(hls[3]
+            .url
+            .as_deref()
+            .unwrap()
+            .ends_with("/4/0/Stream.srt?api_key=tok"));
         assert!(hls[2].url.is_none());
     }
 
@@ -1067,7 +1105,10 @@ mod tests {
             "640": {"Width": 640, "Height": 360, "TileWidth": 5, "TileHeight": 5, "ThumbnailCount": 250, "Interval": 10000}
         }}});
         let t = c.trickplay("i", &item, Some("m1")).unwrap();
-        assert_eq!((t.width, t.height, t.tile_width, t.interval_ms), (320, 180, 10, 10_000));
+        assert_eq!(
+            (t.width, t.height, t.tile_width, t.interval_ms),
+            (320, 180, 10, 10_000)
+        );
         assert_eq!(
             t.url_template,
             "http://jf:8096/Videos/i/Trickplay/320/{index}.jpg?api_key=tok&MediaSourceId=m1"
@@ -1081,7 +1122,13 @@ mod tests {
         assert_eq!(video_label(&v), "1080p HEVC");
         assert_eq!(video_label(&serde_json::json!({"Height": 480})), "480p");
         let c = client();
-        assert_eq!(c.with_key("http://x/a.m3u8?ApiKey=z"), "http://x/a.m3u8?ApiKey=z");
-        assert_eq!(c.with_key("http://x/a.m3u8?b=1"), "http://x/a.m3u8?b=1&api_key=tok");
+        assert_eq!(
+            c.with_key("http://x/a.m3u8?ApiKey=z"),
+            "http://x/a.m3u8?ApiKey=z"
+        );
+        assert_eq!(
+            c.with_key("http://x/a.m3u8?b=1"),
+            "http://x/a.m3u8?b=1&api_key=tok"
+        );
     }
 }

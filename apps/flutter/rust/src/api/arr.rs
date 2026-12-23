@@ -221,8 +221,8 @@ pub async fn discover(service_id: String, term: String) -> Result<Vec<DiscoverIt
     Ok(run(async move { DECK.discover(&service_id, &term).await }).await?)
 }
 
-pub async fn request_media(item: DiscoverItem) -> Result<(), ApiError> {
-    Ok(run(async move { DECK.request_media(&item).await }).await?)
+pub async fn request_media(item: DiscoverItem, seasons: Option<String>) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.request_media(&item, seasons.as_deref()).await }).await?)
 }
 
 // -- Discover ---------------------------------------------------------------

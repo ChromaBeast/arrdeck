@@ -1154,11 +1154,13 @@ fn wire__crate__api__arr__request_media_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_item = <crate::api::models::DiscoverItem>::sse_decode(&mut deserializer);
+            let api_seasons = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, crate::api::arr::ApiError>(
                     (move || async move {
-                        let output_ok = crate::api::arr::request_media(api_item).await?;
+                        let output_ok =
+                            crate::api::arr::request_media(api_item, api_seasons).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -1609,6 +1611,8 @@ const _: fn() = || {
         let _: String = AddRequest.root_folder_path;
         let _: bool = AddRequest.monitored;
         let _: bool = AddRequest.search_now;
+        let _: Option<String> = AddRequest.monitor;
+        let _: Option<String> = AddRequest.minimum_availability;
     }
     {
         let ArrLink = None::<crate::api::models::ArrLink>.unwrap();
@@ -1666,6 +1670,8 @@ const _: fn() = || {
         let _: Option<String> = DiscoverItem.overview;
         let _: Option<String> = DiscoverItem.poster_url;
         let _: crate::api::models::Availability = DiscoverItem.availability;
+        let _: Option<f64> = DiscoverItem.rating;
+        let _: Option<String> = DiscoverItem.original_language;
     }
     {
         let DiscoverResponse = None::<crate::api::models::DiscoverResponse>.unwrap();
@@ -1689,6 +1695,10 @@ const _: fn() = || {
         let _: Option<String> = DiscoverTitle.poster_url;
         let _: Option<String> = DiscoverTitle.backdrop_url;
         let _: Option<f64> = DiscoverTitle.rating;
+        let _: Vec<String> = DiscoverTitle.genres;
+        let _: Option<String> = DiscoverTitle.certification;
+        let _: Option<String> = DiscoverTitle.original_language;
+        let _: Option<String> = DiscoverTitle.release_date;
         let _: crate::api::models::DiscoverState = DiscoverTitle.state;
         let _: Option<String> = DiscoverTitle.library_id;
         let _: Option<String> = DiscoverTitle.seerr_id;
@@ -1791,6 +1801,10 @@ const _: fn() = || {
         let _: u32 = MediaItem.total_count;
         let _: Option<String> = MediaItem.network;
         let _: Option<i64> = MediaItem.added_at;
+        let _: Vec<String> = MediaItem.genres;
+        let _: Option<String> = MediaItem.certification;
+        let _: Option<String> = MediaItem.original_language;
+        let _: Option<f64> = MediaItem.rating;
     }
     {
         let MediaRequest = None::<crate::api::models::MediaRequest>.unwrap();
@@ -1983,6 +1997,10 @@ const _: fn() = || {
         let _: Option<String> = SearchResult.poster_url;
         let _: String = SearchResult.remote_id;
         let _: bool = SearchResult.already_added;
+        let _: Vec<String> = SearchResult.genres;
+        let _: Option<String> = SearchResult.certification;
+        let _: Option<String> = SearchResult.original_language;
+        let _: Option<f64> = SearchResult.rating;
         let _: String = SearchResult.payload;
     }
     {
@@ -2103,12 +2121,16 @@ impl SseDecode for crate::api::models::AddRequest {
         let mut var_rootFolderPath = <String>::sse_decode(deserializer);
         let mut var_monitored = <bool>::sse_decode(deserializer);
         let mut var_searchNow = <bool>::sse_decode(deserializer);
+        let mut var_monitor = <Option<String>>::sse_decode(deserializer);
+        let mut var_minimumAvailability = <Option<String>>::sse_decode(deserializer);
         return crate::api::models::AddRequest {
             quality_profile_id: var_qualityProfileId,
             metadata_profile_id: var_metadataProfileId,
             root_folder_path: var_rootFolderPath,
             monitored: var_monitored,
             search_now: var_searchNow,
+            monitor: var_monitor,
+            minimum_availability: var_minimumAvailability,
         };
     }
 }
@@ -2260,6 +2282,8 @@ impl SseDecode for crate::api::models::DiscoverItem {
         let mut var_overview = <Option<String>>::sse_decode(deserializer);
         let mut var_posterUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_availability = <crate::api::models::Availability>::sse_decode(deserializer);
+        let mut var_rating = <Option<f64>>::sse_decode(deserializer);
+        let mut var_originalLanguage = <Option<String>>::sse_decode(deserializer);
         return crate::api::models::DiscoverItem {
             service_id: var_serviceId,
             kind: var_kind,
@@ -2269,6 +2293,8 @@ impl SseDecode for crate::api::models::DiscoverItem {
             overview: var_overview,
             poster_url: var_posterUrl,
             availability: var_availability,
+            rating: var_rating,
+            original_language: var_originalLanguage,
         };
     }
 }
@@ -2326,6 +2352,10 @@ impl SseDecode for crate::api::models::DiscoverTitle {
         let mut var_posterUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_backdropUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_rating = <Option<f64>>::sse_decode(deserializer);
+        let mut var_genres = <Vec<String>>::sse_decode(deserializer);
+        let mut var_certification = <Option<String>>::sse_decode(deserializer);
+        let mut var_originalLanguage = <Option<String>>::sse_decode(deserializer);
+        let mut var_releaseDate = <Option<String>>::sse_decode(deserializer);
         let mut var_state = <crate::api::models::DiscoverState>::sse_decode(deserializer);
         let mut var_libraryId = <Option<String>>::sse_decode(deserializer);
         let mut var_seerrId = <Option<String>>::sse_decode(deserializer);
@@ -2339,6 +2369,10 @@ impl SseDecode for crate::api::models::DiscoverTitle {
             poster_url: var_posterUrl,
             backdrop_url: var_backdropUrl,
             rating: var_rating,
+            genres: var_genres,
+            certification: var_certification,
+            original_language: var_originalLanguage,
+            release_date: var_releaseDate,
             state: var_state,
             library_id: var_libraryId,
             seerr_id: var_seerrId,
@@ -2871,6 +2905,10 @@ impl SseDecode for crate::api::models::MediaItem {
         let mut var_totalCount = <u32>::sse_decode(deserializer);
         let mut var_network = <Option<String>>::sse_decode(deserializer);
         let mut var_addedAt = <Option<i64>>::sse_decode(deserializer);
+        let mut var_genres = <Vec<String>>::sse_decode(deserializer);
+        let mut var_certification = <Option<String>>::sse_decode(deserializer);
+        let mut var_originalLanguage = <Option<String>>::sse_decode(deserializer);
+        let mut var_rating = <Option<f64>>::sse_decode(deserializer);
         return crate::api::models::MediaItem {
             id: var_id,
             service_id: var_serviceId,
@@ -2890,6 +2928,10 @@ impl SseDecode for crate::api::models::MediaItem {
             total_count: var_totalCount,
             network: var_network,
             added_at: var_addedAt,
+            genres: var_genres,
+            certification: var_certification,
+            original_language: var_originalLanguage,
+            rating: var_rating,
         };
     }
 }
@@ -3524,6 +3566,10 @@ impl SseDecode for crate::api::models::SearchResult {
         let mut var_posterUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_remoteId = <String>::sse_decode(deserializer);
         let mut var_alreadyAdded = <bool>::sse_decode(deserializer);
+        let mut var_genres = <Vec<String>>::sse_decode(deserializer);
+        let mut var_certification = <Option<String>>::sse_decode(deserializer);
+        let mut var_originalLanguage = <Option<String>>::sse_decode(deserializer);
+        let mut var_rating = <Option<f64>>::sse_decode(deserializer);
         let mut var_payload = <String>::sse_decode(deserializer);
         return crate::api::models::SearchResult {
             service_id: var_serviceId,
@@ -3534,6 +3580,10 @@ impl SseDecode for crate::api::models::SearchResult {
             poster_url: var_posterUrl,
             remote_id: var_remoteId,
             already_added: var_alreadyAdded,
+            genres: var_genres,
+            certification: var_certification,
+            original_language: var_originalLanguage,
+            rating: var_rating,
             payload: var_payload,
         };
     }
@@ -3867,6 +3917,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::AddRequest
             self.0.root_folder_path.into_into_dart().into_dart(),
             self.0.monitored.into_into_dart().into_dart(),
             self.0.search_now.into_into_dart().into_dart(),
+            self.0.monitor.into_into_dart().into_dart(),
+            self.0.minimum_availability.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4072,6 +4124,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::DiscoverIt
             self.0.overview.into_into_dart().into_dart(),
             self.0.poster_url.into_into_dart().into_dart(),
             self.0.availability.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
+            self.0.original_language.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4167,6 +4221,10 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::DiscoverTi
             self.0.poster_url.into_into_dart().into_dart(),
             self.0.backdrop_url.into_into_dart().into_dart(),
             self.0.rating.into_into_dart().into_dart(),
+            self.0.genres.into_into_dart().into_dart(),
+            self.0.certification.into_into_dart().into_dart(),
+            self.0.original_language.into_into_dart().into_dart(),
+            self.0.release_date.into_into_dart().into_dart(),
             self.0.state.into_into_dart().into_dart(),
             self.0.library_id.into_into_dart().into_dart(),
             self.0.seerr_id.into_into_dart().into_dart(),
@@ -4413,6 +4471,10 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::MediaItem>
             self.0.total_count.into_into_dart().into_dart(),
             self.0.network.into_into_dart().into_dart(),
             self.0.added_at.into_into_dart().into_dart(),
+            self.0.genres.into_into_dart().into_dart(),
+            self.0.certification.into_into_dart().into_dart(),
+            self.0.original_language.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4967,6 +5029,10 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::SearchResu
             self.0.poster_url.into_into_dart().into_dart(),
             self.0.remote_id.into_into_dart().into_dart(),
             self.0.already_added.into_into_dart().into_dart(),
+            self.0.genres.into_into_dart().into_dart(),
+            self.0.certification.into_into_dart().into_dart(),
+            self.0.original_language.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
             self.0.payload.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -5239,6 +5305,8 @@ impl SseEncode for crate::api::models::AddRequest {
         <String>::sse_encode(self.root_folder_path, serializer);
         <bool>::sse_encode(self.monitored, serializer);
         <bool>::sse_encode(self.search_now, serializer);
+        <Option<String>>::sse_encode(self.monitor, serializer);
+        <Option<String>>::sse_encode(self.minimum_availability, serializer);
     }
 }
 
@@ -5350,6 +5418,8 @@ impl SseEncode for crate::api::models::DiscoverItem {
         <Option<String>>::sse_encode(self.overview, serializer);
         <Option<String>>::sse_encode(self.poster_url, serializer);
         <crate::api::models::Availability>::sse_encode(self.availability, serializer);
+        <Option<f64>>::sse_encode(self.rating, serializer);
+        <Option<String>>::sse_encode(self.original_language, serializer);
     }
 }
 
@@ -5401,6 +5471,10 @@ impl SseEncode for crate::api::models::DiscoverTitle {
         <Option<String>>::sse_encode(self.poster_url, serializer);
         <Option<String>>::sse_encode(self.backdrop_url, serializer);
         <Option<f64>>::sse_encode(self.rating, serializer);
+        <Vec<String>>::sse_encode(self.genres, serializer);
+        <Option<String>>::sse_encode(self.certification, serializer);
+        <Option<String>>::sse_encode(self.original_language, serializer);
+        <Option<String>>::sse_encode(self.release_date, serializer);
         <crate::api::models::DiscoverState>::sse_encode(self.state, serializer);
         <Option<String>>::sse_encode(self.library_id, serializer);
         <Option<String>>::sse_encode(self.seerr_id, serializer);
@@ -5801,6 +5875,10 @@ impl SseEncode for crate::api::models::MediaItem {
         <u32>::sse_encode(self.total_count, serializer);
         <Option<String>>::sse_encode(self.network, serializer);
         <Option<i64>>::sse_encode(self.added_at, serializer);
+        <Vec<String>>::sse_encode(self.genres, serializer);
+        <Option<String>>::sse_encode(self.certification, serializer);
+        <Option<String>>::sse_encode(self.original_language, serializer);
+        <Option<f64>>::sse_encode(self.rating, serializer);
     }
 }
 
@@ -6285,6 +6363,10 @@ impl SseEncode for crate::api::models::SearchResult {
         <Option<String>>::sse_encode(self.poster_url, serializer);
         <String>::sse_encode(self.remote_id, serializer);
         <bool>::sse_encode(self.already_added, serializer);
+        <Vec<String>>::sse_encode(self.genres, serializer);
+        <Option<String>>::sse_encode(self.certification, serializer);
+        <Option<String>>::sse_encode(self.original_language, serializer);
+        <Option<f64>>::sse_encode(self.rating, serializer);
         <String>::sse_encode(self.payload, serializer);
     }
 }

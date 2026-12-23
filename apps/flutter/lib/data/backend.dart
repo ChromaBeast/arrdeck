@@ -71,7 +71,7 @@ abstract class Backend {
   Future<void> declineRequest(MediaRequest request);
   Future<void> deleteRequest(MediaRequest request);
   Future<List<DiscoverItem>> discover(String serviceId, String term);
-  Future<void> requestMedia(DiscoverItem item);
+  Future<void> requestMedia(DiscoverItem item, {String? seasons});
 
   // Discover
   Future<DiscoverResponse> discoverHome();
@@ -208,7 +208,8 @@ class RustBackend implements Backend {
   Future<List<DiscoverItem>> discover(String serviceId, String term) =>
       api.discover(serviceId: serviceId, term: term);
   @override
-  Future<void> requestMedia(DiscoverItem item) => api.requestMedia(item: item);
+  Future<void> requestMedia(DiscoverItem item, {String? seasons}) =>
+      api.requestMedia(item: item, seasons: seasons);
 
   @override
   Future<DiscoverResponse> discoverHome() => api.discoverHome();
