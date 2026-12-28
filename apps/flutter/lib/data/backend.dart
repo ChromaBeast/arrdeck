@@ -6,6 +6,10 @@ import '../src/rust/api/models.dart';
 abstract class Backend {
   Future<void> setServices(List<ServiceConfig> services);
   Future<ServiceInfo> testConnection(ServiceConfig config);
+
+  /// Probes each service's home address, then its remote one, and uses whichever
+  /// answers. Cheap for services with a single address.
+  Future<List<ActiveAddress>> resolveAddresses();
   Future<DashboardResponse> dashboard();
   Future<LibraryResponse> library(MediaKind? kind);
   Future<void> searchMissing(MediaItem item);
@@ -100,6 +104,8 @@ class RustBackend implements Backend {
   @override
   Future<ServiceInfo> testConnection(ServiceConfig c) =>
       api.testConnection(config: c);
+  @override
+  Future<List<ActiveAddress>> resolveAddresses() => api.resolveAddresses();
   @override
   Future<DashboardResponse> dashboard() => api.dashboard();
   @override

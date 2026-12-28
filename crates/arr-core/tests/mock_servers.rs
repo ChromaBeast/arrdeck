@@ -11,6 +11,7 @@ fn cfg(id: &str, kind: ServiceKind, url: &str) -> ServiceConfig {
         kind,
         name: format!("{} test", kind.label()),
         base_url: url.into(),
+        remote_url: None,
         api_key: Some("key".into()),
         username: None,
         password: None,
@@ -1686,4 +1687,145 @@ async fn wanted_lists_missing_and_below_cutoff() {
     assert!(low.errors.is_empty());
     assert_eq!(low.items.len(), 1);
     assert_eq!(low.items[0].target_id, 3);
+}
+
+// -- Home / remote addresses --------------------------------------------------
+
+/// A local address nothing listens on, so connecting fails immediately.
+fn dead_url() -> String {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    format!("http://{}", l.local_addr().unwrap())
+}
+
+fn dual(home: &str, remote: &str) -> ServiceConfig {
+    let mut c = cfg("x", ServiceKind::Sonarr, home);
+    c.remote_url = Some(remote.into());
+    c
+}
+
+async fn with_status(s: &MockServer) {
+    Mock::given(method("GET"))
+        .and(path("/api/v3/system/status"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"version": "4.0.11"})))
+        .mount(s)
+        .await;
+}
+
+#[test]
+fn legacy_single_url_config_still_loads() {
+    let old = r#"{"id":"a","kind":"sonarr","name":"S","base_url":"http://nas:8989","api_key":"k"}"#;
+    let c: ServiceConfig = serde_json::from_str(old).unwrap();
+    assert_eq!(c.base_url, "http://nas:8989");
+    assert_eq!(c.remote_url, None);
+
+    let both = r#"{"id":"a","kind":"sonarr","name":"S","base_url":"http://nas:8989","remote_url":"http://100.64.0.1:8989","api_key":"k"}"#;
+    let c: ServiceConfig = serde_json::from_str(both).unwrap();
+    assert_eq!(c.remote_url.as_deref(), Some("http://100.64.0.1:8989"));
+}
+
+#[test]
+fn example_config_parses() {
+    #[derive(serde::Deserialize)]
+    struct File {
+        services: Vec<ServiceConfig>,
+    }
+    let f: File = serde_json::from_str(include_str!("../../../arrdeck.example.json")).unwrap();
+    assert!(!f.services.is_empty());
+    assert!(f.services.iter().any(|s| s.remote_url.is_some()));
+    ArrDeck::new().set_services(f.services).unwrap();
+}
+
+#[test]
+fn rejects_invalid_remote_url() {
+    let deck = ArrDeck::new();
+    let mut c = dual("http://localhost:8989", "ftp://nas");
+    assert!(deck.set_services(vec![c.clone()]).is_err());
+    c.remote_url = Some("   ".into());
+    deck.set_services(vec![c]).unwrap();
+}
+
+#[tokio::test]
+async fn home_is_used_when_reachable() {
+    let home = sonarr().await;
+    let remote = sonarr().await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![dual(&home.uri(), &remote.uri())])
+        .unwrap();
+    let r = deck.resolve_addresses().await;
+    assert_eq!(r[0].kind, AddressKind::Home);
+    deck.library(None).await;
+    assert!(remote.received_requests().await.unwrap().is_empty());
+    assert!(!home.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn falls_back_to_remote_when_home_unreachable() {
+    let remote = sonarr().await;
+    with_status(&remote).await;
+    let c = dual(&dead_url(), &remote.uri());
+    let deck = ArrDeck::new();
+    deck.set_services(vec![c.clone()]).unwrap();
+    let r = deck.resolve_addresses().await;
+    assert_eq!(r[0].kind, AddressKind::Remote);
+    let lib = deck.library(None).await;
+    assert_eq!(lib.items.len(), 1);
+    assert!(lib.errors.is_empty());
+
+    let info = ArrDeck::test_connection(c).await.unwrap();
+    assert_eq!(info.address, AddressKind::Remote);
+}
+
+#[tokio::test]
+async fn requests_fail_over_without_an_explicit_resolve() {
+    let remote = sonarr().await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![dual(&dead_url(), &remote.uri())])
+        .unwrap();
+    let lib = deck.library(None).await;
+    assert_eq!(lib.items.len(), 1);
+    assert!(lib.errors.is_empty());
+}
+
+#[tokio::test]
+async fn switches_back_home_on_next_resolve() {
+    let remote = sonarr().await;
+    // Home starts dead, then "comes up" on the same port.
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    let home_url = format!("http://127.0.0.1:{port}");
+    let deck = ArrDeck::new();
+    deck.set_services(vec![dual(&home_url, &remote.uri())])
+        .unwrap();
+    assert_eq!(deck.resolve_addresses().await[0].kind, AddressKind::Remote);
+
+    let home = MockServer::builder()
+        .listener(std::net::TcpListener::bind(("127.0.0.1", port)).unwrap())
+        .start()
+        .await;
+    assert_eq!(deck.resolve_addresses().await[0].kind, AddressKind::Home);
+    drop(home);
+}
+
+#[tokio::test]
+async fn http_errors_from_home_do_not_trigger_fallback() {
+    let home = MockServer::start().await; // no mocks: answers 404
+    let remote = sonarr().await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![dual(&home.uri(), &remote.uri())])
+        .unwrap();
+    assert_eq!(deck.resolve_addresses().await[0].kind, AddressKind::Home);
+    let lib = deck.library(None).await;
+    assert_eq!(lib.errors.len(), 1);
+    assert!(remote.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn single_address_config_reports_home() {
+    let s = sonarr().await;
+    with_status(&s).await;
+    let info = ArrDeck::test_connection(cfg("x", ServiceKind::Sonarr, &s.uri()))
+        .await
+        .unwrap();
+    assert_eq!(info.address, AddressKind::Home);
 }

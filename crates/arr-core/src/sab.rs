@@ -13,6 +13,10 @@ pub(crate) struct SabClient {
 }
 
 impl SabClient {
+    pub(crate) fn http(&self) -> &Http {
+        &self.http
+    }
+
     pub fn new(cfg: &ServiceConfig) -> Result<Self, ArrError> {
         let api_key = cfg
             .api_key
@@ -24,7 +28,7 @@ impl SabClient {
         Ok(Self {
             id: cfg.id.clone(),
             name: cfg.name.clone(),
-            http: Http::new(&cfg.base_url, &cfg.name, false)?,
+            http: Http::from_config(cfg, false)?,
             api_key,
         })
     }

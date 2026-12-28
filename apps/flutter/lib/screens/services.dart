@@ -208,6 +208,9 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   late final address = TextEditingController(
     text: widget.service?.baseUrl ?? '',
   );
+  late final remote = TextEditingController(
+    text: widget.service?.remoteUrl ?? '',
+  );
   late final key = TextEditingController(text: widget.service?.apiKey ?? '');
   late final user = TextEditingController(text: widget.service?.username ?? '');
   late final pass = TextEditingController(text: widget.service?.password ?? '');
@@ -217,26 +220,28 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   final _newId = DateTime.now().microsecondsSinceEpoch;
   int _testRevision = 0;
 
+  /// Home and remote are each optional, but at least one is needed and every
+  /// filled-in one must be a valid http(s) address.
   bool get _validAddress {
-    final uri = Uri.tryParse(address.text.trim());
-    return uri != null &&
-        (uri.scheme == 'https' || uri.scheme == 'http') &&
-        uri.host.isNotEmpty &&
-        uri.userInfo.isEmpty &&
-        !uri.hasQuery &&
-        !uri.hasFragment;
+    final home = address.text.trim(), away = remote.text.trim();
+    if (home.isEmpty && away.isEmpty) return false;
+    return (home.isEmpty || isValidServerAddress(home)) &&
+        (away.isEmpty || isValidServerAddress(away));
   }
 
   /// Plain http to a host on the internet sends the API key unencrypted.
-  bool get _publicHttp {
-    final uri = Uri.tryParse(address.text.trim());
+  bool get _publicHttp => [address.text, remote.text].any((a) {
+    final uri = Uri.tryParse(a.trim());
     if (uri == null || uri.scheme != 'http' || uri.host.isEmpty) return false;
     return !isLocalHost(uri.host);
-  }
+  });
+
+  bool get _hasBoth =>
+      address.text.trim().isNotEmpty && remote.text.trim().isNotEmpty;
 
   @override
   void dispose() {
-    for (final c in [name, address, key, user, pass]) {
+    for (final c in [name, address, remote, key, user, pass]) {
       c.dispose();
     }
     super.dispose();
@@ -246,7 +251,8 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
     id: widget.service?.id ?? '${kind.name}-$_newId',
     kind: kind,
     name: name.text.trim().isEmpty ? kind.label : name.text.trim(),
-    baseUrl: address.text.trim(),
+    baseUrl: splitAddresses(address.text, remote.text).$1,
+    remoteUrl: splitAddresses(address.text, remote.text).$2,
     apiKey: kind.usesLogin ? null : key.text.trim(),
     username: kind.usesLogin || kind == ServiceKind.jellyfin
         ? user.text.trim()
@@ -267,7 +273,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
     if (!_validAddress) {
       setState(() {
         test = _Test.failed;
-        message = 'Enter an http:// or https:// address with a host and optional path.';
+        message = 'Enter a home or remote address starting with http:// or https://, with a host and optional path.';
       });
       return;
     }
@@ -283,7 +289,8 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
       setState(() {
         test = _Test.ok;
         message =
-            'Connected to ${kind.label} ${info.version}${info.summary == null ? '' : ', ${info.summary}'}';
+            'Connected to ${kind.label} ${info.version}${info.summary == null ? '' : ', ${info.summary}'}'
+            '${candidate.remoteUrl == null ? '' : ' via the ${info.address.label} address'}';
       });
     } catch (e) {
       if (!mounted || revision != _testRevision) return;
@@ -391,7 +398,8 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.service != null;
-    final canTest = address.text.trim().isNotEmpty;
+    final canTest =
+        address.text.trim().isNotEmpty || remote.text.trim().isNotEmpty;
     final services =
         ref.watch(servicesProvider).value ?? const <ServiceConfig>[];
     return Column(
@@ -425,11 +433,23 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           const SizedBox(height: 16),
         ],
         Field(
-          label: 'Address',
+          label: 'Home address (LAN)',
           controller: address,
           hint: 'http://192.168.1.10:${kind.defaultPort}',
           keyboard: TextInputType.url,
-          helper: 'Include the service’s URL path if it runs behind a reverse proxy.',
+          helper:
+              'Tried first. Include the service’s URL path if it runs behind a reverse proxy.',
+          onChanged: _edited,
+        ),
+        const SizedBox(height: 16),
+        Field(
+          label: 'Remote address (e.g. Tailscale, optional)',
+          controller: remote,
+          hint: 'http://my-server.tailnet.ts.net:${kind.defaultPort}',
+          keyboard: TextInputType.url,
+          helper: _hasBoth
+              ? 'Used when the home address can’t be reached, so you don’t need Tailscale at home.'
+              : 'Add one to reach this service away from home. With only one address, that address is always used.',
           onChanged: _edited,
         ),
         if (_publicHttp) ...[
@@ -580,7 +600,11 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
                   : st.error!,
               C.error,
             )
-          : ('Connected, version ${st.info!.version}', C.success);
+          : (
+              'Connected, version ${st.info!.version}'
+                  '${(s.remoteUrl ?? '').trim().isEmpty ? '' : ' · ${st.info!.address.label} address'}',
+              C.success,
+            );
       return Container(
         color: wide && s.id == sel && !adding ? C.raised : null,
         child: Tappable(
@@ -771,13 +795,34 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
 
 /// True for addresses that stay on the local network: private IPv4 ranges,
 /// loopback, link-local, IPv6 unique-local, and .local / .lan / bare names.
+/// An http(s) URL with a host and optional path, without credentials, query or fragment.
+bool isValidServerAddress(String address) {
+  final uri = Uri.tryParse(address.trim());
+  return uri != null &&
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment;
+}
+
+/// Maps the two form fields to `(baseUrl, remoteUrl)`. `baseUrl` is the home address
+/// (what single-address configs have always stored); a remote-only service keeps its
+/// one address there and no `remoteUrl`.
+(String, String?) splitAddresses(String home, String remote) {
+  final h = home.trim(), r = remote.trim();
+  if (h.isEmpty) return (r, null);
+  return (h, r.isEmpty || r == h ? null : r);
+}
+
 bool isLocalHost(String host) {
   final h = host.toLowerCase();
   if (h == 'localhost' || !h.contains('.') && !h.contains(':')) return true;
   if (h.endsWith('.local') ||
       h.endsWith('.lan') ||
       h.endsWith('.home.arpa') ||
-      h.endsWith('.internal')) {
+      h.endsWith('.internal') ||
+      h.endsWith('.ts.net')) {
     return true;
   }
   final v4 = h.split('.').map(int.tryParse).toList();

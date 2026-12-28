@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 254946465;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1148993159;
 
 // Section: executor
 
@@ -1246,6 +1246,41 @@ fn wire__crate__api__arr__requests_impl(
         },
     )
 }
+fn wire__crate__api__arr__resolve_addresses_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "resolve_addresses",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let output_ok = Ok::<_, ()>(crate::api::arr::resolve_addresses().await)?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__arr__resume_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1659,6 +1694,11 @@ fn wire__crate__api__arr__wanted_impl(
 
 #[allow(clippy::unnecessary_literal_unwrap)]
 const _: fn() = || {
+    {
+        let ActiveAddress = None::<crate::api::models::ActiveAddress>.unwrap();
+        let _: String = ActiveAddress.service_id;
+        let _: crate::api::models::AddressKind = ActiveAddress.kind;
+    }
     {
         let ActivityEvent = None::<crate::api::models::ActivityEvent>.unwrap();
         let _: String = ActivityEvent.id;
@@ -2088,6 +2128,7 @@ const _: fn() = || {
         let _: crate::api::models::ServiceKind = ServiceConfig.kind;
         let _: String = ServiceConfig.name;
         let _: String = ServiceConfig.base_url;
+        let _: Option<String> = ServiceConfig.remote_url;
         let _: Option<String> = ServiceConfig.api_key;
         let _: Option<String> = ServiceConfig.username;
         let _: Option<String> = ServiceConfig.password;
@@ -2103,6 +2144,7 @@ const _: fn() = || {
         let _: String = ServiceInfo.service_id;
         let _: crate::api::models::ServiceKind = ServiceInfo.kind;
         let _: String = ServiceInfo.version;
+        let _: crate::api::models::AddressKind = ServiceInfo.address;
         let _: Option<String> = ServiceInfo.summary;
     }
     {
@@ -2140,6 +2182,18 @@ impl SseDecode for String {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <Vec<u8>>::sse_decode(deserializer);
         return String::from_utf8(inner).unwrap();
+    }
+}
+
+impl SseDecode for crate::api::models::ActiveAddress {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_serviceId = <String>::sse_decode(deserializer);
+        let mut var_kind = <crate::api::models::AddressKind>::sse_decode(deserializer);
+        return crate::api::models::ActiveAddress {
+            service_id: var_serviceId,
+            kind: var_kind,
+        };
     }
 }
 
@@ -2226,6 +2280,18 @@ impl SseDecode for crate::api::models::AddRequest {
             search_now: var_searchNow,
             monitor: var_monitor,
             minimum_availability: var_minimumAvailability,
+        };
+    }
+}
+
+impl SseDecode for crate::api::models::AddressKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::models::AddressKind::Home,
+            1 => crate::api::models::AddressKind::Remote,
+            _ => unreachable!("Invalid variant for AddressKind: {}", inner),
         };
     }
 }
@@ -2678,6 +2744,20 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::models::ActiveAddress> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::models::ActiveAddress>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -3721,6 +3801,7 @@ impl SseDecode for crate::api::models::ServiceConfig {
         let mut var_kind = <crate::api::models::ServiceKind>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_baseUrl = <String>::sse_decode(deserializer);
+        let mut var_remoteUrl = <Option<String>>::sse_decode(deserializer);
         let mut var_apiKey = <Option<String>>::sse_decode(deserializer);
         let mut var_username = <Option<String>>::sse_decode(deserializer);
         let mut var_password = <Option<String>>::sse_decode(deserializer);
@@ -3729,6 +3810,7 @@ impl SseDecode for crate::api::models::ServiceConfig {
             kind: var_kind,
             name: var_name,
             base_url: var_baseUrl,
+            remote_url: var_remoteUrl,
             api_key: var_apiKey,
             username: var_username,
             password: var_password,
@@ -3756,11 +3838,13 @@ impl SseDecode for crate::api::models::ServiceInfo {
         let mut var_serviceId = <String>::sse_decode(deserializer);
         let mut var_kind = <crate::api::models::ServiceKind>::sse_decode(deserializer);
         let mut var_version = <String>::sse_decode(deserializer);
+        let mut var_address = <crate::api::models::AddressKind>::sse_decode(deserializer);
         let mut var_summary = <Option<String>>::sse_decode(deserializer);
         return crate::api::models::ServiceInfo {
             service_id: var_serviceId,
             kind: var_kind,
             version: var_version,
+            address: var_address,
             summary: var_summary,
         };
     }
@@ -3933,17 +4017,18 @@ fn pde_ffi_dispatcher_primary_impl(
         30 => wire__crate__api__arr__report_playback_impl(port, ptr, rust_vec_len, data_len),
         31 => wire__crate__api__arr__request_media_impl(port, ptr, rust_vec_len, data_len),
         32 => wire__crate__api__arr__requests_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__arr__resume_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__arr__retry_import_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__arr__search_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__arr__search_missing_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__arr__set_favorite_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__arr__set_indexer_enabled_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__arr__set_played_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__arr__set_services_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__arr__test_connection_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__arr__test_indexers_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__arr__wanted_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__arr__resolve_addresses_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__arr__resume_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__arr__retry_import_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__arr__search_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__arr__search_missing_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__arr__set_favorite_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__arr__set_indexer_enabled_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__arr__set_played_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__arr__set_services_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__arr__test_connection_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__arr__test_indexers_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__arr__wanted_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3962,6 +4047,27 @@ fn pde_ffi_dispatcher_sync_impl(
 
 // Section: rust2dart
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::ActiveAddress> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.service_id.into_into_dart().into_dart(),
+            self.0.kind.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::models::ActiveAddress>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::ActiveAddress>>
+    for crate::api::models::ActiveAddress
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::models::ActiveAddress> {
+        self.into()
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::ActivityEvent> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -4078,6 +4184,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::AddRequest
     for crate::api::models::AddRequest
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::models::AddRequest> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::AddressKind> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::models::AddressKind::Home => 0.into_dart(),
+            crate::api::models::AddressKind::Remote => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::models::AddressKind>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::models::AddressKind>>
+    for crate::api::models::AddressKind
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::models::AddressKind> {
         self.into()
     }
 }
@@ -5230,6 +5357,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::ServiceCon
             self.0.kind.into_into_dart().into_dart(),
             self.0.name.into_into_dart().into_dart(),
             self.0.base_url.into_into_dart().into_dart(),
+            self.0.remote_url.into_into_dart().into_dart(),
             self.0.api_key.into_into_dart().into_dart(),
             self.0.username.into_into_dart().into_dart(),
             self.0.password.into_into_dart().into_dart(),
@@ -5277,6 +5405,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::models::ServiceInf
             self.0.service_id.into_into_dart().into_dart(),
             self.0.kind.into_into_dart().into_dart(),
             self.0.version.into_into_dart().into_dart(),
+            self.0.address.into_into_dart().into_dart(),
             self.0.summary.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -5444,6 +5573,14 @@ impl SseEncode for String {
     }
 }
 
+impl SseEncode for crate::api::models::ActiveAddress {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.service_id, serializer);
+        <crate::api::models::AddressKind>::sse_encode(self.kind, serializer);
+    }
+}
+
 impl SseEncode for crate::api::models::ActivityEvent {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5503,6 +5640,22 @@ impl SseEncode for crate::api::models::AddRequest {
         <bool>::sse_encode(self.search_now, serializer);
         <Option<String>>::sse_encode(self.monitor, serializer);
         <Option<String>>::sse_encode(self.minimum_availability, serializer);
+    }
+}
+
+impl SseEncode for crate::api::models::AddressKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::models::AddressKind::Home => 0,
+                crate::api::models::AddressKind::Remote => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -5807,6 +5960,16 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::models::ActiveAddress> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::models::ActiveAddress>::sse_encode(item, serializer);
         }
     }
 }
@@ -6605,6 +6768,7 @@ impl SseEncode for crate::api::models::ServiceConfig {
         <crate::api::models::ServiceKind>::sse_encode(self.kind, serializer);
         <String>::sse_encode(self.name, serializer);
         <String>::sse_encode(self.base_url, serializer);
+        <Option<String>>::sse_encode(self.remote_url, serializer);
         <Option<String>>::sse_encode(self.api_key, serializer);
         <Option<String>>::sse_encode(self.username, serializer);
         <Option<String>>::sse_encode(self.password, serializer);
@@ -6626,6 +6790,7 @@ impl SseEncode for crate::api::models::ServiceInfo {
         <String>::sse_encode(self.service_id, serializer);
         <crate::api::models::ServiceKind>::sse_encode(self.kind, serializer);
         <String>::sse_encode(self.version, serializer);
+        <crate::api::models::AddressKind>::sse_encode(self.address, serializer);
         <Option<String>>::sse_encode(self.summary, serializer);
     }
 }

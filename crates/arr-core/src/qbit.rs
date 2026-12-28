@@ -22,11 +22,15 @@ pub(crate) struct QbitClient {
 }
 
 impl QbitClient {
+    pub(crate) fn http(&self) -> &Http {
+        &self.http
+    }
+
     pub fn new(cfg: &ServiceConfig) -> Result<Self, ArrError> {
         Ok(Self {
             id: cfg.id.clone(),
             name: cfg.name.clone(),
-            http: Http::new(&cfg.base_url, &cfg.name, true)?,
+            http: Http::from_config(cfg, true)?,
             username: cfg.username.clone().filter(|u| !u.trim().is_empty()),
             password: cfg.password.clone().unwrap_or_default(),
             logged_in: Arc::new(AtomicBool::new(false)),

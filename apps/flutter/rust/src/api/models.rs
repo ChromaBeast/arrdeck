@@ -5,14 +5,14 @@
 use flutter_rust_bridge::frb;
 
 pub use arr_core::{
-    ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest, ArrLink, Availability,
-    CalendarEntry, CalendarResponse, Chapter, ContinueWatching, DashboardResponse, DiscoverItem,
-    DiscoverResponse, DiscoverRow, DiscoverState, DiscoverTitle, DownloaderLink, Episode, Indexer,
-    IndexerTest, IndexersResponse, JellyfinItem, LibraryResponse, LibraryStats, MediaItem,
-    MediaKind, MediaRequest, MediaSegment, MediaTrack, NowPlaying, PlayMethod, PlaybackInfo,
-    PlaybackOptions, PlaybackReport, Profile, QueueItem, QueueResponse, QueueStatus, Release,
-    RemoteCommand, ReportEvent, RequestStatus, RequestsResponse, RootFolder, SearchResult,
-    SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
+    ActiveAddress, ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest,
+    AddressKind, ArrLink, Availability, CalendarEntry, CalendarResponse, Chapter, ContinueWatching,
+    DashboardResponse, DiscoverItem, DiscoverResponse, DiscoverRow, DiscoverState, DiscoverTitle,
+    DownloaderLink, Episode, Indexer, IndexerTest, IndexersResponse, JellyfinItem, LibraryResponse,
+    LibraryStats, MediaItem, MediaKind, MediaRequest, MediaSegment, MediaTrack, NowPlaying,
+    PlayMethod, PlaybackInfo, PlaybackOptions, PlaybackReport, Profile, QueueItem, QueueResponse,
+    QueueStatus, Release, RemoteCommand, ReportEvent, RequestStatus, RequestsResponse, RootFolder,
+    SearchResult, SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
     TransferProtocol, Trickplay, WantedItem, WantedResponse,
 };
 
@@ -34,9 +34,22 @@ pub struct _ServiceConfig {
     pub kind: ServiceKind,
     pub name: String,
     pub base_url: String,
+    pub remote_url: Option<String>,
     pub api_key: Option<String>,
     pub username: Option<String>,
     pub password: Option<String>,
+}
+
+#[frb(mirror(AddressKind))]
+pub enum _AddressKind {
+    Home,
+    Remote,
+}
+
+#[frb(mirror(ActiveAddress))]
+pub struct _ActiveAddress {
+    pub service_id: String,
+    pub kind: AddressKind,
 }
 
 #[frb(mirror(ServiceInfo))]
@@ -44,6 +57,7 @@ pub struct _ServiceInfo {
     pub service_id: String,
     pub kind: ServiceKind,
     pub version: String,
+    pub address: AddressKind,
     pub summary: Option<String>,
 }
 

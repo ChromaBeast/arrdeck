@@ -51,6 +51,12 @@ pub async fn test_connection(config: ServiceConfig) -> Result<ServiceInfo, ApiEr
     Ok(run(ArrDeck::test_connection(config)).await?)
 }
 
+/// Tries each service's home address first, then its remote one, and uses whichever answers.
+/// Call on startup, resume and refresh so a change of network is picked up.
+pub async fn resolve_addresses() -> Vec<ActiveAddress> {
+    run(DECK.resolve_addresses()).await
+}
+
 pub async fn dashboard() -> DashboardResponse {
     run(DECK.dashboard()).await
 }

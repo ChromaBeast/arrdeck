@@ -67,6 +67,11 @@ extension ServiceKindX on ServiceKind {
       this == ServiceKind.lidarr;
 }
 
+extension AddressKindX on AddressKind {
+  /// "home" or "remote", for status text.
+  String get label => this == AddressKind.home ? 'home' : 'remote';
+}
+
 extension ServiceConfigX on ServiceConfig {
   /// "192.168.1.10:8989" for list rows.
   String get host => baseUrl

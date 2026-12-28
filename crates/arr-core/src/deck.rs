@@ -54,6 +54,17 @@ impl Service {
         }
     }
 
+    fn http(&self) -> &crate::http::Http {
+        match self {
+            Self::Arr(c) => c.http(),
+            Self::Qbit(c) => c.http(),
+            Self::Sab(c) => c.http(),
+            Self::Jellyfin(c) => c.http(),
+            Self::Prowlarr(c) => c.http(),
+            Self::Seerr(c) => c.http(),
+        }
+    }
+
     fn name(&self) -> &str {
         match self {
             Self::Arr(c) => &c.name,
@@ -202,14 +213,29 @@ impl ArrDeck {
     /// Checks a config before saving it (URL, credentials, reachability) and returns the server version.
     pub async fn test_connection(config: ServiceConfig) -> Result<ServiceInfo, ArrError> {
         let svc = Service::build(&config)?;
+        let address = svc.http().resolve().await;
         let version = svc.version().await?;
         let summary = svc.summary().await;
         Ok(ServiceInfo {
             service_id: config.id,
             kind: config.kind,
             version,
+            address,
             summary,
         })
+    }
+
+    /// Probes every service that has a home and a remote address, home first, and
+    /// switches it to the one that answers. Call on startup, resume and refresh, and
+    /// after the network changes. Single-address services are reported without a probe.
+    pub async fn resolve_addresses(&self) -> Vec<ActiveAddress> {
+        join_all(self.snapshot().into_iter().map(|s| async move {
+            ActiveAddress {
+                service_id: s.id().to_string(),
+                kind: s.http().resolve().await,
+            }
+        }))
+        .await
     }
 
     fn snapshot(&self) -> Vec<Service> {
@@ -1265,6 +1291,7 @@ mod tests {
                 kind: ServiceKind::Radarr,
                 name: id.into(),
                 base_url: "http://localhost:7878".into(),
+                remote_url: None,
                 api_key: Some("key".into()),
                 username: None,
                 password: None,

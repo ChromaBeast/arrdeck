@@ -53,8 +53,13 @@ pub struct ServiceConfig {
     pub kind: ServiceKind,
     /// Display name, e.g. "Sonarr 4K".
     pub name: String,
-    /// e.g. `http://192.168.1.10:8989` or `https://home.example.com/sonarr`.
+    /// Home (LAN) address, tried first, e.g. `http://192.168.1.10:8989` or
+    /// `https://home.example.com/sonarr`. Configs with a single address keep it here.
     pub base_url: String,
+    /// Optional remote address (e.g. Tailscale), used when `base_url` is unreachable.
+    /// Absent in configs saved before this field existed.
+    #[serde(default)]
+    pub remote_url: Option<String>,
     /// *arr, Prowlarr, Jellyseerr, SABnzbd: API key. Jellyfin: API key or access token.
     #[serde(default)]
     pub api_key: Option<String>,
@@ -66,12 +71,30 @@ pub struct ServiceConfig {
     pub password: Option<String>,
 }
 
+/// Which of a service's addresses is in use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum AddressKind {
+    Home,
+    Remote,
+}
+
+/// The address a service is currently reached through.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ActiveAddress {
+    pub service_id: String,
+    pub kind: AddressKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct ServiceInfo {
     pub service_id: String,
     pub kind: ServiceKind,
     pub version: String,
+    /// Which address answered.
+    pub address: AddressKind,
     /// Short extra line for the "Connected to Sonarr 4.0.11, 58 series" message.
     pub summary: Option<String>,
 }

@@ -26,6 +26,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  ActiveAddress dco_decode_active_address(dynamic raw);
+
+  @protected
   ActivityEvent dco_decode_activity_event(dynamic raw);
 
   @protected
@@ -39,6 +42,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AddRequest dco_decode_add_request(dynamic raw);
+
+  @protected
+  AddressKind dco_decode_address_kind(dynamic raw);
 
   @protected
   ApiError dco_decode_api_error(dynamic raw);
@@ -192,6 +198,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<ActiveAddress> dco_decode_list_active_address(dynamic raw);
 
   @protected
   List<ActivityEvent> dco_decode_list_activity_event(dynamic raw);
@@ -416,6 +425,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  ActiveAddress sse_decode_active_address(SseDeserializer deserializer);
+
+  @protected
   ActivityEvent sse_decode_activity_event(SseDeserializer deserializer);
 
   @protected
@@ -429,6 +441,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AddRequest sse_decode_add_request(SseDeserializer deserializer);
+
+  @protected
+  AddressKind sse_decode_address_kind(SseDeserializer deserializer);
 
   @protected
   ApiError sse_decode_api_error(SseDeserializer deserializer);
@@ -606,6 +621,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<ActiveAddress> sse_decode_list_active_address(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ActivityEvent> sse_decode_list_activity_event(
@@ -860,6 +880,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_active_address(ActiveAddress self, SseSerializer serializer);
+
+  @protected
   void sse_encode_activity_event(ActivityEvent self, SseSerializer serializer);
 
   @protected
@@ -876,6 +899,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_add_request(AddRequest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_address_kind(AddressKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_api_error(ApiError self, SseSerializer serializer);
@@ -1104,6 +1130,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_active_address(
+    List<ActiveAddress> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_activity_event(

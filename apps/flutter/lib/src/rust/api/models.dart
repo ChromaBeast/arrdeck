@@ -9,6 +9,24 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'models.freezed.dart';
 
+class ActiveAddress {
+  final String serviceId;
+  final AddressKind kind;
+
+  const ActiveAddress({required this.serviceId, required this.kind});
+
+  @override
+  int get hashCode => serviceId.hashCode ^ kind.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ActiveAddress &&
+          runtimeType == other.runtimeType &&
+          serviceId == other.serviceId &&
+          kind == other.kind;
+}
+
 class ActivityEvent {
   final String id;
   final String serviceId;
@@ -149,6 +167,8 @@ class AddRequest {
           monitor == other.monitor &&
           minimumAvailability == other.minimumAvailability;
 }
+
+enum AddressKind { home, remote }
 
 class ArrLink {
   final String serviceId;
@@ -1718,6 +1738,7 @@ class ServiceConfig {
   final ServiceKind kind;
   final String name;
   final String baseUrl;
+  final String? remoteUrl;
   final String? apiKey;
   final String? username;
   final String? password;
@@ -1727,6 +1748,7 @@ class ServiceConfig {
     required this.kind,
     required this.name,
     required this.baseUrl,
+    this.remoteUrl,
     this.apiKey,
     this.username,
     this.password,
@@ -1738,6 +1760,7 @@ class ServiceConfig {
       kind.hashCode ^
       name.hashCode ^
       baseUrl.hashCode ^
+      remoteUrl.hashCode ^
       apiKey.hashCode ^
       username.hashCode ^
       password.hashCode;
@@ -1751,6 +1774,7 @@ class ServiceConfig {
           kind == other.kind &&
           name == other.name &&
           baseUrl == other.baseUrl &&
+          remoteUrl == other.remoteUrl &&
           apiKey == other.apiKey &&
           username == other.username &&
           password == other.password;
@@ -1785,18 +1809,24 @@ class ServiceInfo {
   final String serviceId;
   final ServiceKind kind;
   final String version;
+  final AddressKind address;
   final String? summary;
 
   const ServiceInfo({
     required this.serviceId,
     required this.kind,
     required this.version,
+    required this.address,
     this.summary,
   });
 
   @override
   int get hashCode =>
-      serviceId.hashCode ^ kind.hashCode ^ version.hashCode ^ summary.hashCode;
+      serviceId.hashCode ^
+      kind.hashCode ^
+      version.hashCode ^
+      address.hashCode ^
+      summary.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1806,6 +1836,7 @@ class ServiceInfo {
           serviceId == other.serviceId &&
           kind == other.kind &&
           version == other.version &&
+          address == other.address &&
           summary == other.summary;
 }
 

@@ -67,7 +67,18 @@ class ServicesNotifier extends AsyncNotifier<List<ServiceConfig>> {
       // user out: show the list so they can fix or remove it in Services.
       debugPrint('Could not load every saved service.');
     }
+    await _resolve(backend, list);
     return list;
+  }
+
+  /// Picks home or remote for services that have both; only waits when one does.
+  Future<void> _resolve(Backend backend, List<ServiceConfig> list) async {
+    if (!list.any((s) => (s.remoteUrl ?? '').trim().isNotEmpty)) return;
+    try {
+      await backend.resolveAddresses();
+    } catch (_) {
+      debugPrint('Could not choose between home and remote addresses.');
+    }
   }
 
   /// Forgets every saved service so the user can set the app up again.
@@ -91,6 +102,7 @@ class ServicesNotifier extends AsyncNotifier<List<ServiceConfig>> {
         await backend.setServices(previous);
         rethrow;
       }
+      await _resolve(backend, next);
       state = AsyncData(next);
     });
     _pendingWrite = write.catchError((_) {});
@@ -128,6 +140,12 @@ final serviceStatusProvider =
       final backend = ref.watch(backendProvider);
       final services = await ref.watch(servicesProvider.future);
       final out = <String, ServiceStatus>{};
+      // Re-check which address answers, so a refresh after a network change recovers.
+      if (services.any((s) => (s.remoteUrl ?? '').trim().isNotEmpty)) {
+        try {
+          await backend.resolveAddresses();
+        } catch (_) {}
+      }
       await Future.wait([
         for (final s in services)
           backend

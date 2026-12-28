@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../src/rust/api/models.dart';
@@ -73,11 +74,18 @@ class MemoryServiceStore implements ServiceStore {
   Future<void> clear() async => items = [];
 }
 
+@visibleForTesting
+Map<String, dynamic> serviceToJson(ServiceConfig s) => _toJson(s);
+
+@visibleForTesting
+ServiceConfig serviceFromJson(Map<String, dynamic> j) => _fromJson(j);
+
 Map<String, dynamic> _toJson(ServiceConfig s) => {
   'id': s.id,
   'kind': s.kind.name,
   'name': s.name,
   'baseUrl': s.baseUrl,
+  'remoteUrl': s.remoteUrl,
   'apiKey': s.apiKey,
   'username': s.username,
   'password': s.password,
@@ -88,6 +96,8 @@ ServiceConfig _fromJson(Map<String, dynamic> j) => ServiceConfig(
   kind: ServiceKind.values.byName(j['kind'] as String),
   name: j['name'] as String,
   baseUrl: j['baseUrl'] as String,
+  // Absent in configs saved before home/remote addresses existed.
+  remoteUrl: j['remoteUrl'] as String?,
   apiKey: j['apiKey'] as String?,
   username: j['username'] as String?,
   password: j['password'] as String?,

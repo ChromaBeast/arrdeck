@@ -1,6 +1,7 @@
 {
+  "_comment": "base_url is the home (LAN) address and is tried first. remote_url is optional (e.g. Tailscale) and is used when the home address is unreachable. Configs with only base_url keep working.",
   "services": [
-    { "id": "sonarr", "kind": "sonarr", "name": "Sonarr", "base_url": "http://192.168.1.10:8989", "api_key": "YOUR_SONARR_KEY" },
+    { "id": "sonarr", "kind": "sonarr", "name": "Sonarr", "base_url": "http://192.168.1.10:8989", "remote_url": "http://my-server.tailnet-name.ts.net:8989", "api_key": "YOUR_SONARR_KEY" },
     { "id": "radarr", "kind": "radarr", "name": "Radarr", "base_url": "http://192.168.1.10:7878", "api_key": "YOUR_RADARR_KEY" },
     { "id": "lidarr", "kind": "lidarr", "name": "Lidarr", "base_url": "http://192.168.1.10:8686", "api_key": "YOUR_LIDARR_KEY" },
     { "id": "qb", "kind": "qbittorrent", "name": "qBittorrent", "base_url": "http://192.168.1.10:8080", "username": "admin", "password": "YOUR_PASSWORD" },

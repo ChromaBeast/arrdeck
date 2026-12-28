@@ -50,9 +50,13 @@ void main() {
     );
     final info = await api.testConnection(config: cfg);
     expect(info.version, '4.0.11');
+    expect(info.address, AddressKind.home);
     expect(info.summary, '1 series');
 
     await api.setServices(services: [cfg]);
+    final resolved = await api.resolveAddresses();
+    expect(resolved.single.serviceId, 'sonarr');
+    expect(resolved.single.kind, AddressKind.home);
     final lib = await api.library_(kind: MediaKind.series);
     expect(lib.items.single.title, 'Severance');
     expect(lib.items.single.sizeOnDisk, BigInt.from(5000000000));

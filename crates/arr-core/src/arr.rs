@@ -70,6 +70,10 @@ pub(crate) struct ArrQueueRecord {
 }
 
 impl ArrClient {
+    pub(crate) fn http(&self) -> &Http {
+        &self.http
+    }
+
     pub fn new(cfg: &ServiceConfig, flavor: Flavor) -> Result<Self, ArrError> {
         let api_key = cfg
             .api_key
@@ -82,7 +86,7 @@ impl ArrClient {
             id: cfg.id.clone(),
             name: cfg.name.clone(),
             flavor,
-            http: Http::new(&cfg.base_url, &cfg.name, false)?,
+            http: Http::from_config(cfg, false)?,
             api_key,
         })
     }
@@ -192,7 +196,13 @@ impl ArrClient {
         }
         // The *arr returns paths that already include its URL base, so join to the origin.
         let sep = if path.contains('?') { '&' } else { '?' };
-        format!("{}{}{}apikey={}", self.http.origin, path, sep, self.api_key)
+        format!(
+            "{}{}{}apikey={}",
+            self.http.origin(),
+            path,
+            sep,
+            self.api_key
+        )
     }
 
     // -- Queue --------------------------------------------------------------

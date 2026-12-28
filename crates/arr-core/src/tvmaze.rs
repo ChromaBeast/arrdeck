@@ -26,7 +26,7 @@ pub(crate) struct TvMazeClient {
 impl TvMazeClient {
     pub fn new(base: &str) -> Result<Self, ArrError> {
         Ok(Self {
-            http: Http::new(base, "TVmaze", false)?,
+            http: Http::new(base, None, "TVmaze", false)?,
         })
     }
 

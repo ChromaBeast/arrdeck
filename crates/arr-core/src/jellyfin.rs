@@ -38,6 +38,10 @@ pub(crate) struct JellyfinClient {
 }
 
 impl JellyfinClient {
+    pub(crate) fn http(&self) -> &Http {
+        &self.http
+    }
+
     pub fn new(cfg: &ServiceConfig) -> Result<Self, ArrError> {
         let token = cfg
             .api_key
@@ -49,7 +53,7 @@ impl JellyfinClient {
         Ok(Self {
             id: cfg.id.clone(),
             name: cfg.name.clone(),
-            http: Http::new(&cfg.base_url, &cfg.name, false)?,
+            http: Http::from_config(cfg, false)?,
             token,
             user_name: cfg
                 .username
@@ -216,7 +220,8 @@ impl JellyfinClient {
             image_url: image_id.map(|id| {
                 format!(
                     "{}/Items/{}/Images/Primary?maxHeight=360",
-                    self.http.base, id
+                    self.http.base(),
+                    id
                 )
             }),
             item_id: str_of(item, "Id"),
@@ -334,7 +339,7 @@ impl JellyfinClient {
         let episode = item_type == "Episode";
         let ud = v.get("UserData");
         let img = |item: &str, kind: &str, size: &str| {
-            format!("{}/Items/{item}/Images/{kind}?{size}", self.http.base)
+            format!("{}/Items/{item}/Images/{kind}?{size}", self.http.base())
         };
         let has_tag = |k: &str| v.get("ImageTags").and_then(|t| t.get(k)).is_some();
         let image_url = if has_tag("Thumb") {
@@ -499,10 +504,13 @@ impl JellyfinClient {
                 } else {
                     PlayMethod::Transcode
                 };
-                (method, self.with_key(&format!("{}{}", self.http.base, url)))
+                (
+                    method,
+                    self.with_key(&format!("{}{}", self.http.base(), url)),
+                )
             }
             _ => {
-                let mut url = format!("{}/Videos/{item_id}/stream?static=true", self.http.base);
+                let mut url = format!("{}/Videos/{item_id}/stream?static=true", self.http.base());
                 if let Some(m) = &msid {
                     url.push_str(&format!("&MediaSourceId={m}"));
                 }
@@ -634,7 +642,7 @@ impl JellyfinClient {
                         };
                         format!(
                             "{}/Videos/{item_id}/{msid}/Subtitles/{index}/0/Stream.{ext}?api_key={}",
-                            self.http.base, self.token
+                            self.http.base(), self.token
                         )
                     });
                 Some(MediaTrack {
@@ -671,7 +679,8 @@ impl JellyfinClient {
         let n = |k: &str| uint(info, k).map(|x| x as u32);
         let mut url = format!(
             "{}/Videos/{item_id}/Trickplay/{width}/{{index}}.jpg?api_key={}",
-            self.http.base, self.token
+            self.http.base(),
+            self.token
         );
         if let Some(m) = msid {
             url.push_str(&format!("&MediaSourceId={m}"));
@@ -1038,6 +1047,7 @@ mod tests {
             kind: ServiceKind::Jellyfin,
             name: "Jellyfin".into(),
             base_url: "http://jf:8096/".into(),
+            remote_url: None,
             api_key: Some("tok".into()),
             username: None,
             password: None,

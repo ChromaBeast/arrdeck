@@ -59,6 +59,9 @@ class DemoBackend implements Backend {
   Future<void> setServices(List<ServiceConfig> s) async {}
 
   @override
+  Future<List<ActiveAddress>> resolveAddresses() async => const [];
+
+  @override
   Future<ServiceInfo> testConnection(ServiceConfig c) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (c.id == 'sab' || (c.apiKey ?? '').contains('bad')) {
@@ -70,6 +73,7 @@ class DemoBackend implements Backend {
       serviceId: c.id,
       kind: c.kind,
       version: _versions[c.id] ?? '4.0.11',
+      address: AddressKind.home,
       summary: switch (c.kind) {
         ServiceKind.sonarr => '58 series',
         ServiceKind.radarr => '412 movies',

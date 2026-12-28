@@ -326,6 +326,35 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('connect form saves home and remote addresses', (tester) async {
+    await pumpApp(tester, phone, demo: false);
+    await tester.tap(find.text('Add a service'));
+    await settle(tester);
+    expect(find.text('Home address (LAN)'), findsOneWidget);
+    expect(find.textContaining('Remote address'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'http://192.168.1.10:8989',
+    );
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'http://box.tailnet.ts.net:8989',
+    );
+    await tester.enterText(find.byType(TextField).at(2), 'abc123');
+    await tester.pump();
+    await tester.tap(find.text('Test connection'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text('Connected to Sonarr 4.0.11, 58 series via the home address'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    await unmount(tester);
+  });
+
   testWidgets('connect form tests then saves', (tester) async {
     await pumpApp(tester, phone, demo: false);
     await tester.tap(find.text('Add a service'));
@@ -337,7 +366,7 @@ void main() {
       find.byType(TextField).at(0),
       'http://192.168.1.10:8989',
     );
-    await tester.enterText(find.byType(TextField).at(1), 'abc123');
+    await tester.enterText(find.byType(TextField).at(2), 'abc123');
     await tester.pump();
     await tester.tap(find.text('Test connection'));
     await tester.pump(const Duration(seconds: 1));
@@ -368,7 +397,7 @@ void main() {
       await tester.tap(find.text('Test connection'));
       await settle(tester);
       expect(
-        find.textContaining('Enter an http:// or https:// address'),
+        find.textContaining('Enter a home or remote address starting with http:// or https://'),
         findsOneWidget,
       );
       expect(find.text('Save anyway'), findsNothing);
@@ -377,7 +406,7 @@ void main() {
         find.byType(TextField).at(0),
         'https://media.example/sonarr',
       );
-      await tester.enterText(find.byType(TextField).at(1), 'bad-key');
+      await tester.enterText(find.byType(TextField).at(2), 'bad-key');
       await tester.pump();
       await tester.ensureVisible(find.text('Test connection'));
       await tester.tap(find.text('Test connection'));

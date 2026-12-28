@@ -175,6 +175,11 @@ impl ArrDeckClient {
     pub async fn activity(&self, since: i64) -> ActivityResponse {
         self.deck.activity(since).await
     }
+
+    /// Probes home-then-remote addresses and switches each service to the one that answers.
+    pub async fn resolve_addresses(&self) -> Vec<ActiveAddress> {
+        self.deck.resolve_addresses().await
+    }
 }
 
 /// Validates a service before the user saves it.

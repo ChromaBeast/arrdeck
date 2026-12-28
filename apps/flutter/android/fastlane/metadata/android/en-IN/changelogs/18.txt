@@ -1,0 +1,1 @@
+Add an optional remote address (such as Tailscale) alongside your home LAN address for each service. ArrDeck tries the home address first and automatically falls back to remote when you're away.

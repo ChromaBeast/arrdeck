@@ -110,13 +110,15 @@ async fn main() -> Result<()> {
     let cfg: ConfigFile = serde_json::from_str(&raw).context("parsing the config file")?;
     let deck = ArrDeck::new();
     deck.set_services(cfg.services.clone())?;
+    // Home address first, remote (e.g. Tailscale) if home doesn't answer.
+    deck.resolve_addresses().await;
 
     match cli.command {
         Command::Test => {
             for c in cfg.services {
                 let label = format!("{} ({})", c.name, c.kind.label());
                 match ArrDeck::test_connection(c).await {
-                    Ok(info) => println!("✓ {label}  v{}", info.version),
+                    Ok(info) => println!("✓ {label}  v{}  ({:?})", info.version, info.address),
                     Err(e) => println!("✗ {label}  {e}"),
                 }
             }

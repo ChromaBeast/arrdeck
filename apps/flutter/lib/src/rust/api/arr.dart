@@ -17,6 +17,11 @@ Future<void> setServices({required List<ServiceConfig> services}) =>
 Future<ServiceInfo> testConnection({required ServiceConfig config}) =>
     RustLib.instance.api.crateApiArrTestConnection(config: config);
 
+/// Tries each service's home address first, then its remote one, and uses whichever answers.
+/// Call on startup, resume and refresh so a change of network is picked up.
+Future<List<ActiveAddress>> resolveAddresses() =>
+    RustLib.instance.api.crateApiArrResolveAddresses();
+
 Future<DashboardResponse> dashboard() =>
     RustLib.instance.api.crateApiArrDashboard();
 

@@ -19,6 +19,12 @@ const kRefreshTask = 'com.sheersh.arrdeck.refresh';
 /// home-screen widget and Live Activity. Every step is best-effort.
 Future<void> refreshInBackground(Backend backend) async {
   try {
+    // Home first, remote if home is out of reach, so a network change is picked up.
+    await backend.resolveAddresses();
+  } catch (_) {
+    debugPrint('Could not choose between home and remote addresses.');
+  }
+  try {
     await checkActivity(backend, await SharedPreferences.getInstance());
   } catch (_) {
     debugPrint('Could not refresh download activity.');
