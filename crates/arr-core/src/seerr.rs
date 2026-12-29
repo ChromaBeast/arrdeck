@@ -341,6 +341,7 @@ impl SeerrClient {
                 }
             }
             "title" if movie => "original_title.asc",
+            "title" => "name.asc",
             _ => "popularity.desc",
         };
         params.push(("sortBy", sort.into()));

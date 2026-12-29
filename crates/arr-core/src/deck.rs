@@ -625,24 +625,30 @@ impl ArrDeck {
             join_all(servers.iter().map(|j| j.continue_watching())),
             join_all(servers.iter().map(|j| j.recently_added())),
         );
-        // An extra row: if it can't load, the rest of the screen says why.
-        let recently_added = latest.into_iter().flatten().flatten().collect();
         let mut resume = Vec::new();
         let mut next_up = Vec::new();
         let mut errors = Vec::new();
-        for (j, r) in servers.iter().zip(results) {
-            match r {
-                Ok((r, n)) => {
+        let mut recent = Vec::new();
+        for ((j, r), latest) in servers.iter().zip(results).zip(latest) {
+            // One error per server is enough.
+            match (r, latest) {
+                (Err(e), _) => errors.push(failure(&j.id, &j.name, e)),
+                (Ok((r, n)), latest) => {
                     resume.extend(r);
                     next_up.extend(n);
+                    match latest {
+                        Ok(v) => recent.extend(v),
+                        Err(e) => errors.push(failure(&j.id, &j.name, e)),
+                    }
                 }
-                Err(e) => errors.push(failure(&j.id, &j.name, e)),
             }
         }
+        // Newest first across servers; the dates are ISO, so they sort as text.
+        recent.sort_by(|(a, _), (b, _)| b.cmp(a));
         ContinueWatching {
             resume,
             next_up,
-            recently_added,
+            recently_added: recent.into_iter().map(|(_, i)| i).take(12).collect(),
             errors,
         }
     }

@@ -147,11 +147,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final selected = instances.any((service) => service.id == serviceFilter)
         ? serviceFilter
         : '';
-    // Only needed for the Downloading filter; don't poll the queue otherwise.
+    // The Downloading filter follows the queue closely; tile labels can lag a bit.
     final downloads = _availability == LibStatus.downloading
         ? ref.watch(queueProvider)
         : null;
-    final queue = downloads?.value?.items ?? const <QueueItem>[];
+    final queue =
+        (downloads ?? ref.watch(tileQueueProvider))?.value?.items ??
+        const <QueueItem>[];
     // Until the queue is in, an empty list wouldn't mean "nothing downloading".
     final queuePending = downloads != null && !downloads.hasValue;
 

@@ -40,12 +40,14 @@ bool _isComplete(MediaItem i) =>
 
 bool _isUnreleased(MediaItem i) =>
     i.haveCount == 0 &&
-    const {
-      'tba',
-      'announced',
-      'incinemas',
-      'upcoming',
-    }.contains(i.status.toLowerCase());
+    // Sonarr only counts episodes that have aired.
+    (i.totalCount == 0 ||
+        const {
+          'tba',
+          'announced',
+          'incinemas',
+          'upcoming',
+        }.contains(i.status.toLowerCase()));
 
 int _missingCount(MediaItem i) =>
     !i.monitored || _isUnreleased(i) || i.haveCount >= i.totalCount
@@ -168,8 +170,7 @@ LibState libraryState(MediaItem i, [List<QueueItem> queue = const []]) =>
     ? LibState.partial
     : !i.monitored
     ? LibState.unmonitored
-    // Sonarr only counts episodes that have aired.
-    : _isUnreleased(i) || i.totalCount == 0
+    : _isUnreleased(i)
     ? LibState.unreleased
     : LibState.missing;
 
@@ -208,7 +209,7 @@ class JellyfinIndex {
   Set<JellyfinItem> find(MediaItem i) => {
     if (i.tmdbId != null) ...?_by['tmdb:${i.tmdbId}'],
     if (i.tvdbId != null) ...?_by['tvdb:${i.tvdbId}'],
-    ...?_by[_name(i.title, i.year)],
+    if (i.year != null) ...?_by[_name(i.title, i.year)],
   };
 
   bool matches(MediaItem i, LibWatch watch) {

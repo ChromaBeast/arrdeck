@@ -849,26 +849,45 @@ impl JellyfinClient {
         Ok((resume, next))
     }
 
-    /// The newest movies and episodes, one per show.
-    pub async fn recently_added(&self) -> Result<Vec<JellyfinItem>, ArrError> {
+    /// The newest movies and episodes, one per show, each with the date it was added.
+    pub async fn recently_added(&self) -> Result<Vec<(String, JellyfinItem)>, ArrError> {
+        const WANTED: usize = 12;
+        const PAGE: usize = 100;
         let user = self.user().await?;
-        let rb = self.req(Method::GET, "/Items/Latest").query(&[
-            ("userId", user.id.as_str()),
-            ("includeItemTypes", "Movie,Episode"),
-            ("groupItems", "false"),
-            ("limit", "60"),
-            ("fields", ROW_FIELDS),
-            ("enableImageTypes", "Primary,Backdrop,Thumb"),
-            ("imageTypeLimit", "1"),
-        ]);
-        let v = self.http.json(rb).await?;
         let mut shows = HashSet::new();
-        Ok(array_of(&v)
-            .iter()
-            .map(|x| self.item(x))
-            .filter(|i| i.series_id.clone().is_none_or(|id| shows.insert(id)))
-            .take(12)
-            .collect())
+        let mut out = Vec::new();
+        // A whole show added at once can fill several pages with one title.
+        for page in 0..5 {
+            let rb = self.req(Method::GET, "/Items").query(&[
+                ("userId", user.id.as_str()),
+                ("IncludeItemTypes", "Movie,Episode"),
+                ("Recursive", "true"),
+                ("IsMissing", "false"),
+                ("SortBy", "DateCreated"),
+                ("SortOrder", "Descending"),
+                ("StartIndex", &(page * PAGE).to_string()),
+                ("Limit", &PAGE.to_string()),
+                (
+                    "Fields",
+                    "ProductionYear,PrimaryImageAspectRatio,DateCreated",
+                ),
+                ("EnableImageTypes", "Primary,Backdrop,Thumb"),
+                ("ImageTypeLimit", "1"),
+            ]);
+            let v = self.http.json(rb).await?;
+            let found = array(&v, "Items");
+            for x in found {
+                let item = self.item(x);
+                if item.series_id.clone().is_none_or(|id| shows.insert(id)) {
+                    out.push((str_of(x, "DateCreated").unwrap_or_default(), item));
+                }
+            }
+            if out.len() >= WANTED || found.len() < PAGE {
+                break;
+            }
+        }
+        out.truncate(WANTED);
+        Ok(out)
     }
 
     /// Every movie or show with its database ids and the user's played / favourite state.

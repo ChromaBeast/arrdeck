@@ -207,6 +207,13 @@ final queueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
   return _poll(ref, b.queue);
 });
 
+/// The queue for labelling library tiles, where a slower poll will do.
+final tileQueueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
+  final b = ref.watch(backendProvider);
+  ref.watch(servicesProvider);
+  return _poll(ref, b.queue, every: const Duration(seconds: 15));
+});
+
 /// The queue including finished and seeding downloads, for the Queue screen's
 /// "Show completed".
 final completedQueueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {

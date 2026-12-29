@@ -308,8 +308,12 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
   /// Newznab category to search in; 0 is all of them.
   int scope = 0;
 
+  /// The last search sent, so a change of [scope] can repeat it.
+  String requested = '';
+
   /// What [results] are for, and how many a further page skips.
   String searched = '';
+  int searchedScope = 0;
   int offset = 0;
   int _revision = 0;
 
@@ -327,7 +331,12 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
           .where((s) => s.kind == ServiceKind.prowlarr)
           .firstOrNull;
 
-  Future<List<Release>> _page(String serviceId, String term, int offset) => ref
+  Future<List<Release>> _page(
+    String serviceId,
+    String term,
+    int scope,
+    int offset,
+  ) => ref
       .read(backendProvider)
       .indexerSearch(
         serviceId,
@@ -338,11 +347,16 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
 
   Future<void> _more() async {
     final svc = _svc;
-    if (svc == null || loadingMore) return;
+    if (svc == null || loadingMore || loading) return;
     final revision = _revision;
     setState(() => loadingMore = true);
     try {
-      final next = await _page(svc.id, searched, offset + _pageSize);
+      final next = await _page(
+        svc.id,
+        searched,
+        searchedScope,
+        offset + _pageSize,
+      );
       if (!mounted || revision != _revision) return;
       // Indexers that can't page send the same results again.
       final known = {for (final r in results!) (r.indexerId, r.guid)};
@@ -374,17 +388,20 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
       return;
     }
     final revision = ++_revision;
+    final within = scope;
+    requested = term;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final r = await _page(svc.id, term, 0);
+      final r = await _page(svc.id, term, within, 0);
       if (mounted && revision == _revision) {
         nameFilter.clear();
         setState(() {
           results = r;
           searched = term;
+          searchedScope = within;
           offset = 0;
           more = r.length >= _pageSize;
           picks = const {};
@@ -478,7 +495,7 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
             },
             onChanged: (v) {
               setState(() => scope = v);
-              if (searched.isNotEmpty) _search(searched);
+              if (requested.isNotEmpty) _search(requested);
             },
           ),
         ),

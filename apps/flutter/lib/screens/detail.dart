@@ -449,7 +449,8 @@ class _EpisodeRow extends StatelessWidget {
         ? ('On disk', C.success)
         : download != null
         ? (downloadLabel(download.status), busy ? C.success : C.warning)
-        : future
+        // No date yet counts as not aired, but can still be searched for.
+        : future || air == null
         ? (e.monitored ? 'Not aired' : 'Not aired, not monitored', C.meta)
         : !e.monitored
         ? ('Not monitored', C.meta)

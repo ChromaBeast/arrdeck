@@ -119,7 +119,8 @@ double _progress(JellyfinItem item) {
 
 Widget _artwork(JellyfinItem item) {
   final fallback = ArtPlaceholder(item.title);
-  final url = item.imageUrl;
+  // Movies without wide artwork still have a poster.
+  final url = item.imageUrl ?? item.posterUrl;
   if (url == null) return fallback;
   return CachedNetworkImage(
     imageUrl: url,

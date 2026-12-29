@@ -1,7 +1,7 @@
 //! End-to-end tests of ArrDeck against mocked Sonarr, qBittorrent, SABnzbd and Jellyfin servers.
 
 use arr_core::*;
-use serde_json::json;
+use serde_json::{json, Value};
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -702,6 +702,7 @@ async fn jellyfin_user_token_lists_continue_watching_and_toggles_state() {
         .mount(&jf)
         .await;
 
+    json_get(&jf, "/Items", json!({"Items": []})).await;
     let deck = ArrDeck::new();
     deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
         .unwrap();
@@ -936,9 +937,10 @@ async fn jellyseerr_requests_discover_and_actions() {
     let s = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/api/v1/request"))
+        .and(query_param("take", "3"))
         .and(header("X-Api-Key", "key"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "pageInfo": {"results": 3},
+            "pageInfo": {"results": 4},
             "results": [
                 {"id": 10, "status": 2, "type": "movie", "createdAt": "2024-01-03T00:00:00.000Z",
                  "media": {"tmdbId": 550, "mediaType": "movie", "status": 3},
@@ -1013,9 +1015,9 @@ async fn jellyseerr_requests_discover_and_actions() {
     deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &s.uri())])
         .unwrap();
 
-    let res = deck.requests(2).await;
+    let res = deck.requests(3).await;
     assert!(res.errors.is_empty(), "{:?}", res.errors);
-    assert!(res.has_more, "three on the server, two asked for");
+    assert!(res.has_more, "four on the server, three asked for");
     let ids: Vec<_> = res.requests.iter().map(|r| r.native_id).collect();
     assert_eq!(ids, [11, 10, 12], "pending first, then newest");
     let tv = &res.requests[0];
@@ -1869,6 +1871,13 @@ async fn age_ratings_are_looked_up_once_and_only_when_asked() {
         .expect(1)
         .mount(&seerr)
         .await;
+    // No US rating: remembered too, not asked for again.
+    Mock::given(method("GET"))
+        .and(path("/api/v1/movie/9"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"id": 9})))
+        .expect(1)
+        .mount(&seerr)
+        .await;
     let deck = ArrDeck::new();
     deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri())])
         .unwrap();
@@ -1996,21 +2005,35 @@ async fn library_names_profiles_and_tags_and_survives_without_them() {
 async fn jellyfin_lists_titles_with_ids_and_one_new_episode_per_show() {
     let jf = MockServer::start().await;
     json_get(&jf, "/Users/Me", json!({"Id": "me", "Name": "sam"})).await;
-    json_get(
-        &jf,
-        "/Items",
-        json!({"Items": [{"Id": "m1", "Type": "Movie", "Name": "Night Owl",
-            "ProviderIds": {"Tmdb": "550"}, "UserData": {"Played": true}}]}),
+    let page = |types: &str, start: Option<&str>, items: Value| {
+        let mut m = Mock::given(method("GET"))
+            .and(path("/Items"))
+            .and(query_param("IncludeItemTypes", types));
+        if let Some(start) = start {
+            m = m.and(query_param("StartIndex", start));
+        }
+        m.respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": items})))
+            .mount(&jf)
+    };
+    page(
+        "Movie",
+        None,
+        json!([{"Id": "m1", "Type": "Movie", "Name": "Night Owl",
+            "ProviderIds": {"Tmdb": "550"}, "UserData": {"Played": true}}]),
     )
     .await;
-    json_get(
-        &jf,
-        "/Items/Latest",
-        json!([
-            {"Id": "e2", "Type": "Episode", "Name": "Two", "SeriesName": "Harbor Lights", "SeriesId": "hl"},
-            {"Id": "e1", "Type": "Episode", "Name": "One", "SeriesName": "Harbor Lights", "SeriesId": "hl"},
-            {"Id": "m1", "Type": "Movie", "Name": "Night Owl"}
-        ]),
+    // A whole show added at once fills the first page.
+    let bulk: Vec<_> = (0..100)
+        .map(|n| {
+            json!({"Id": format!("e{n}"), "Type": "Episode", "Name": "Part",
+            "SeriesName": "Harbor Lights", "SeriesId": "hl", "DateCreated": "2024-02-01T00:00:00Z"})
+        })
+        .collect();
+    page("Movie,Episode", Some("0"), json!(bulk)).await;
+    page(
+        "Movie,Episode",
+        Some("100"),
+        json!([{"Id": "m1", "Type": "Movie", "Name": "Night Owl", "DateCreated": "2024-01-01T00:00:00Z"}]),
     )
     .await;
     json_get(&jf, "/UserItems/Resume", json!({"Items": []})).await;
@@ -2024,7 +2047,7 @@ async fn jellyfin_lists_titles_with_ids_and_one_new_episode_per_show() {
     assert!(lib.items[0].played);
     let row = deck.continue_watching().await.recently_added;
     let ids: Vec<_> = row.iter().map(|i| i.item_id.as_str()).collect();
-    assert_eq!(ids, ["e2", "m1"]);
+    assert_eq!(ids, ["e0", "m1"]);
 }
 
 #[tokio::test]

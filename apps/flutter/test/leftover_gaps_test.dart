@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:arrdeck/data/demo.dart';
 import 'package:arrdeck/screens/detail.dart';
 import 'package:arrdeck/screens/discover.dart';
@@ -21,6 +23,7 @@ class _Spy extends DemoBackend {
   final browsed = <(DiscoverQuery, bool)>[];
   final requested = <(String?, bool)>[];
   final rated = <bool>[];
+  Completer<void>? hold;
 
   @override
   Future<List<Release>> indexerSearch(
@@ -30,6 +33,7 @@ class _Spy extends DemoBackend {
     int offset = 0,
   }) async {
     searches.add((categories, offset));
+    await hold?.future;
     return [
       for (var i = offset; i < (offset == 0 ? 100 : offset + 1); i++)
         Release(
@@ -115,11 +119,16 @@ void main() {
     openPage(appContext(tester), const IndexerSearchPage());
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'owl');
+    spy.hold = Completer();
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await settle(tester);
+    // Changing the scope repeats a search that is still running.
     await tester.tap(find.text('Everything'));
     await settle(tester);
     await tester.tap(find.text('Movies').last);
+    await settle(tester);
+    expect(spy.searches.length, 2);
+    spy.hold!.complete();
     await settle(tester);
     await tester.scrollUntilVisible(
       find.text('Load more'),
@@ -162,13 +171,12 @@ void main() {
   });
 
   testWidgets('recently added sits below the downloads', (tester) async {
-    await pumpApp(tester, phone);
-    await tester.scrollUntilVisible(
-      find.text('Recently added'),
-      300,
-      scrollable: find.byType(Scrollable).first,
+    // Tall enough to lay out both.
+    await pumpApp(tester, const Size(390, 3000));
+    expect(
+      tester.getTopLeft(find.text('Recently added')).dy,
+      greaterThan(tester.getTopLeft(find.text('Downloading').first).dy),
     );
-    expect(find.text('Recently added'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -222,7 +230,7 @@ void main() {
     await tester.tap(find.text('Missing').last);
     await settle(tester);
     expect(find.text('On disk'), findsNothing);
-    expect(find.byTooltip('Find'), findsOneWidget);
+    expect(find.text('Breakwater'), findsOneWidget);
     await unmount(tester);
   });
 }

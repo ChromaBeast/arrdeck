@@ -163,4 +163,9 @@ void main() {
     expect(m(copper, LibWatch.unwatched), isFalse);
     expect(m(copper, LibWatch.any), isTrue);
   });
+
+  test('a title with nothing out yet is found under Unreleased', () {
+    final i = item('a', total: 0);
+    expect(matchesStatus(i, LibStatus.unreleased, const []), isTrue);
+  });
 }

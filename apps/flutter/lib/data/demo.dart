@@ -821,7 +821,7 @@ class DemoBackend implements Backend {
   String _slug(String t) =>
       t.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
 
-  JellyfinItem _item(String id) {
+  JellyfinItem _item(String id, {int? year}) {
     final st = _jf[id] ?? (pos: 0, played: false, fav: false);
     if (id.startsWith('e')) {
       final n = int.tryParse(id.substring(1)) ?? 1;
@@ -849,6 +849,7 @@ class DemoBackend implements Backend {
         itemId: id,
         itemType: 'Series',
         title: title,
+        year: year,
         positionSecs: _b(0),
         played: st.played,
         favorite: st.fav,
@@ -861,8 +862,8 @@ class DemoBackend implements Backend {
       itemId: id,
       itemType: 'Movie',
       title: title,
-      subtitle: '2024',
-      year: 2024,
+      subtitle: '${year ?? 2024}',
+      year: year ?? 2024,
       runtimeSecs: _b(id == 'm-nightjar' ? 6120 : _demoRuntime),
       positionSecs: _b(st.pos),
       played: st.played,
@@ -1057,11 +1058,11 @@ class DemoBackend implements Backend {
     if (series) {
       final id = title == 'Harbor Lights' ? 'harbor' : 's-${_slug(title)}';
       _titles.putIfAbsent(id, () => title);
-      return _item(id);
+      return _item(id, year: year);
     }
     final id = 'm-${_slug(title)}';
     _titles.putIfAbsent(id, () => title);
-    return _item(id);
+    return _item(id, year: year);
   }
 
   @override
@@ -1307,6 +1308,8 @@ class DemoBackend implements Backend {
     int offset = 0,
   }) async {
     if (term.trim().isEmpty || offset > 0) return const [];
+    // Everything here is TV.
+    if (categories.isNotEmpty && !categories.contains(5000)) return const [];
     Release r(
       int g,
       String t,
@@ -1428,6 +1431,7 @@ class DemoBackend implements Backend {
     int minutesAgo, {
     List<int> seasons = const [],
     int? tmdbId,
+    bool is4K = false,
   }) => MediaRequest(
     id: 'seerr:$id',
     serviceId: 'seerr',
@@ -1442,7 +1446,7 @@ class DemoBackend implements Backend {
     requestedBy: by,
     requestedAt: _s(_today.subtract(Duration(minutes: minutesAgo))),
     seasons: Int32List.fromList(seasons),
-    is4K: false,
+    is4K: is4K,
   );
 
   void _setStatus(MediaRequest r, RequestStatus status, Availability a) {
@@ -1460,13 +1464,14 @@ class DemoBackend implements Backend {
       0,
       seasons: x.seasons.toList(),
       tmdbId: x.tmdbId,
+      is4K: x.is4K,
     );
   }
 
   @override
   Future<RequestsResponse> requests({int take = 200}) async => RequestsResponse(
-    requests: [..._requests],
-    hasMore: false,
+    requests: _requests.take(take).toList(),
+    hasMore: _requests.length > take,
     errors: const [],
   );
 
@@ -1539,6 +1544,7 @@ class DemoBackend implements Backend {
         'You',
         0,
         tmdbId: item.tmdbId,
+        is4K: is4K,
         // Demo shows have two seasons.
         seasons: item.kind != MediaKind.series
             ? const []
