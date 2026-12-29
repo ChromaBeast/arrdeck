@@ -1,7 +1,7 @@
 //! End-to-end tests of ArrDeck against mocked Sonarr, qBittorrent, SABnzbd and Jellyfin servers.
 
 use arr_core::*;
-use serde_json::json;
+use serde_json::{json, Value};
 use wiremock::matchers::{body_string_contains, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -218,6 +218,7 @@ async fn qbittorrent_logs_in_and_falls_back_to_legacy_pause() {
         transfer_protocol: None,
         client_name: None,
         message: None,
+        added_at: None,
         arr_link: None,
         downloader_link: Some(DownloaderLink {
             service_id: "qb".into(),
@@ -701,6 +702,7 @@ async fn jellyfin_user_token_lists_continue_watching_and_toggles_state() {
         .mount(&jf)
         .await;
 
+    json_get(&jf, "/Items", json!({"Items": []})).await;
     let deck = ArrDeck::new();
     deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
         .unwrap();
@@ -919,7 +921,7 @@ async fn prowlarr_indexers_toggle_test_and_search() {
     assert_eq!(tests[1].message.as_deref(), Some("Unable to connect"));
 
     let found = deck
-        .indexer_search("prowlarr", " night owl ")
+        .indexer_search("prowlarr", " night owl ", &[], 0)
         .await
         .unwrap();
     assert_eq!(found[0].guid, "new", "newest first");
@@ -935,9 +937,10 @@ async fn jellyseerr_requests_discover_and_actions() {
     let s = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/api/v1/request"))
+        .and(query_param("take", "3"))
         .and(header("X-Api-Key", "key"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "pageInfo": {"results": 3},
+            "pageInfo": {"results": 4},
             "results": [
                 {"id": 10, "status": 2, "type": "movie", "createdAt": "2024-01-03T00:00:00.000Z",
                  "media": {"tmdbId": 550, "mediaType": "movie", "status": 3},
@@ -1012,8 +1015,9 @@ async fn jellyseerr_requests_discover_and_actions() {
     deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &s.uri())])
         .unwrap();
 
-    let res = deck.requests().await;
+    let res = deck.requests(3).await;
     assert!(res.errors.is_empty(), "{:?}", res.errors);
+    assert!(res.has_more, "four on the server, three asked for");
     let ids: Vec<_> = res.requests.iter().map(|r| r.native_id).collect();
     assert_eq!(ids, [11, 10, 12], "pending first, then newest");
     let tv = &res.requests[0];
@@ -1039,11 +1043,11 @@ async fn jellyseerr_requests_discover_and_actions() {
     deck.decline_request(movie).await.unwrap();
     deck.delete_request(&res.requests[2]).await.unwrap();
 
-    let found = deck.discover("seerr", "night owl").await.unwrap();
+    let found = deck.discover("seerr", "night owl", false).await.unwrap();
     assert_eq!(found.len(), 2, "people are skipped");
     assert_eq!(found[0].availability, Availability::Available);
     assert_eq!(found[1].year, None);
-    deck.request_media(&found[1], None).await.unwrap();
+    deck.request_media(&found[1], None, false).await.unwrap();
 }
 
 #[tokio::test]
@@ -1182,7 +1186,7 @@ async fn discover_home_marks_jellyseerr_rows_against_sonarr_and_radarr() {
     ])
     .unwrap();
 
-    let res = deck.discover_home().await;
+    let res = deck.discover_home(false).await;
     assert!(res.errors.is_empty(), "{:?}", res.errors);
     let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(
@@ -1254,7 +1258,7 @@ async fn discover_home_falls_back_to_radarr_lists() {
     let deck = ArrDeck::new();
     deck.set_services(vec![cfg("radarr", ServiceKind::Radarr, &radarr.uri())])
         .unwrap();
-    let res = deck.discover_home().await;
+    let res = deck.discover_home(false).await;
     assert!(res.errors.is_empty(), "{:?}", res.errors);
     let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(
@@ -1344,7 +1348,7 @@ async fn discover_home_adds_tvmaze_shows_for_sonarr_without_jellyseerr() {
         cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
     ])
     .unwrap();
-    let res = deck.discover_home().await;
+    let res = deck.discover_home(false).await;
     assert!(res.errors.is_empty(), "{:?}", res.errors);
     let ids: Vec<_> = res.rows.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(
@@ -1406,7 +1410,7 @@ async fn discover_home_leaves_out_tv_rows_when_tvmaze_fails() {
         cfg("sonarr", ServiceKind::Sonarr, &sonarr.uri()),
     ])
     .unwrap();
-    let res = deck.discover_home().await;
+    let res = deck.discover_home(false).await;
     assert!(
         res.errors.is_empty(),
         "TVmaze isn't one of the user's services"
@@ -1430,6 +1434,7 @@ fn discovered(kind: MediaKind, tmdb_id: i64, title: &str) -> DiscoverTitle {
         certification: None,
         original_language: None,
         release_date: None,
+        popularity: None,
         state: DiscoverState::Missing,
         library_id: None,
         seerr_id: Some("seerr".into()),
@@ -1595,6 +1600,8 @@ async fn add_options_reach_the_arrs_and_metadata_comes_back() {
         certification: None,
         original_language: None,
         rating: None,
+        runtime_mins: None,
+        status: None,
         payload: "{\"minimumAvailability\":\"tba\"}".into(),
     };
     let show = deck
@@ -1640,10 +1647,12 @@ async fn requests_only_the_chosen_season_and_drops_adult_results() {
     let deck = ArrDeck::new();
     deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri())])
         .unwrap();
-    let found = deck.discover("seerr", "x").await.unwrap();
+    let found = deck.discover("seerr", "x", false).await.unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].original_language.as_deref(), Some("English"));
-    deck.request_media(&found[0], Some("latest")).await.unwrap();
+    deck.request_media(&found[0], Some("latest"), false)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -1828,4 +1837,234 @@ async fn single_address_config_reports_home() {
         .await
         .unwrap();
     assert_eq!(info.address, AddressKind::Home);
+}
+
+#[tokio::test]
+async fn age_ratings_are_looked_up_once_and_only_when_asked() {
+    let seerr = MockServer::start().await;
+    json_get(
+        &seerr,
+        "/api/v1/discover/trending",
+        json!({"results": [
+            {"id": 550, "mediaType": "movie", "title": "Night Owl", "popularity": 12.5},
+            {"id": 1399, "mediaType": "tv", "name": "Harbor Lights"},
+            {"id": 9, "mediaType": "movie", "title": "No Details"}
+        ]}),
+    )
+    .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/movie/550"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 550, "releases": {"results": [
+                {"iso_3166_1": "DE", "release_dates": [{"certification": "18"}]},
+                {"iso_3166_1": "US", "release_dates": [{"certification": ""}, {"certification": "R"}]}
+            ]}
+        })))
+        .expect(1)
+        .mount(&seerr)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/tv/1399"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 1399, "contentRatings": {"results": [{"iso_3166_1": "US", "rating": "TV-14"}]}
+        })))
+        .expect(1)
+        .mount(&seerr)
+        .await;
+    // No US rating: remembered too, not asked for again.
+    Mock::given(method("GET"))
+        .and(path("/api/v1/movie/9"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"id": 9})))
+        .expect(1)
+        .mount(&seerr)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri())])
+        .unwrap();
+
+    let plain = deck.discover_home(false).await;
+    assert_eq!(plain.rows[0].items[0].certification, None);
+    assert_eq!(plain.rows[0].items[0].popularity, Some(12.5));
+    for _ in 0..2 {
+        let rated = deck.discover_home(true).await;
+        let got: Vec<_> = rated.rows[0]
+            .items
+            .iter()
+            .map(|t| t.certification.as_deref())
+            .collect();
+        assert_eq!(got, [Some("R"), Some("TV-14"), None]);
+    }
+}
+
+#[tokio::test]
+async fn browse_sends_the_filters_to_jellyseerr() {
+    let seerr = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/discover/tv"))
+        .and(query_param("genre", "10765"))
+        .and(query_param("language", "ko"))
+        .and(query_param("voteAverageGte", "7"))
+        .and(query_param("firstAirDateGte", "2020-01-01"))
+        .and(query_param("sortBy", "vote_average.desc"))
+        .and(query_param("page", "2"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"results": [
+            {"id": 5, "mediaType": "tv", "name": "Quiet Orbit", "genreIds": [10765], "originalLanguage": "ko"}
+        ]})))
+        .expect(1)
+        .mount(&seerr)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri())])
+        .unwrap();
+    let mut q = DiscoverQuery {
+        kind: MediaKind::Series,
+        genre: "Sci-Fi & Fantasy".into(),
+        language: "Korean".into(),
+        min_rating: 7,
+        since_year: 2020,
+        sort: "rating".into(),
+    };
+    let found = deck.discover_browse("seerr", &q, 2, false).await.unwrap();
+    assert_eq!(found[0].title, "Quiet Orbit");
+    assert_eq!(found[0].original_language.as_deref(), Some("Korean"));
+    // Movies have no such genre, so nothing is asked.
+    q.kind = MediaKind::Movie;
+    assert!(deck
+        .discover_browse("seerr", &q, 1, false)
+        .await
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test]
+async fn requests_in_4k_when_asked() {
+    let seerr = MockServer::start().await;
+    json_get(
+        &seerr,
+        "/api/v1/settings/public",
+        json!({"movie4kEnabled": true, "series4kEnabled": false}),
+    )
+    .await;
+    json_get(
+        &seerr,
+        "/api/v1/search",
+        json!({"results": [{"id": 1, "mediaType": "movie", "title": "Copper Sun", "genreIds": [18]}]}),
+    )
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/request"))
+        .and(body_string_contains("\"is4k\":true"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({})))
+        .expect(1)
+        .mount(&seerr)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("seerr", ServiceKind::Jellyseerr, &seerr.uri())])
+        .unwrap();
+    let options = deck.request_options("seerr").await.unwrap();
+    assert!(options.movie_4k && !options.series_4k);
+    let found = deck.discover("seerr", "copper", false).await.unwrap();
+    assert_eq!(found[0].genres, ["Drama"]);
+    deck.request_media(&found[0], None, true).await.unwrap();
+}
+
+#[tokio::test]
+async fn library_names_profiles_and_tags_and_survives_without_them() {
+    let radarr = MockServer::start().await;
+    json_get(
+        &radarr,
+        "/api/v3/movie",
+        json!([{"id": 1, "title": "Night Owl", "tmdbId": 550, "qualityProfileId": 4, "tags": [2, 9],
+                "rootFolderPath": "/movies", "inCinemas": "2024-01-02T00:00:00Z",
+                "digitalRelease": "2024-03-01T00:00:00Z"}]),
+    )
+    .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("radarr", ServiceKind::Radarr, &radarr.uri())])
+        .unwrap();
+    let bare = deck.library(None).await;
+    assert!(bare.errors.is_empty(), "{:?}", bare.errors);
+    assert_eq!(bare.items[0].quality_profile, None);
+
+    json_get(
+        &radarr,
+        "/api/v3/qualityprofile",
+        json!([{"id": 4, "name": "HD"}]),
+    )
+    .await;
+    json_get(&radarr, "/api/v3/tag", json!([{"id": 2, "label": "kids"}])).await;
+    let item = deck.library(None).await.items.remove(0);
+    assert_eq!(item.quality_profile.as_deref(), Some("HD"));
+    assert_eq!(item.tags, ["kids"]);
+    assert_eq!(item.root_folder.as_deref(), Some("/movies"));
+    assert_eq!(item.tmdb_id, Some(550));
+    assert_eq!(item.release_date, Some(1_704_153_600));
+}
+
+#[tokio::test]
+async fn jellyfin_lists_titles_with_ids_and_one_new_episode_per_show() {
+    let jf = MockServer::start().await;
+    json_get(&jf, "/Users/Me", json!({"Id": "me", "Name": "sam"})).await;
+    let page = |types: &str, start: Option<&str>, items: Value| {
+        let mut m = Mock::given(method("GET"))
+            .and(path("/Items"))
+            .and(query_param("IncludeItemTypes", types));
+        if let Some(start) = start {
+            m = m.and(query_param("StartIndex", start));
+        }
+        m.respond_with(ResponseTemplate::new(200).set_body_json(json!({"Items": items})))
+            .mount(&jf)
+    };
+    page(
+        "Movie",
+        None,
+        json!([{"Id": "m1", "Type": "Movie", "Name": "Night Owl",
+            "ProviderIds": {"Tmdb": "550"}, "UserData": {"Played": true}}]),
+    )
+    .await;
+    // A whole show added at once fills the first page.
+    let bulk: Vec<_> = (0..100)
+        .map(|n| {
+            json!({"Id": format!("e{n}"), "Type": "Episode", "Name": "Part",
+            "SeriesName": "Harbor Lights", "SeriesId": "hl", "DateCreated": "2024-02-01T00:00:00Z"})
+        })
+        .collect();
+    page("Movie,Episode", Some("0"), json!(bulk)).await;
+    page(
+        "Movie,Episode",
+        Some("100"),
+        json!([{"Id": "m1", "Type": "Movie", "Name": "Night Owl", "DateCreated": "2024-01-01T00:00:00Z"}]),
+    )
+    .await;
+    json_get(&jf, "/UserItems/Resume", json!({"Items": []})).await;
+    json_get(&jf, "/Shows/NextUp", json!({"Items": []})).await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("jf", ServiceKind::Jellyfin, &jf.uri())])
+        .unwrap();
+    let lib = deck.jellyfin_library(false).await;
+    assert!(lib.errors.is_empty(), "{:?}", lib.errors);
+    assert_eq!(lib.items[0].tmdb_id, Some(550));
+    assert!(lib.items[0].played);
+    let row = deck.continue_watching().await.recently_added;
+    let ids: Vec<_> = row.iter().map(|i| i.item_id.as_str()).collect();
+    assert_eq!(ids, ["e0", "m1"]);
+}
+
+#[tokio::test]
+async fn indexer_search_passes_categories_and_offset() {
+    let s = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/search"))
+        .and(query_param("categories", "2000"))
+        .and(query_param("offset", "100"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let deck = ArrDeck::new();
+    deck.set_services(vec![cfg("prowlarr", ServiceKind::Prowlarr, &s.uri())])
+        .unwrap();
+    deck.indexer_search("prowlarr", "owl", &[2000], 100)
+        .await
+        .unwrap();
 }

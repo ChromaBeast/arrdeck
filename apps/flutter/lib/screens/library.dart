@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../ui/library_filters.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
+import '../ui/screen_filters.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
 import 'search.dart';
@@ -53,6 +54,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   LibStatus _availability = LibStatus.all;
   bool _reversed = false;
   LibTags _tags = const LibTags();
+  LibWatch _watch = LibWatch.any;
   final _search = TextEditingController();
   String? _selectedId;
 
@@ -145,11 +147,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final selected = instances.any((service) => service.id == serviceFilter)
         ? serviceFilter
         : '';
-    // Only needed for the Downloading filter; don't poll the queue otherwise.
+    // The Downloading filter follows the queue closely; tile labels can lag a bit.
     final downloads = _availability == LibStatus.downloading
         ? ref.watch(queueProvider)
         : null;
-    final queue = downloads?.value?.items ?? const <QueueItem>[];
+    final queue =
+        (downloads ?? ref.watch(tileQueueProvider))?.value?.items ??
+        const <QueueItem>[];
     // Until the queue is in, an empty list wouldn't mean "nothing downloading".
     final queuePending = downloads != null && !downloads.hasValue;
 
@@ -159,14 +163,40 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final genres = values(library.expand((i) => i.genres));
     final certifications = values(library.map((i) => i.certification));
     final languages = values(library.map((i) => i.originalLanguage));
+    final profiles = values(library.map((i) => i.qualityProfile));
+    final folders = values(library.map((i) => i.rootFolder));
+    final labels = values(library.expand((i) => i.tags));
+    final runs = kind == MediaKind.movie
+        ? const <String>[]
+        : [
+            for (final r in const ['continuing', 'ended'])
+              if (library.any((i) => i.status.toLowerCase() == r)) r,
+          ];
     // A choice made under another tab or server may not exist here.
+    String here(List<String> all, String v) => all.contains(v) ? v : '';
     final tags = LibTags(
-      genre: genres.contains(_tags.genre) ? _tags.genre : '',
-      certification: certifications.contains(_tags.certification)
-          ? _tags.certification
-          : '',
-      language: languages.contains(_tags.language) ? _tags.language : '',
+      genre: here(genres, _tags.genre),
+      certification: here(certifications, _tags.certification),
+      language: here(languages, _tags.language),
+      profile: here(profiles, _tags.profile),
+      folder: here(folders, _tags.folder),
+      tag: here(labels, _tags.tag),
+      run: here(runs, _tags.run),
+      since: _tags.since,
     );
+
+    // Like the queue, Jellyfin is only asked while its filter is on.
+    final canWatch =
+        kind != MediaKind.artist &&
+        ref.watch(hasKindProvider(ServiceKind.jellyfin));
+    final watch = canWatch ? _watch : LibWatch.any;
+    final jellyfinSource = jellyfinLibraryProvider(kind == MediaKind.series);
+    final jellyfin = watch == LibWatch.any ? null : ref.watch(jellyfinSource);
+    final jellyfinPending = jellyfin != null && !jellyfin.hasValue;
+    final index = JellyfinIndex(
+      jellyfin?.value?.items ?? const <JellyfinItem>[],
+    );
+    final pending = queuePending || jellyfinPending;
 
     final limit = ref.watch(maxRatingProvider);
     final items = [
@@ -175,12 +205,17 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             matchesStatus(item, _availability, queue) &&
             matchesSearch(item, _search.text) &&
             tags.matches(item) &&
+            !jellyfinPending &&
+            index.matches(item, watch) &&
             withinRating(item.certification, limit))
           item,
     ];
     sortLibrary(items, sort, reversed: _reversed);
     final filtered =
-        _availability != LibStatus.all || selected.isNotEmpty || !tags.isEmpty;
+        _availability != LibStatus.all ||
+        selected.isNotEmpty ||
+        !tags.isEmpty ||
+        watch != LibWatch.any;
     // Also when the age limit alone is hiding everything.
     final narrowed =
         filtered ||
@@ -189,6 +224,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     void clearFilters() {
       _search.clear();
       _tags = const LibTags();
+      _watch = LibWatch.any;
       ref.read(libraryServiceProvider.notifier).set('');
       _setView(availability: LibStatus.all);
     }
@@ -232,6 +268,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     );
     Future<void> refresh() async {
       ref.invalidate(libraryProvider(kind));
+      ref.invalidate(jellyfinSource);
       await ref.read(libraryProvider(kind).future);
     }
 
@@ -337,6 +374,28 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                               _setView(availability: availability),
                         ),
                       ),
+                      if (canWatch)
+                        SizedBox(
+                          width: wide ? 210 : 150,
+                          child: Select<LibWatch>(
+                            label: 'Jellyfin',
+                            value: watch,
+                            items: {
+                              for (final w in LibWatch.values) w: w.label,
+                            },
+                            onChanged: (v) => setState(() => _watch = v),
+                          ),
+                        ),
+                      SizedBox(
+                        width: wide ? 210 : 150,
+                        child: Select<String>(
+                          label: 'Since',
+                          value: tags.since,
+                          items: sinceYears(),
+                          onChanged: (v) =>
+                              setState(() => _tags = _tags.copyWith(since: v)),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -366,6 +425,34 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           tags.language,
                           (String v) => _tags.copyWith(language: v),
                         ),
+                        (
+                          'Status',
+                          'Any status',
+                          runs,
+                          tags.run,
+                          (String v) => _tags.copyWith(run: v),
+                        ),
+                        (
+                          'Quality profile',
+                          'Any profile',
+                          profiles,
+                          tags.profile,
+                          (String v) => _tags.copyWith(profile: v),
+                        ),
+                        (
+                          'Folder',
+                          'Any folder',
+                          folders,
+                          tags.folder,
+                          (String v) => _tags.copyWith(folder: v),
+                        ),
+                        (
+                          'Tag',
+                          'Any tag',
+                          labels,
+                          tags.tag,
+                          (String v) => _tags.copyWith(tag: v),
+                        ),
                       ])
                         if (choices.isNotEmpty)
                           SizedBox(
@@ -373,7 +460,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                             child: Select<String>(
                               label: label,
                               value: value,
-                              items: {'': any, for (final c in choices) c: c},
+                              items: {
+                                '': any,
+                                for (final c in choices)
+                                  c: label == 'Status'
+                                      ? '${c[0].toUpperCase()}${c.substring(1)}'
+                                      : c,
+                              },
                               onChanged: (v) =>
                                   setState(() => _tags = apply(v)),
                             ),
@@ -413,10 +506,21 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       onTap: () => ref.invalidate(queueProvider),
                     ),
                   ),
+                if (jellyfinPending && jellyfin.hasError)
+                  CenterMessage(
+                    'Couldn’t load Jellyfin',
+                    body: errorText(jellyfin.error!),
+                    action: Btn(
+                      'Try again',
+                      compact: true,
+                      onTap: () => ref.invalidate(jellyfinSource),
+                    ),
+                  ),
                 if ((lib.isLoading && items.isEmpty) ||
-                    (queuePending && !downloads.hasError))
+                    (queuePending && !downloads.hasError) ||
+                    (jellyfinPending && !jellyfin.hasError))
                   const SkeletonGrid(),
-                if (!queuePending &&
+                if (!pending &&
                     lib.hasValue &&
                     items.isEmpty &&
                     (lib.value?.errors.isEmpty ?? true))
@@ -450,6 +554,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     child: ProblemPanel(
                       failure: f,
                       onFix: () => ref.invalidate(queueProvider),
+                    ),
+                  ),
+                for (final f
+                    in jellyfin?.value?.errors ?? const <ServiceFailure>[])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ProblemPanel(
+                      failure: f,
+                      onFix: () => ref.invalidate(jellyfinSource),
                     ),
                   ),
                 for (final f in lib.value?.errors ?? const <ServiceFailure>[])
@@ -490,6 +603,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     final item = items[i];
                     return _Tile(
                       item,
+                      state: libraryState(item, queue),
                       key: ValueKey(item.id),
                       selected: split && item.id == _selectedId,
                       onTap: split
@@ -546,21 +660,27 @@ class _Tile extends StatelessWidget {
   const _Tile(
     this.item, {
     super.key,
+    required this.state,
     required this.onTap,
     required this.selected,
   });
   final MediaItem item;
+  final LibState state;
   final VoidCallback onTap;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final complete = item.totalCount > 0 && item.haveCount >= item.totalCount;
-    final status = item.kind == MediaKind.movie
-        ? (item.haveCount > 0 ? ('On disk', C.success) : ('Missing', C.warning))
-        : (complete
-              ? ('Complete', C.success)
-              : ('${item.haveCount}/${item.totalCount}', C.warning));
+    final movie = item.kind == MediaKind.movie;
+    final count = '${item.haveCount}/${item.totalCount}';
+    final status = switch (state) {
+      LibState.complete => (movie ? 'On disk' : 'Complete', C.success),
+      LibState.downloading => ('Downloading', C.accent),
+      LibState.partial => (count, item.monitored ? C.warning : C.meta),
+      LibState.missing => (movie ? 'Missing' : count, C.warning),
+      LibState.unreleased => (movie ? 'Unreleased' : 'Not aired', C.meta),
+      LibState.unmonitored => ('Not monitored', C.meta),
+    };
     return Semantics(
       button: true,
       selected: selected,

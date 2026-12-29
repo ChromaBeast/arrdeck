@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/content_rating.dart';
 import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
@@ -239,6 +240,7 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
               'oldest': 'Oldest',
               'title': 'Title',
               'status': 'Status',
+              'availability': 'Availability',
             }),
           ],
         ),
@@ -270,6 +272,17 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
               ),
           ],
         ),
+      if (res.value?.hasMore ?? false) ...[
+        const SizedBox(height: 12),
+        Center(
+          child: Btn(
+            'Load older requests',
+            compact: true,
+            loading: res.isLoading,
+            onTap: ref.read(requestsTakeProvider.notifier).more,
+          ),
+        ),
+      ],
     ];
     final body = PageBody(wide: wide, onRefresh: refresh, children: children);
     return Scaffold(body: wide ? body : SafeArea(child: body));
@@ -419,7 +432,9 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       error = null;
     });
     try {
-      final r = await ref.read(backendProvider).discover(svc.id, asked);
+      final r = await ref
+          .read(backendProvider)
+          .discover(svc.id, asked, ratings: ref.read(needsRatingsProvider));
       if (mounted && asked == term) setState(() => results = r);
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
@@ -429,14 +444,20 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
   }
 
   Future<void> _request(DiscoverItem d) async {
-    String? seasons;
-    if (d.kind == MediaKind.series) {
-      seasons = await askSeasons(context, d.title);
-      if (seasons == null || !mounted) return;
-    }
+    if (busy.contains(d.tmdbId)) return;
     setState(() => busy.add(d.tmdbId));
     try {
-      await ref.read(backendProvider).requestMedia(d, seasons: seasons);
+      final choice = await askRequest(
+        context,
+        ref,
+        serviceId: d.serviceId,
+        kind: d.kind,
+        title: d.title,
+      );
+      if (choice == null || !mounted) return;
+      await ref
+          .read(backendProvider)
+          .requestMedia(d, seasons: choice.seasons, is4K: choice.is4K);
       ref.invalidate(requestsProvider);
       if (!mounted) return;
       setState(() => requested.add(d.tmdbId));
@@ -451,7 +472,15 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final found = results ?? const <DiscoverItem>[];
+    final limit = ref.watch(maxRatingProvider);
+    // A limit turned on after this search has no ratings to go by yet.
+    ref.listen(needsRatingsProvider, (_, on) {
+      if (on && term.isNotEmpty) _run();
+    });
+    final found = [
+      for (final d in results ?? const <DiscoverItem>[])
+        if (withinRating(d.certification, limit)) d,
+    ];
     final list = filterSeerr(found, picks);
     final body = PageBody(
       wide: wide,
@@ -491,10 +520,16 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                 'series': 'TV',
               }),
               FilterChoice(
+                'genre',
+                'Genre',
+                anyOption('Any genre', found.expand((d) => d.genres)),
+              ),
+              FilterChoice(
                 'language',
                 'Language',
                 anyOption('Any language', found.map((d) => d.originalLanguage)),
               ),
+              FilterChoice('since', 'Released since', sinceYears()),
               const FilterChoice('sort', 'Sort by', {
                 '': 'Relevance',
                 'year': 'Year',
@@ -567,7 +602,12 @@ class _DiscoverRow extends StatelessWidget {
                   style: T.row,
                 ),
                 Text(
-                  d.kind == MediaKind.movie ? 'Movie' : 'TV show',
+                  [
+                    d.kind == MediaKind.movie ? 'Movie' : 'TV show',
+                    if (d.rating != null) '${d.rating!.toStringAsFixed(1)}/10',
+                    ?d.certification,
+                    if (d.genres.isNotEmpty) d.genres.take(2).join(', '),
+                  ].join(' · '),
                   style: T.sec,
                 ),
                 if (d.overview != null)

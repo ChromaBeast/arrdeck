@@ -131,6 +131,7 @@ fn show_title(show: &Value) -> Option<DiscoverTitle> {
         genres: strings(show, "genres"),
         certification: None,
         original_language: str_of(show, "language"),
+        popularity: None,
         release_date: str_of(show, "premiered"),
         state: DiscoverState::Missing,
         library_id: None,

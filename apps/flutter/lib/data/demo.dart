@@ -504,6 +504,9 @@ class DemoBackend implements Backend {
       MediaKind.artist => null,
     },
     originalLanguage: 'English',
+    qualityProfile: 'HD-1080p',
+    rootFolder: '/media/${k.name}',
+    tags: const [],
   );
 
   late final _tv = [
@@ -818,7 +821,7 @@ class DemoBackend implements Backend {
   String _slug(String t) =>
       t.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
 
-  JellyfinItem _item(String id) {
+  JellyfinItem _item(String id, {int? year}) {
     final st = _jf[id] ?? (pos: 0, played: false, fav: false);
     if (id.startsWith('e')) {
       final n = int.tryParse(id.substring(1)) ?? 1;
@@ -846,6 +849,7 @@ class DemoBackend implements Backend {
         itemId: id,
         itemType: 'Series',
         title: title,
+        year: year,
         positionSecs: _b(0),
         played: st.played,
         favorite: st.fav,
@@ -858,8 +862,8 @@ class DemoBackend implements Backend {
       itemId: id,
       itemType: 'Movie',
       title: title,
-      subtitle: '2024',
-      year: 2024,
+      subtitle: '${year ?? 2024}',
+      year: year ?? 2024,
       runtimeSecs: _b(id == 'm-nightjar' ? 6120 : _demoRuntime),
       positionSecs: _b(st.pos),
       played: st.played,
@@ -1019,8 +1023,20 @@ class DemoBackend implements Backend {
         favorite: false,
       ),
     ],
+    recentlyAdded: [_item('m-nightjar')],
     errors: const [],
   );
+
+  @override
+  Future<JellyfinLibrary> jellyfinLibrary({required bool series}) async =>
+      JellyfinLibrary(
+        items: [
+          for (final m in series ? _tv : _movies)
+            if (m.haveCount > 0)
+              (await jellyfinTitle(m.title, m.year, series: series))!,
+        ],
+        errors: const [],
+      );
 
   @override
   Future<JellyfinItem?> nextEpisode(
@@ -1042,11 +1058,11 @@ class DemoBackend implements Backend {
     if (series) {
       final id = title == 'Harbor Lights' ? 'harbor' : 's-${_slug(title)}';
       _titles.putIfAbsent(id, () => title);
-      return _item(id);
+      return _item(id, year: year);
     }
     final id = 'm-${_slug(title)}';
     _titles.putIfAbsent(id, () => title);
-    return _item(id);
+    return _item(id, year: year);
   }
 
   @override
@@ -1285,8 +1301,15 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<List<Release>> indexerSearch(String serviceId, String term) async {
-    if (term.trim().isEmpty) return const [];
+  Future<List<Release>> indexerSearch(
+    String serviceId,
+    String term, {
+    List<int> categories = const [],
+    int offset = 0,
+  }) async {
+    if (term.trim().isEmpty || offset > 0) return const [];
+    // Everything here is TV.
+    if (categories.isNotEmpty && !categories.contains(5000)) return const [];
     Release r(
       int g,
       String t,
@@ -1408,6 +1431,7 @@ class DemoBackend implements Backend {
     int minutesAgo, {
     List<int> seasons = const [],
     int? tmdbId,
+    bool is4K = false,
   }) => MediaRequest(
     id: 'seerr:$id',
     serviceId: 'seerr',
@@ -1422,7 +1446,7 @@ class DemoBackend implements Backend {
     requestedBy: by,
     requestedAt: _s(_today.subtract(Duration(minutes: minutesAgo))),
     seasons: Int32List.fromList(seasons),
-    is4K: false,
+    is4K: is4K,
   );
 
   void _setStatus(MediaRequest r, RequestStatus status, Availability a) {
@@ -1440,12 +1464,16 @@ class DemoBackend implements Backend {
       0,
       seasons: x.seasons.toList(),
       tmdbId: x.tmdbId,
+      is4K: x.is4K,
     );
   }
 
   @override
-  Future<RequestsResponse> requests() async =>
-      RequestsResponse(requests: [..._requests], errors: const []);
+  Future<RequestsResponse> requests({int take = 200}) async => RequestsResponse(
+    requests: _requests.take(take).toList(),
+    hasMore: _requests.length > take,
+    errors: const [],
+  );
 
   @override
   Future<void> approveRequest(MediaRequest request) async =>
@@ -1462,7 +1490,11 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<List<DiscoverItem>> discover(String serviceId, String term) async {
+  Future<List<DiscoverItem>> discover(
+    String serviceId,
+    String term, {
+    bool ratings = false,
+  }) async {
     if (term.trim().isEmpty) return const [];
     DiscoverItem d(int id, MediaKind k, String t, int y, Availability a) =>
         DiscoverItem(
@@ -1474,6 +1506,7 @@ class DemoBackend implements Backend {
           overview: 'A fictional title used for the demo.',
           posterUrl: null,
           availability: a,
+          genres: const ['Drama'],
         );
     return [
       d(501, MediaKind.movie, 'Night Ferry', 2024, Availability.unknown),
@@ -1489,7 +1522,15 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<void> requestMedia(DiscoverItem item, {String? seasons}) async {
+  Future<RequestOptions> requestOptions(String serviceId) async =>
+      const RequestOptions(movie4K: false, series4K: false);
+
+  @override
+  Future<void> requestMedia(
+    DiscoverItem item, {
+    String? seasons,
+    bool is4K = false,
+  }) async {
     _discoverRequested.add(item.tmdbId);
     _requests.insert(
       0,
@@ -1503,6 +1544,7 @@ class DemoBackend implements Backend {
         'You',
         0,
         tmdbId: item.tmdbId,
+        is4K: is4K,
         // Demo shows have two seasons.
         seasons: item.kind != MediaKind.series
             ? const []
@@ -1746,17 +1788,18 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<DiscoverResponse> discoverHome() async => DiscoverResponse(
-    rows: [
-      for (final (id, title, ids) in _rows)
-        DiscoverRow(
-          id: id,
-          title: title,
-          items: [for (final i in ids) _discoverTitle(i)],
-        ),
-    ],
-    errors: const [],
-  );
+  Future<DiscoverResponse> discoverHome({bool ratings = false}) async =>
+      DiscoverResponse(
+        rows: [
+          for (final (id, title, ids) in _rows)
+            DiscoverRow(
+              id: id,
+              title: title,
+              items: [for (final i in ids) _discoverTitle(i)],
+            ),
+        ],
+        errors: const [],
+      );
 
   @override
   Future<SearchResult> discoverLookup(
@@ -1779,12 +1822,26 @@ class DemoBackend implements Backend {
   Future<List<DiscoverTitle>> discoverMore(
     String serviceId,
     String rowId,
-    int page,
-  ) async => page > 2
+    int page, {
+    bool ratings = false,
+  }) async => page > 2
       ? const []
       : [
           for (final (_, _, ids) in _rows)
             for (final i in ids) _discoverTitle(i),
+        ];
+
+  @override
+  Future<List<DiscoverTitle>> discoverBrowse(
+    String serviceId,
+    DiscoverQuery query,
+    int page, {
+    bool ratings = false,
+  }) async => page > 1
+      ? const []
+      : [
+          for (final c in _catalog)
+            if (c.$2 == query.kind) _discoverTitle(c.$1),
         ];
 
   @override

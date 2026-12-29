@@ -301,16 +301,22 @@ class Chapter {
 class ContinueWatching {
   final List<JellyfinItem> resume;
   final List<JellyfinItem> nextUp;
+  final List<JellyfinItem> recentlyAdded;
   final List<ServiceFailure> errors;
 
   const ContinueWatching({
     required this.resume,
     required this.nextUp,
+    required this.recentlyAdded,
     required this.errors,
   });
 
   @override
-  int get hashCode => resume.hashCode ^ nextUp.hashCode ^ errors.hashCode;
+  int get hashCode =>
+      resume.hashCode ^
+      nextUp.hashCode ^
+      recentlyAdded.hashCode ^
+      errors.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -319,6 +325,7 @@ class ContinueWatching {
           runtimeType == other.runtimeType &&
           resume == other.resume &&
           nextUp == other.nextUp &&
+          recentlyAdded == other.recentlyAdded &&
           errors == other.errors;
 }
 
@@ -376,6 +383,8 @@ class DiscoverItem {
   final Availability availability;
   final double? rating;
   final String? originalLanguage;
+  final List<String> genres;
+  final String? certification;
 
   const DiscoverItem({
     required this.serviceId,
@@ -388,6 +397,8 @@ class DiscoverItem {
     required this.availability,
     this.rating,
     this.originalLanguage,
+    required this.genres,
+    this.certification,
   });
 
   @override
@@ -401,7 +412,9 @@ class DiscoverItem {
       posterUrl.hashCode ^
       availability.hashCode ^
       rating.hashCode ^
-      originalLanguage.hashCode;
+      originalLanguage.hashCode ^
+      genres.hashCode ^
+      certification.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -417,7 +430,48 @@ class DiscoverItem {
           posterUrl == other.posterUrl &&
           availability == other.availability &&
           rating == other.rating &&
-          originalLanguage == other.originalLanguage;
+          originalLanguage == other.originalLanguage &&
+          genres == other.genres &&
+          certification == other.certification;
+}
+
+class DiscoverQuery {
+  final MediaKind kind;
+  final String genre;
+  final String language;
+  final int minRating;
+  final int sinceYear;
+  final String sort;
+
+  const DiscoverQuery({
+    required this.kind,
+    required this.genre,
+    required this.language,
+    required this.minRating,
+    required this.sinceYear,
+    required this.sort,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      genre.hashCode ^
+      language.hashCode ^
+      minRating.hashCode ^
+      sinceYear.hashCode ^
+      sort.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DiscoverQuery &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          genre == other.genre &&
+          language == other.language &&
+          minRating == other.minRating &&
+          sinceYear == other.sinceYear &&
+          sort == other.sort;
 }
 
 class DiscoverResponse {
@@ -478,6 +532,7 @@ class DiscoverTitle {
   final String? certification;
   final String? originalLanguage;
   final String? releaseDate;
+  final double? popularity;
   final DiscoverState state;
   final String? libraryId;
   final String? seerrId;
@@ -496,6 +551,7 @@ class DiscoverTitle {
     this.certification,
     this.originalLanguage,
     this.releaseDate,
+    this.popularity,
     required this.state,
     this.libraryId,
     this.seerrId,
@@ -516,6 +572,7 @@ class DiscoverTitle {
       certification.hashCode ^
       originalLanguage.hashCode ^
       releaseDate.hashCode ^
+      popularity.hashCode ^
       state.hashCode ^
       libraryId.hashCode ^
       seerrId.hashCode;
@@ -538,6 +595,7 @@ class DiscoverTitle {
           certification == other.certification &&
           originalLanguage == other.originalLanguage &&
           releaseDate == other.releaseDate &&
+          popularity == other.popularity &&
           state == other.state &&
           libraryId == other.libraryId &&
           seerrId == other.seerrId;
@@ -738,6 +796,8 @@ class JellyfinItem {
   final bool played;
   final bool favorite;
   final int? unplayedCount;
+  final PlatformInt64? tmdbId;
+  final PlatformInt64? tvdbId;
 
   const JellyfinItem({
     required this.serviceId,
@@ -756,6 +816,8 @@ class JellyfinItem {
     required this.played,
     required this.favorite,
     this.unplayedCount,
+    this.tmdbId,
+    this.tvdbId,
   });
 
   @override
@@ -775,7 +837,9 @@ class JellyfinItem {
       positionSecs.hashCode ^
       played.hashCode ^
       favorite.hashCode ^
-      unplayedCount.hashCode;
+      unplayedCount.hashCode ^
+      tmdbId.hashCode ^
+      tvdbId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -797,7 +861,27 @@ class JellyfinItem {
           positionSecs == other.positionSecs &&
           played == other.played &&
           favorite == other.favorite &&
-          unplayedCount == other.unplayedCount;
+          unplayedCount == other.unplayedCount &&
+          tmdbId == other.tmdbId &&
+          tvdbId == other.tvdbId;
+}
+
+class JellyfinLibrary {
+  final List<JellyfinItem> items;
+  final List<ServiceFailure> errors;
+
+  const JellyfinLibrary({required this.items, required this.errors});
+
+  @override
+  int get hashCode => items.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is JellyfinLibrary &&
+          runtimeType == other.runtimeType &&
+          items == other.items &&
+          errors == other.errors;
 }
 
 class LibraryResponse {
@@ -880,6 +964,12 @@ class MediaItem {
   final String? certification;
   final String? originalLanguage;
   final double? rating;
+  final PlatformInt64? tmdbId;
+  final PlatformInt64? tvdbId;
+  final String? qualityProfile;
+  final String? rootFolder;
+  final List<String> tags;
+  final PlatformInt64? releaseDate;
 
   const MediaItem({
     required this.id,
@@ -904,6 +994,12 @@ class MediaItem {
     this.certification,
     this.originalLanguage,
     this.rating,
+    this.tmdbId,
+    this.tvdbId,
+    this.qualityProfile,
+    this.rootFolder,
+    required this.tags,
+    this.releaseDate,
   });
 
   @override
@@ -929,7 +1025,13 @@ class MediaItem {
       genres.hashCode ^
       certification.hashCode ^
       originalLanguage.hashCode ^
-      rating.hashCode;
+      rating.hashCode ^
+      tmdbId.hashCode ^
+      tvdbId.hashCode ^
+      qualityProfile.hashCode ^
+      rootFolder.hashCode ^
+      tags.hashCode ^
+      releaseDate.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -957,7 +1059,13 @@ class MediaItem {
           genres == other.genres &&
           certification == other.certification &&
           originalLanguage == other.originalLanguage &&
-          rating == other.rating;
+          rating == other.rating &&
+          tmdbId == other.tmdbId &&
+          tvdbId == other.tvdbId &&
+          qualityProfile == other.qualityProfile &&
+          rootFolder == other.rootFolder &&
+          tags == other.tags &&
+          releaseDate == other.releaseDate;
 }
 
 enum MediaKind { series, movie, artist }
@@ -1429,6 +1537,7 @@ class QueueItem {
   final TransferProtocol? transferProtocol;
   final String? clientName;
   final String? message;
+  final PlatformInt64? addedAt;
   final ArrLink? arrLink;
   final DownloaderLink? downloaderLink;
 
@@ -1449,6 +1558,7 @@ class QueueItem {
     this.transferProtocol,
     this.clientName,
     this.message,
+    this.addedAt,
     this.arrLink,
     this.downloaderLink,
   });
@@ -1471,6 +1581,7 @@ class QueueItem {
       transferProtocol.hashCode ^
       clientName.hashCode ^
       message.hashCode ^
+      addedAt.hashCode ^
       arrLink.hashCode ^
       downloaderLink.hashCode;
 
@@ -1495,6 +1606,7 @@ class QueueItem {
           transferProtocol == other.transferProtocol &&
           clientName == other.clientName &&
           message == other.message &&
+          addedAt == other.addedAt &&
           arrLink == other.arrLink &&
           downloaderLink == other.downloaderLink;
 }
@@ -1624,16 +1736,39 @@ sealed class RemoteCommand with _$RemoteCommand {
 
 enum ReportEvent { start, progress, stopped }
 
+class RequestOptions {
+  final bool movie4K;
+  final bool series4K;
+
+  const RequestOptions({required this.movie4K, required this.series4K});
+
+  @override
+  int get hashCode => movie4K.hashCode ^ series4K.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RequestOptions &&
+          runtimeType == other.runtimeType &&
+          movie4K == other.movie4K &&
+          series4K == other.series4K;
+}
+
 enum RequestStatus { pending, approved, declined, failed, completed }
 
 class RequestsResponse {
   final List<MediaRequest> requests;
+  final bool hasMore;
   final List<ServiceFailure> errors;
 
-  const RequestsResponse({required this.requests, required this.errors});
+  const RequestsResponse({
+    required this.requests,
+    required this.hasMore,
+    required this.errors,
+  });
 
   @override
-  int get hashCode => requests.hashCode ^ errors.hashCode;
+  int get hashCode => requests.hashCode ^ hasMore.hashCode ^ errors.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1641,6 +1776,7 @@ class RequestsResponse {
       other is RequestsResponse &&
           runtimeType == other.runtimeType &&
           requests == other.requests &&
+          hasMore == other.hasMore &&
           errors == other.errors;
 }
 
@@ -1677,6 +1813,8 @@ class SearchResult {
   final String? certification;
   final String? originalLanguage;
   final double? rating;
+  final int? runtimeMins;
+  final String? status;
   final String payload;
 
   const SearchResult({
@@ -1692,6 +1830,8 @@ class SearchResult {
     this.certification,
     this.originalLanguage,
     this.rating,
+    this.runtimeMins,
+    this.status,
     required this.payload,
   });
 
@@ -1709,6 +1849,8 @@ class SearchResult {
       certification.hashCode ^
       originalLanguage.hashCode ^
       rating.hashCode ^
+      runtimeMins.hashCode ^
+      status.hashCode ^
       payload.hashCode;
 
   @override
@@ -1728,6 +1870,8 @@ class SearchResult {
           certification == other.certification &&
           originalLanguage == other.originalLanguage &&
           rating == other.rating &&
+          runtimeMins == other.runtimeMins &&
+          status == other.status &&
           payload == other.payload;
 }
 

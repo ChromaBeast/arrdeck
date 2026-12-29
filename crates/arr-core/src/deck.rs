@@ -16,6 +16,7 @@ use futures::future::join_all;
 use std::{
     cmp::Ordering,
     collections::{HashMap, HashSet},
+    future::Future,
     sync::RwLock,
 };
 
@@ -115,7 +116,7 @@ impl Service {
                 Some(format!("{on} of {} indexers enabled", all.len()))
             }
             Self::Seerr(c) => {
-                let n = c.requests().await.ok()?.len();
+                let n = c.requests(200).await.ok()?.0.len();
                 Some(plural(n, "recent request", "recent requests"))
             }
         }
@@ -620,24 +621,51 @@ impl ArrDeck {
     /// Resume and next-up rows from every Jellyfin server.
     pub async fn continue_watching(&self) -> ContinueWatching {
         let servers = self.jellyfins();
-        let results = join_all(servers.iter().map(|j| j.continue_watching())).await;
+        let (results, latest) = futures::join!(
+            join_all(servers.iter().map(|j| j.continue_watching())),
+            join_all(servers.iter().map(|j| j.recently_added())),
+        );
         let mut resume = Vec::new();
         let mut next_up = Vec::new();
         let mut errors = Vec::new();
-        for (j, r) in servers.iter().zip(results) {
-            match r {
-                Ok((r, n)) => {
+        let mut recent = Vec::new();
+        for ((j, r), latest) in servers.iter().zip(results).zip(latest) {
+            // One error per server is enough.
+            match (r, latest) {
+                (Err(e), _) => errors.push(failure(&j.id, &j.name, e)),
+                (Ok((r, n)), latest) => {
                     resume.extend(r);
                     next_up.extend(n);
+                    match latest {
+                        Ok(v) => recent.extend(v),
+                        Err(e) => errors.push(failure(&j.id, &j.name, e)),
+                    }
                 }
-                Err(e) => errors.push(failure(&j.id, &j.name, e)),
             }
         }
+        // Newest first across servers; the dates are ISO, so they sort as text.
+        recent.sort_by(|(a, _), (b, _)| b.cmp(a));
         ContinueWatching {
             resume,
             next_up,
+            recently_added: recent.into_iter().map(|(_, i)| i).take(12).collect(),
             errors,
         }
+    }
+
+    /// Every movie (or show) in every Jellyfin server, with played / favourite state.
+    pub async fn jellyfin_library(&self, series: bool) -> JellyfinLibrary {
+        let servers = self.jellyfins();
+        let results = join_all(servers.iter().map(|j| j.titles(series))).await;
+        let mut items = Vec::new();
+        let mut errors = Vec::new();
+        for (j, r) in servers.iter().zip(results) {
+            match r {
+                Ok(mut v) => items.append(&mut v),
+                Err(e) => errors.push(failure(&j.id, &j.name, e)),
+            }
+        }
+        JellyfinLibrary { items, errors }
     }
 
     pub async fn next_episode(
@@ -732,30 +760,39 @@ impl ArrDeck {
         self.find_prowlarr(service_id)?.test_all().await
     }
 
-    /// Manual search across a Prowlarr's indexers. Grab results with [`ArrDeck::grab`].
+    /// Manual search across a Prowlarr's indexers, optionally limited to Newznab
+    /// `categories`. Grab results with [`ArrDeck::grab`].
     pub async fn indexer_search(
         &self,
         service_id: &str,
         term: &str,
+        categories: &[i32],
+        offset: u32,
     ) -> Result<Vec<Release>, ArrError> {
         let term = term.trim();
         if term.is_empty() {
             return Ok(Vec::new());
         }
-        self.find_prowlarr(service_id)?.search(term).await
+        self.find_prowlarr(service_id)?
+            .search(term, categories, offset)
+            .await
     }
 
     // -- Requests (Jellyseerr) ----------------------------------------------
 
-    /// Recent requests from every Jellyseerr server: pending first, then newest.
-    pub async fn requests(&self) -> RequestsResponse {
+    /// The `take` most recent requests of every Jellyseerr server: pending first, then newest.
+    pub async fn requests(&self, take: u32) -> RequestsResponse {
         let servers = self.seerrs();
-        let results = join_all(servers.iter().map(|s| s.requests())).await;
+        let results = join_all(servers.iter().map(|s| s.requests(take))).await;
         let mut requests = Vec::new();
+        let mut has_more = false;
         let mut errors = Vec::new();
         for (s, r) in servers.iter().zip(results) {
             match r {
-                Ok(mut v) => requests.append(&mut v),
+                Ok((mut v, more)) => {
+                    requests.append(&mut v);
+                    has_more |= more;
+                }
                 Err(e) => errors.push(failure(&s.id, &s.name, e)),
             }
         }
@@ -764,7 +801,11 @@ impl ArrDeck {
                 .cmp(&(a.status == RequestStatus::Pending))
                 .then(b.requested_at.cmp(&a.requested_at))
         });
-        RequestsResponse { requests, errors }
+        RequestsResponse {
+            requests,
+            has_more,
+            errors,
+        }
     }
 
     pub async fn approve_request(&self, request: &MediaRequest) -> Result<(), ArrError> {
@@ -785,17 +826,34 @@ impl ArrDeck {
             .await
     }
 
-    /// Searches TMDB through a Jellyseerr server.
+    /// Searches TMDB through a Jellyseerr server. `ratings` also looks up age ratings,
+    /// which takes a call per title.
     pub async fn discover(
         &self,
         service_id: &str,
         term: &str,
+        ratings: bool,
     ) -> Result<Vec<DiscoverItem>, ArrError> {
         let term = term.trim();
         if term.is_empty() {
             return Ok(Vec::new());
         }
-        self.find_seerr(service_id)?.search(term).await
+        let seerr = self.find_seerr(service_id)?;
+        let mut items = seerr.search(term).await?;
+        if ratings {
+            let found = seerr
+                .certifications(items.iter().map(|i| (i.kind, i.tmdb_id)))
+                .await;
+            for i in &mut items {
+                i.certification = found.get(&(i.kind, i.tmdb_id)).cloned();
+            }
+        }
+        Ok(items)
+    }
+
+    /// What a Jellyseerr server lets the user choose when requesting.
+    pub async fn request_options(&self, service_id: &str) -> Result<RequestOptions, ArrError> {
+        self.find_seerr(service_id)?.request_options().await
     }
 
     /// Requests a movie, or a show's seasons ("first", "latest", otherwise all).
@@ -803,9 +861,10 @@ impl ArrDeck {
         &self,
         item: &DiscoverItem,
         seasons: Option<&str>,
+        is_4k: bool,
     ) -> Result<(), ArrError> {
         self.find_seerr(&item.service_id)?
-            .request_media(item.kind, item.tmdb_id, seasons)
+            .request_media(item.kind, item.tmdb_id, seasons, is_4k)
             .await
     }
 
@@ -817,8 +876,9 @@ impl ArrDeck {
     /// endpoints), or else from Radarr's own Discover lists. With Sonarr and no shows
     /// in those rows, TVmaze's popular and new shows are added. Every Sonarr / Radarr
     /// library and queue is checked so titles the user has, or is downloading,
-    /// aren't offered again.
-    pub async fn discover_home(&self) -> DiscoverResponse {
+    /// aren't offered again. `ratings` also looks up the age ratings Jellyseerr's lists
+    /// leave out, which takes a call per title the first time.
+    pub async fn discover_home(&self, ratings: bool) -> DiscoverResponse {
         let seerrs = self.seerrs();
         let arrs: Vec<ArrClient> = self
             .arrs(None)
@@ -881,6 +941,17 @@ impl ArrDeck {
             rows.splice(at..at, tv_rows);
         }
 
+        if ratings {
+            if let Some(s) = rows
+                .iter()
+                .flat_map(|r| &r.items)
+                .find_map(|t| t.seerr_id.as_deref())
+                .and_then(|id| seerrs.iter().find(|s| s.id == id))
+            {
+                rate(s, rows.iter_mut().flat_map(|r| &mut r.items).collect()).await;
+            }
+        }
+
         let holdings = Holdings::gather(&arrs, owned, queues, &mut errors);
         for row in &mut rows {
             for t in &mut row.items {
@@ -898,19 +969,48 @@ impl ArrDeck {
         service_id: &str,
         row_id: &str,
         page: u32,
+        ratings: bool,
     ) -> Result<Vec<DiscoverTitle>, ArrError> {
         let seerr = self.find_seerr(service_id)?;
+        self.marked(&seerr, seerr.discover_page(row_id, page), ratings)
+            .await
+    }
+
+    /// One page of Jellyseerr's whole catalogue narrowed by `query`, marked like
+    /// [`ArrDeck::discover_home`].
+    pub async fn discover_browse(
+        &self,
+        service_id: &str,
+        query: &DiscoverQuery,
+        page: u32,
+        ratings: bool,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
+        let seerr = self.find_seerr(service_id)?;
+        self.marked(&seerr, seerr.browse(query, page), ratings)
+            .await
+    }
+
+    /// Fills in where each of `titles` already is, and its age rating if asked.
+    async fn marked(
+        &self,
+        seerr: &SeerrClient,
+        titles: impl Future<Output = Result<Vec<DiscoverTitle>, ArrError>>,
+        ratings: bool,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
         let arrs: Vec<ArrClient> = self
             .arrs(None)
             .into_iter()
             .filter(|a| a.flavor != Flavor::Lidarr)
             .collect();
         let (items, owned, queues) = futures::join!(
-            seerr.discover_page(row_id, page),
+            titles,
             join_all(arrs.iter().map(|a| a.owned())),
             join_all(arrs.iter().map(|a| a.queue())),
         );
         let mut items = items?;
+        if ratings {
+            rate(seerr, items.iter_mut().collect()).await;
+        }
         // A dead *arr only means fewer titles are marked; the rows already say so.
         let holdings = Holdings::gather(&arrs, owned, queues, &mut Vec::new());
         for t in &mut items {
@@ -1182,6 +1282,23 @@ fn keep_best(map: &mut HashMap<i64, Held>, id: i64, held: Held) {
     }
 }
 
+/// Fills in the age ratings `seerr` knows.
+async fn rate(seerr: &SeerrClient, mut titles: Vec<&mut DiscoverTitle>) {
+    let found = seerr
+        .certifications(
+            titles
+                .iter()
+                .filter(|t| t.seerr_id.is_some())
+                .map(|t| (t.kind, t.tmdb_id)),
+        )
+        .await;
+    for t in &mut titles {
+        if let Some(c) = found.get(&(t.kind, t.tmdb_id)) {
+            t.certification = Some(c.clone());
+        }
+    }
+}
+
 fn downloader_link(item: &QueueItem) -> Result<&DownloaderLink, ArrError> {
     item.downloader_link.as_ref().ok_or_else(|| {
         ArrError::unsupported("This download isn't in a connected download client, so it can't be paused or resumed here")
@@ -1210,6 +1327,7 @@ fn merge_queue(records: Vec<ArrQueueRecord>, mut dl_items: Vec<QueueItem>) -> Ve
         item.media_kind = arr.media_kind;
         item.poster_url = arr.poster_url.clone().or(item.poster_url.take());
         item.arr_link = arr.arr_link.clone();
+        item.added_at = item.added_at.or(arr.added_at);
         // Once the client is done, the *arr knows better (importing, import failed, ...).
         if item.status == QueueStatus::Completed
             || matches!(
@@ -1255,6 +1373,7 @@ mod tests {
             transfer_protocol: Some(TransferProtocol::Torrent),
             client_name: Some("qBittorrent".into()),
             message: None,
+            added_at: None,
             arr_link: None,
             downloader_link: Some(DownloaderLink {
                 service_id: "qb".into(),
@@ -1329,6 +1448,7 @@ mod tests {
             certification: None,
             original_language: None,
             release_date: None,
+            popularity: None,
             state: DiscoverState::Missing,
             library_id: None,
             seerr_id: None,

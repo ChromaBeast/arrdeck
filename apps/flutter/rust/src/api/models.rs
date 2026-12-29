@@ -7,12 +7,13 @@ use flutter_rust_bridge::frb;
 pub use arr_core::{
     ActiveAddress, ActivityEvent, ActivityKind, ActivityResponse, AddContext, AddRequest,
     AddressKind, ArrLink, Availability, CalendarEntry, CalendarResponse, Chapter, ContinueWatching,
-    DashboardResponse, DiscoverItem, DiscoverResponse, DiscoverRow, DiscoverState, DiscoverTitle,
-    DownloaderLink, Episode, Indexer, IndexerTest, IndexersResponse, JellyfinItem, LibraryResponse,
-    LibraryStats, MediaItem, MediaKind, MediaRequest, MediaSegment, MediaTrack, NowPlaying,
-    PlayMethod, PlaybackInfo, PlaybackOptions, PlaybackReport, Profile, QueueItem, QueueResponse,
-    QueueStatus, Release, RemoteCommand, ReportEvent, RequestStatus, RequestsResponse, RootFolder,
-    SearchResult, SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
+    DashboardResponse, DiscoverItem, DiscoverQuery, DiscoverResponse, DiscoverRow, DiscoverState,
+    DiscoverTitle, DownloaderLink, Episode, Indexer, IndexerTest, IndexersResponse, JellyfinItem,
+    JellyfinLibrary, LibraryResponse, LibraryStats, MediaItem, MediaKind, MediaRequest,
+    MediaSegment, MediaTrack, NowPlaying, PlayMethod, PlaybackInfo, PlaybackOptions,
+    PlaybackReport, Profile, QueueItem, QueueResponse, QueueStatus, Release, RemoteCommand,
+    ReportEvent, RequestOptions, RequestStatus, RequestsResponse, RootFolder, SearchResult,
+    SegmentKind, ServiceConfig, ServiceFailure, ServiceInfo, ServiceKind, TrackKind,
     TransferProtocol, Trickplay, WantedItem, WantedResponse,
 };
 
@@ -99,6 +100,12 @@ pub struct _MediaItem {
     pub certification: Option<String>,
     pub original_language: Option<String>,
     pub rating: Option<f64>,
+    pub tmdb_id: Option<i64>,
+    pub tvdb_id: Option<i64>,
+    pub quality_profile: Option<String>,
+    pub root_folder: Option<String>,
+    pub tags: Vec<String>,
+    pub release_date: Option<i64>,
 }
 
 #[frb(mirror(LibraryResponse))]
@@ -160,6 +167,7 @@ pub struct _QueueItem {
     pub transfer_protocol: Option<TransferProtocol>,
     pub client_name: Option<String>,
     pub message: Option<String>,
+    pub added_at: Option<i64>,
     pub arr_link: Option<ArrLink>,
     pub downloader_link: Option<DownloaderLink>,
 }
@@ -205,6 +213,8 @@ pub struct _SearchResult {
     pub certification: Option<String>,
     pub original_language: Option<String>,
     pub rating: Option<f64>,
+    pub runtime_mins: Option<u32>,
+    pub status: Option<String>,
     pub payload: String,
 }
 
@@ -447,12 +457,21 @@ pub struct _JellyfinItem {
     pub played: bool,
     pub favorite: bool,
     pub unplayed_count: Option<u32>,
+    pub tmdb_id: Option<i64>,
+    pub tvdb_id: Option<i64>,
+}
+
+#[frb(mirror(JellyfinLibrary))]
+pub struct _JellyfinLibrary {
+    pub items: Vec<JellyfinItem>,
+    pub errors: Vec<ServiceFailure>,
 }
 
 #[frb(mirror(ContinueWatching))]
 pub struct _ContinueWatching {
     pub resume: Vec<JellyfinItem>,
     pub next_up: Vec<JellyfinItem>,
+    pub recently_added: Vec<JellyfinItem>,
     pub errors: Vec<ServiceFailure>,
 }
 
@@ -539,7 +558,14 @@ pub struct _MediaRequest {
 #[frb(mirror(RequestsResponse))]
 pub struct _RequestsResponse {
     pub requests: Vec<MediaRequest>,
+    pub has_more: bool,
     pub errors: Vec<ServiceFailure>,
+}
+
+#[frb(mirror(RequestOptions))]
+pub struct _RequestOptions {
+    pub movie_4k: bool,
+    pub series_4k: bool,
 }
 
 #[frb(mirror(DiscoverItem))]
@@ -554,6 +580,8 @@ pub struct _DiscoverItem {
     pub availability: Availability,
     pub rating: Option<f64>,
     pub original_language: Option<String>,
+    pub genres: Vec<String>,
+    pub certification: Option<String>,
 }
 
 #[frb(mirror(DiscoverState))]
@@ -580,9 +608,20 @@ pub struct _DiscoverTitle {
     pub certification: Option<String>,
     pub original_language: Option<String>,
     pub release_date: Option<String>,
+    pub popularity: Option<f64>,
     pub state: DiscoverState,
     pub library_id: Option<String>,
     pub seerr_id: Option<String>,
+}
+
+#[frb(mirror(DiscoverQuery))]
+pub struct _DiscoverQuery {
+    pub kind: MediaKind,
+    pub genre: String,
+    pub language: String,
+    pub min_rating: u32,
+    pub since_year: i32,
+    pub sort: String,
 }
 
 #[frb(mirror(DiscoverRow))]

@@ -4,7 +4,10 @@
 use crate::{error::ArrError, http::Http, json::*, model::*};
 use reqwest::{Method, RequestBuilder};
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 
 const TICKS_PER_SECOND: u64 = 10_000_000;
 const TICKS: f64 = TICKS_PER_SECOND as f64;
@@ -338,6 +341,11 @@ impl JellyfinClient {
         let name = str_of(v, "Name").unwrap_or_default();
         let episode = item_type == "Episode";
         let ud = v.get("UserData");
+        let provider = |k: &str| {
+            v.get("ProviderIds")
+                .and_then(|p| int(p, k))
+                .filter(|id| *id > 0)
+        };
         let img = |item: &str, kind: &str, size: &str| {
             format!("{}/Items/{item}/Images/{kind}?{size}", self.http.base())
         };
@@ -398,6 +406,8 @@ impl JellyfinClient {
             unplayed_count: ud
                 .and_then(|u| uint(u, "UnplayedItemCount"))
                 .map(|n| n as u32),
+            tmdb_id: provider("Tmdb"),
+            tvdb_id: provider("Tvdb"),
             item_id: id,
         }
     }
@@ -837,6 +847,61 @@ impl JellyfinClient {
             })
             .collect();
         Ok((resume, next))
+    }
+
+    /// The newest movies and episodes, one per show, each with the date it was added.
+    pub async fn recently_added(&self) -> Result<Vec<(String, JellyfinItem)>, ArrError> {
+        const WANTED: usize = 12;
+        const PAGE: usize = 100;
+        let user = self.user().await?;
+        let mut shows = HashSet::new();
+        let mut out = Vec::new();
+        // A whole show added at once can fill several pages with one title.
+        for page in 0..5 {
+            let rb = self.req(Method::GET, "/Items").query(&[
+                ("userId", user.id.as_str()),
+                ("IncludeItemTypes", "Movie,Episode"),
+                ("Recursive", "true"),
+                ("IsMissing", "false"),
+                ("SortBy", "DateCreated"),
+                ("SortOrder", "Descending"),
+                ("StartIndex", &(page * PAGE).to_string()),
+                ("Limit", &PAGE.to_string()),
+                (
+                    "Fields",
+                    "ProductionYear,PrimaryImageAspectRatio,DateCreated",
+                ),
+                ("EnableImageTypes", "Primary,Backdrop,Thumb"),
+                ("ImageTypeLimit", "1"),
+            ]);
+            let v = self.http.json(rb).await?;
+            let found = array(&v, "Items");
+            for x in found {
+                let item = self.item(x);
+                if item.series_id.clone().is_none_or(|id| shows.insert(id)) {
+                    out.push((str_of(x, "DateCreated").unwrap_or_default(), item));
+                }
+            }
+            if out.len() >= WANTED || found.len() < PAGE {
+                break;
+            }
+        }
+        out.truncate(WANTED);
+        Ok(out)
+    }
+
+    /// Every movie or show with its database ids and the user's played / favourite state.
+    pub async fn titles(&self, series: bool) -> Result<Vec<JellyfinItem>, ArrError> {
+        let user = self.user().await?;
+        let rb = self.req(Method::GET, "/Items").query(&[
+            ("userId", user.id.as_str()),
+            ("IncludeItemTypes", if series { "Series" } else { "Movie" }),
+            ("Recursive", "true"),
+            ("Fields", "ProviderIds,ProductionYear"),
+            ("EnableImages", "false"),
+        ]);
+        let v = self.http.json(rb).await?;
+        Ok(array(&v, "Items").iter().map(|x| self.item(x)).collect())
     }
 
     /// The episode after `item_id` in its series, if there is one.

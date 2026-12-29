@@ -199,16 +199,21 @@ Future<List<IndexerTest>> testIndexers({required String serviceId}) =>
     RustLib.instance.api.crateApiArrTestIndexers(serviceId: serviceId);
 
 /// Manual search across a Prowlarr's indexers; grab results with [`grab`].
+/// `categories` are Newznab ids; none means all.
 Future<List<Release>> indexerSearch({
   required String serviceId,
   required String term,
+  required List<int> categories,
+  required int offset,
 }) => RustLib.instance.api.crateApiArrIndexerSearch(
   serviceId: serviceId,
   term: term,
+  categories: categories,
+  offset: offset,
 );
 
-Future<RequestsResponse> requests() =>
-    RustLib.instance.api.crateApiArrRequests();
+Future<RequestsResponse> requests({required int take}) =>
+    RustLib.instance.api.crateApiArrRequests(take: take);
 
 Future<void> approveRequest({required MediaRequest request}) =>
     RustLib.instance.api.crateApiArrApproveRequest(request: request);
@@ -219,18 +224,34 @@ Future<void> declineRequest({required MediaRequest request}) =>
 Future<void> deleteRequest({required MediaRequest request}) =>
     RustLib.instance.api.crateApiArrDeleteRequest(request: request);
 
+/// `ratings` also looks up age ratings.
 Future<List<DiscoverItem>> discover({
   required String serviceId,
   required String term,
-}) =>
-    RustLib.instance.api.crateApiArrDiscover(serviceId: serviceId, term: term);
+  required bool ratings,
+}) => RustLib.instance.api.crateApiArrDiscover(
+  serviceId: serviceId,
+  term: term,
+  ratings: ratings,
+);
 
-Future<void> requestMedia({required DiscoverItem item, String? seasons}) =>
-    RustLib.instance.api.crateApiArrRequestMedia(item: item, seasons: seasons);
+Future<RequestOptions> requestOptions({required String serviceId}) =>
+    RustLib.instance.api.crateApiArrRequestOptions(serviceId: serviceId);
+
+Future<void> requestMedia({
+  required DiscoverItem item,
+  String? seasons,
+  required bool is4K,
+}) => RustLib.instance.api.crateApiArrRequestMedia(
+  item: item,
+  seasons: seasons,
+  is4K: is4K,
+);
 
 /// Themed rows of titles to browse, each marked with where it already is.
-Future<DiscoverResponse> discoverHome() =>
-    RustLib.instance.api.crateApiArrDiscoverHome();
+/// `ratings` also looks up age ratings, which is slower the first time.
+Future<DiscoverResponse> discoverHome({required bool ratings}) =>
+    RustLib.instance.api.crateApiArrDiscoverHome(ratings: ratings);
 
 /// The Sonarr / Radarr lookup result for a discovered title; add it with [`add`].
 Future<SearchResult> discoverLookup({
@@ -246,11 +267,30 @@ Future<List<DiscoverTitle>> discoverMore({
   required String serviceId,
   required String rowId,
   required int page,
+  required bool ratings,
 }) => RustLib.instance.api.crateApiArrDiscoverMore(
   serviceId: serviceId,
   rowId: rowId,
   page: page,
+  ratings: ratings,
 );
+
+/// One page of Jellyseerr's whole catalogue narrowed by `query`.
+Future<List<DiscoverTitle>> discoverBrowse({
+  required String serviceId,
+  required DiscoverQuery query,
+  required int page,
+  required bool ratings,
+}) => RustLib.instance.api.crateApiArrDiscoverBrowse(
+  serviceId: serviceId,
+  query: query,
+  page: page,
+  ratings: ratings,
+);
+
+/// Every movie (or show) in Jellyfin with played / favourite state.
+Future<JellyfinLibrary> jellyfinLibrary({required bool series}) =>
+    RustLib.instance.api.crateApiArrJellyfinLibrary(series: series);
 
 /// Monitored items that are missing, or below the quality cutoff.
 Future<WantedResponse> wanted({required bool cutoff}) =>

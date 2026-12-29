@@ -304,7 +304,7 @@ async fn main() -> Result<()> {
             print_errors(&res.errors);
         }
         Command::Requests => {
-            let res = deck.requests().await;
+            let res = deck.requests(200).await;
             if cli.json {
                 return print_json(&res);
             }

@@ -1,10 +1,13 @@
 //! Jellyseerr / Overseerr (v1 API): list, approve and decline requests, search TMDB and request titles.
 
 use crate::{error::ArrError, http::Http, json::*, model::*};
-use futures::future::join_all;
+use futures::{future::join_all, stream, StreamExt};
 use reqwest::{Method, RequestBuilder};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex},
+};
 
 const TMDB_POSTER: &str = "https://image.tmdb.org/t/p/w342";
 const TMDB_BACKDROP: &str = "https://image.tmdb.org/t/p/w1280";
@@ -44,6 +47,8 @@ pub(crate) struct SeerrClient {
     pub name: String,
     http: Http,
     api_key: String,
+    /// Age ratings already looked up. They practically never change.
+    ratings: Arc<Mutex<HashMap<(MediaKind, i64), Option<String>>>>,
 }
 
 impl SeerrClient {
@@ -64,6 +69,7 @@ impl SeerrClient {
             name: cfg.name.clone(),
             http: Http::from_config(cfg, false)?,
             api_key,
+            ratings: Arc::default(),
         })
     }
 
@@ -83,10 +89,11 @@ impl SeerrClient {
         Ok(str_of(&status?, "version").unwrap_or_else(|| "unknown".into()))
     }
 
-    /// The 200 most recent requests, newest first, with titles and posters filled in from TMDB.
-    pub async fn requests(&self) -> Result<Vec<MediaRequest>, ArrError> {
+    /// The `take` most recent requests, newest first, with titles and posters filled in from
+    /// TMDB, and whether there are older ones.
+    pub async fn requests(&self, take: u32) -> Result<(Vec<MediaRequest>, bool), ArrError> {
         let rb = self.req(Method::GET, "/request").query(&[
-            ("take", "200"),
+            ("take", take.to_string().as_str()),
             ("skip", "0"),
             ("filter", "all"),
             ("sort", "added"),
@@ -114,10 +121,14 @@ impl SeerrClient {
             .filter_map(|(k, d)| Some((k, d.ok()?)))
             .collect();
 
-        Ok(results
-            .iter()
-            .filter_map(|r| self.request(r, &details))
-            .collect())
+        let total = v.get("pageInfo").and_then(|p| uint(p, "results"));
+        Ok((
+            results
+                .iter()
+                .filter_map(|r| self.request(r, &details))
+                .collect(),
+            total.is_some_and(|n| n > u64::from(take)),
+        ))
     }
 
     fn request(
@@ -221,6 +232,8 @@ impl SeerrClient {
                     availability: availability(x.get("mediaInfo").and_then(|m| int(m, "status"))),
                     rating: num(x, "voteAverage").filter(|r| *r > 0.0),
                     original_language: language_of(x),
+                    genres: genres_of(x),
+                    certification: None,
                 })
             })
             .collect())
@@ -284,6 +297,113 @@ impl SeerrClient {
             .collect())
     }
 
+    /// One page of a filtered listing, straight from TMDB's whole catalogue.
+    pub async fn browse(
+        &self,
+        q: &DiscoverQuery,
+        page: u32,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
+        let movie = q.kind == MediaKind::Movie;
+        let mut params = vec![("page", page.to_string())];
+        if !q.genre.is_empty() {
+            // Movies and shows have different genres; a missing one matches nothing.
+            let Some(id) = genre_id(q.kind, &q.genre) else {
+                return Ok(Vec::new());
+            };
+            params.push(("genre", id.to_string()));
+        }
+        if !q.language.is_empty() {
+            params.push(("language", language_code(&q.language)));
+        }
+        if q.min_rating > 0 {
+            params.push(("voteAverageGte", q.min_rating.to_string()));
+        }
+        let (from, until) = if movie {
+            ("primaryReleaseDateGte", "primaryReleaseDateLte")
+        } else {
+            ("firstAirDateGte", "firstAirDateLte")
+        };
+        if q.since_year > 0 {
+            params.push((from, format!("{}-01-01", q.since_year)));
+        }
+        let sort = match q.sort.as_str() {
+            "rating" => {
+                // A lone 10/10 vote shouldn't top the list.
+                params.push(("voteCountGte", "100".into()));
+                "vote_average.desc"
+            }
+            "newest" => {
+                params.push((until, iso(now()).chars().take(10).collect()));
+                if movie {
+                    "primary_release_date.desc"
+                } else {
+                    "first_air_date.desc"
+                }
+            }
+            "title" if movie => "original_title.asc",
+            "title" => "name.asc",
+            _ => "popularity.desc",
+        };
+        params.push(("sortBy", sort.into()));
+        let path = if movie {
+            "/discover/movies"
+        } else {
+            "/discover/tv"
+        };
+        let v = self
+            .http
+            .json(self.req(Method::GET, path).query(&params))
+            .await?;
+        Ok(array(&v, "results")
+            .iter()
+            .filter_map(|x| self.discover_title(x))
+            .collect())
+    }
+
+    /// US age ratings by kind and TMDB id. Listings don't carry them, so each title is
+    /// looked up once. Titles without one, or that couldn't be looked up, are left out.
+    pub async fn certifications(
+        &self,
+        titles: impl Iterator<Item = (MediaKind, i64)>,
+    ) -> HashMap<(MediaKind, i64), String> {
+        let wanted: HashSet<_> = titles.collect();
+        let missing: Vec<_> = {
+            let known = self.ratings.lock().unwrap_or_else(|e| e.into_inner());
+            wanted
+                .iter()
+                .filter(|k| !known.contains_key(*k))
+                .copied()
+                .collect()
+        };
+        let found: Vec<_> = stream::iter(missing)
+            .map(|(kind, id)| async move { ((kind, id), self.details(kind, id).await) })
+            .buffer_unordered(10)
+            .collect()
+            .await;
+        let mut known = self.ratings.lock().unwrap_or_else(|e| e.into_inner());
+        for (key, details) in found {
+            if let Ok(v) = details {
+                known.insert(key, certification_of(&v));
+            }
+        }
+        wanted
+            .into_iter()
+            .filter_map(|k| Some((k, known.get(&k)?.clone()?)))
+            .collect()
+    }
+
+    /// Which kinds can be requested in 4K on top of the normal request.
+    pub async fn request_options(&self) -> Result<RequestOptions, ArrError> {
+        let v = self
+            .http
+            .json(self.req(Method::GET, "/settings/public"))
+            .await?;
+        Ok(RequestOptions {
+            movie_4k: boolean(&v, "movie4kEnabled").unwrap_or(false),
+            series_4k: boolean(&v, "series4kEnabled").unwrap_or(false),
+        })
+    }
+
     fn discover_title(&self, x: &Value) -> Option<DiscoverTitle> {
         // Trending also lists people; only movies and shows can be added.
         let kind = media_kind(&str_of(x, "mediaType")?)?;
@@ -301,13 +421,11 @@ impl SeerrClient {
             poster_url: poster_of(x),
             backdrop_url: str_of(x, "backdropPath").map(|p| format!("{TMDB_BACKDROP}{p}")),
             rating: num(x, "voteAverage").filter(|r| *r > 0.0),
-            genres: array(x, "genreIds")
-                .iter()
-                .filter_map(|g| genre_name(g.as_i64()?).map(str::to_owned))
-                .collect(),
+            genres: genres_of(x),
             certification: None,
             original_language: language_of(x),
             release_date: str_of(x, "releaseDate").or_else(|| str_of(x, "firstAirDate")),
+            popularity: num(x, "popularity"),
             state: match availability(info.and_then(|m| int(m, "status"))) {
                 Availability::Pending | Availability::Processing => DiscoverState::Requested,
                 Availability::Partial | Availability::Available => DiscoverState::Available,
@@ -344,8 +462,9 @@ impl SeerrClient {
         kind: MediaKind,
         tmdb_id: i64,
         seasons: Option<&str>,
+        is_4k: bool,
     ) -> Result<(), ArrError> {
-        let body = match kind {
+        let mut body = match kind {
             MediaKind::Movie => json!({ "mediaType": "movie", "mediaId": tmdb_id }),
             MediaKind::Series => {
                 let seasons = match seasons {
@@ -360,6 +479,9 @@ impl SeerrClient {
                 return Err(ArrError::unsupported("Jellyseerr can't request music"));
             }
         };
+        if is_4k {
+            body["is4k"] = json!(true);
+        }
         self.http
             .send(self.req(Method::POST, "/request").json(&body))
             .await
@@ -406,10 +528,64 @@ fn genre_name(id: i64) -> Option<&'static str> {
     })
 }
 
+fn genres_of(x: &Value) -> Vec<String> {
+    array(x, "genreIds")
+        .iter()
+        .filter_map(|g| genre_name(g.as_i64()?).map(str::to_owned))
+        .collect()
+}
+
+/// TMDB's id for a genre name, if it has that genre for this kind.
+fn genre_id(kind: MediaKind, name: &str) -> Option<i64> {
+    const BOTH: [i64; 8] = [16, 35, 80, 99, 18, 10751, 9648, 37];
+    const MOVIE: [i64; 11] = [28, 12, 14, 36, 27, 10402, 10749, 878, 53, 10752, 10770];
+    const TV: [i64; 8] = [10759, 10762, 10763, 10764, 10765, 10766, 10767, 10768];
+    let own: &[i64] = if kind == MediaKind::Movie {
+        &MOVIE
+    } else {
+        &TV
+    };
+    BOTH.iter()
+        .chain(own)
+        .copied()
+        .find(|id| genre_name(*id) == Some(name))
+}
+
+/// The US age rating in a movie's or show's details.
+fn certification_of(v: &Value) -> Option<String> {
+    let us = |key: &str| {
+        array(v.get(key)?, "results")
+            .iter()
+            .find(|r| str_of(r, "iso_3166_1").as_deref() == Some("US"))
+    };
+    us("contentRatings")
+        .and_then(|r| str_of(r, "rating"))
+        .or_else(|| {
+            array(us("releases")?, "release_dates")
+                .iter()
+                .find_map(|d| str_of(d, "certification"))
+        })
+}
+
 /// The English name of TMDB's two-letter language code, or the code if it's a rare one.
 fn language_of(x: &Value) -> Option<String> {
     let code = str_of(x, "originalLanguage")?;
-    let name = match code.as_str() {
+    Some(language_name(&code).map_or(code, str::to_owned))
+}
+
+/// The code behind a name from [`language_of`].
+fn language_code(name: &str) -> String {
+    [
+        "en", "es", "fr", "de", "it", "pt", "ja", "ko", "zh", "hi", "ta", "te", "ru", "sv", "da",
+        "no", "nl", "pl", "tr", "ar", "th",
+    ]
+    .iter()
+    .find(|c| language_name(c) == Some(name))
+    .map_or_else(|| name.to_owned(), |c| (*c).to_owned())
+}
+
+fn language_name(code: &str) -> Option<&'static str> {
+    Some(match code {
         "en" => "English",
         "es" => "Spanish",
         "fr" => "French",
@@ -431,9 +607,8 @@ fn language_of(x: &Value) -> Option<String> {
         "tr" => "Turkish",
         "ar" => "Arabic",
         "th" => "Thai",
-        _ => return Some(code),
-    };
-    Some(name.to_owned())
+        _ => return None,
+    })
 }
 
 fn media_kind(t: &str) -> Option<MediaKind> {

@@ -7,7 +7,8 @@ enum LibSort {
   year('Year'),
   size('Size on disk'),
   missing('Missing count'),
-  rating('Rating');
+  rating('Rating'),
+  release('Release date');
 
   const LibSort(this.label);
   final String label;
@@ -39,12 +40,14 @@ bool _isComplete(MediaItem i) =>
 
 bool _isUnreleased(MediaItem i) =>
     i.haveCount == 0 &&
-    const {
-      'tba',
-      'announced',
-      'incinemas',
-      'upcoming',
-    }.contains(i.status.toLowerCase());
+    // Sonarr only counts episodes that have aired.
+    (i.totalCount == 0 ||
+        const {
+          'tba',
+          'announced',
+          'incinemas',
+          'upcoming',
+        }.contains(i.status.toLowerCase()));
 
 int _missingCount(MediaItem i) =>
     !i.monitored || _isUnreleased(i) || i.haveCount >= i.totalCount
@@ -77,6 +80,7 @@ void sortLibrary(List<MediaItem> items, LibSort sort, {bool reversed = false}) {
     LibSort.year => (b.year ?? 0).compareTo(a.year ?? 0),
     LibSort.size => b.sizeOnDisk.toInt().compareTo(a.sizeOnDisk.toInt()),
     LibSort.missing => _missingCount(b).compareTo(_missingCount(a)),
+    LibSort.release => (b.releaseDate ?? 0).compareTo(a.releaseDate ?? 0),
     LibSort.rating => (b.rating ?? 0).compareTo(a.rating ?? 0),
   };
   items.sort((a, b) {
@@ -88,21 +92,136 @@ void sortLibrary(List<MediaItem> items, LibSort sort, {bool reversed = false}) {
 
 /// Narrowing by what the *arr knows about a title. Empty means any.
 class LibTags {
-  const LibTags({this.genre = '', this.certification = '', this.language = ''});
-  final String genre, certification, language;
+  const LibTags({
+    this.genre = '',
+    this.certification = '',
+    this.language = '',
+    this.profile = '',
+    this.folder = '',
+    this.tag = '',
+    this.run = '',
+    this.since = '',
+  });
+  final String genre, certification, language, profile, folder, tag;
+
+  /// "continuing" or "ended", for shows and artists.
+  final String run;
+
+  /// Earliest year.
+  final String since;
 
   bool get isEmpty =>
-      genre.isEmpty && certification.isEmpty && language.isEmpty;
+      genre.isEmpty &&
+      certification.isEmpty &&
+      language.isEmpty &&
+      profile.isEmpty &&
+      folder.isEmpty &&
+      tag.isEmpty &&
+      run.isEmpty &&
+      since.isEmpty;
 
   bool matches(MediaItem i) =>
       (genre.isEmpty || i.genres.contains(genre)) &&
       (certification.isEmpty || i.certification == certification) &&
-      (language.isEmpty || i.originalLanguage == language);
+      (language.isEmpty || i.originalLanguage == language) &&
+      (profile.isEmpty || i.qualityProfile == profile) &&
+      (folder.isEmpty || i.rootFolder == folder) &&
+      (tag.isEmpty || i.tags.contains(tag)) &&
+      (run.isEmpty || i.status.toLowerCase() == run) &&
+      (since.isEmpty || (i.year ?? 0) >= int.parse(since));
 
-  LibTags copyWith({String? genre, String? certification, String? language}) =>
-      LibTags(
-        genre: genre ?? this.genre,
-        certification: certification ?? this.certification,
-        language: language ?? this.language,
-      );
+  LibTags copyWith({
+    String? genre,
+    String? certification,
+    String? language,
+    String? profile,
+    String? folder,
+    String? tag,
+    String? run,
+    String? since,
+  }) => LibTags(
+    genre: genre ?? this.genre,
+    certification: certification ?? this.certification,
+    language: language ?? this.language,
+    profile: profile ?? this.profile,
+    folder: folder ?? this.folder,
+    tag: tag ?? this.tag,
+    run: run ?? this.run,
+    since: since ?? this.since,
+  );
+}
+
+/// What a library tile says about a title that isn't all there.
+enum LibState {
+  complete,
+  partial,
+  downloading,
+  missing,
+  unreleased,
+  unmonitored,
+}
+
+LibState libraryState(MediaItem i, [List<QueueItem> queue = const []]) =>
+    _isComplete(i)
+    ? LibState.complete
+    : isDownloading(i, queue)
+    ? LibState.downloading
+    : i.haveCount > 0
+    ? LibState.partial
+    : !i.monitored
+    ? LibState.unmonitored
+    : _isUnreleased(i)
+    ? LibState.unreleased
+    : LibState.missing;
+
+enum LibWatch {
+  any('Any'),
+  playable('In Jellyfin'),
+  absent('Not in Jellyfin'),
+  watched('Watched'),
+  unwatched('Not watched'),
+  favorite('Favourites');
+
+  const LibWatch(this.label);
+  final String label;
+}
+
+/// Finds library titles in Jellyfin by database id, or by name and year for
+/// titles Jellyfin has no ids for.
+class JellyfinIndex {
+  JellyfinIndex(Iterable<JellyfinItem> items) {
+    for (final j in items) {
+      final keys = [
+        if (j.tmdbId != null) 'tmdb:${j.tmdbId}',
+        if (j.tvdbId != null) 'tvdb:${j.tvdbId}',
+      ];
+      for (final k in keys.isEmpty ? [_name(j.title, j.year)] : keys) {
+        (_by[k] ??= []).add(j);
+      }
+    }
+  }
+  final _by = <String, List<JellyfinItem>>{};
+
+  static String _name(String title, int? year) =>
+      'name:${title.toLowerCase().trim()}:$year';
+
+  /// The title's copies, across servers.
+  Set<JellyfinItem> find(MediaItem i) => {
+    if (i.tmdbId != null) ...?_by['tmdb:${i.tmdbId}'],
+    if (i.tvdbId != null) ...?_by['tvdb:${i.tvdbId}'],
+    if (i.year != null) ...?_by[_name(i.title, i.year)],
+  };
+
+  bool matches(MediaItem i, LibWatch watch) {
+    if (watch == LibWatch.any) return true;
+    final found = find(i);
+    return switch (watch) {
+      LibWatch.any => true,
+      LibWatch.playable => found.isNotEmpty,
+      LibWatch.absent => found.isEmpty,
+      LibWatch.watched => found.any((j) => j.played),
+      LibWatch.unwatched => found.isNotEmpty && !found.any((j) => j.played),
+      LibWatch.favorite => found.any((j) => j.favorite),
+    };
+  }
 }

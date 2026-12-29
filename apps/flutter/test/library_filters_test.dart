@@ -9,6 +9,7 @@ MediaItem item(
   int? year,
   bool monitored = true,
   String status = 'released',
+  int? tmdb,
 }) => MediaItem(
   id: title,
   serviceId: 's',
@@ -26,6 +27,10 @@ MediaItem item(
   genres: const ['Drama'],
   certification: 'PG',
   originalLanguage: 'English',
+  tmdbId: tmdb,
+  qualityProfile: 'HD',
+  rootFolder: '/films',
+  tags: const ['kids'],
 );
 
 void main() {
@@ -92,5 +97,75 @@ void main() {
     expect(list.map((i) => i.title), ['b', 'a', 'c']);
     sortLibrary(list, LibSort.title, reversed: true);
     expect(list.map((i) => i.title), ['c', 'b', 'a']);
+  });
+
+  test('labels a tile by why it is not complete', () {
+    expect(libraryState(item('a', have: 1)), LibState.complete);
+    expect(libraryState(item('a', have: 1, total: 3)), LibState.partial);
+    expect(libraryState(item('a')), LibState.missing);
+    expect(libraryState(item('a', status: 'announced')), LibState.unreleased);
+    expect(libraryState(item('a', total: 0)), LibState.unreleased);
+    expect(libraryState(item('a', monitored: false)), LibState.unmonitored);
+  });
+
+  test('narrows by profile, folder, tag, status and year', () {
+    final i = item('a', year: 2020, status: 'ended');
+    expect(
+      const LibTags(
+        profile: 'HD',
+        folder: '/films',
+        tag: 'kids',
+        run: 'ended',
+        since: '2020',
+      ).matches(i),
+      isTrue,
+    );
+    expect(const LibTags(profile: 'SD').matches(i), isFalse);
+    expect(const LibTags(tag: 'x').matches(i), isFalse);
+    expect(const LibTags(run: 'continuing').matches(i), isFalse);
+    expect(const LibTags(since: '2021').matches(i), isFalse);
+  });
+
+  test('matches Jellyfin by id first, then by name and year', () {
+    JellyfinItem jf(
+      String title, {
+      int? year,
+      int? tmdb,
+      bool played = false,
+      bool favorite = false,
+    }) => JellyfinItem(
+      serviceId: 'jf',
+      itemId: title,
+      itemType: 'Movie',
+      title: title,
+      year: year,
+      positionSecs: BigInt.zero,
+      played: played,
+      favorite: favorite,
+      tmdbId: tmdb,
+    );
+    final index = JellyfinIndex([
+      jf('Der Nachtfalke', tmdb: 5, played: true),
+      jf('Glasswork', year: 2025, favorite: true),
+      // Same name, but known to be another film.
+      jf('Copper Sun', year: 2020, tmdb: 9),
+    ]);
+    bool m(MediaItem i, LibWatch w) => index.matches(i, w);
+    final owl = item('Night Hawk', year: 2020, tmdb: 5);
+    expect(m(owl, LibWatch.watched), isTrue);
+    expect(m(owl, LibWatch.unwatched), isFalse);
+    final glass = item('Glasswork', year: 2025, tmdb: 7);
+    expect(m(glass, LibWatch.playable), isTrue);
+    expect(m(glass, LibWatch.unwatched), isTrue);
+    expect(m(glass, LibWatch.favorite), isTrue);
+    final copper = item('Copper Sun', year: 2020, tmdb: 8);
+    expect(m(copper, LibWatch.absent), isTrue);
+    expect(m(copper, LibWatch.unwatched), isFalse);
+    expect(m(copper, LibWatch.any), isTrue);
+  });
+
+  test('a title with nothing out yet is found under Unreleased', () {
+    final i = item('a', total: 0);
+    expect(matchesStatus(i, LibStatus.unreleased, const []), isTrue);
   });
 }

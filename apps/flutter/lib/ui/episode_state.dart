@@ -19,6 +19,20 @@ QueueItem? episodeDownload(MediaItem item, Episode e, List<QueueItem> queue) {
   return null;
 }
 
+/// Whether [e] belongs under the episode filter [pick]; null shows everything.
+bool matchesEpisode(Episode e, String? pick, [DateTime? now]) {
+  final aired =
+      e.airDate != null &&
+      e.airDate! * 1000 <= (now ?? DateTime.now()).millisecondsSinceEpoch;
+  return switch (pick) {
+    'missing' => !e.hasFile && e.monitored && aired,
+    'ondisk' => e.hasFile,
+    'unaired' => !e.hasFile && !aired,
+    'unmonitored' => !e.monitored,
+    _ => true,
+  };
+}
+
 String downloadLabel(QueueStatus s) => switch (s) {
   QueueStatus.downloading => 'Downloading',
   QueueStatus.stalled => 'Stalled',

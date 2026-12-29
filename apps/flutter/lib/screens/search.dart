@@ -31,6 +31,29 @@ String _kindLabel(MediaKind k) => switch (k) {
   MediaKind.artist => 'Music',
 };
 
+/// "2024 · 7.9/10 · PG-13 · 1 h 52 min · Drama · Released", to judge a title by before adding it.
+String searchFacts(SearchResult r) {
+  final mins = r.runtimeMins ?? 0;
+  final status = switch (r.status) {
+    'inCinemas' => 'In cinemas',
+    null || '' => null,
+    final s => '${s[0].toUpperCase()}${s.substring(1)}',
+  };
+  return [
+    if (r.year != null) '${r.year}',
+    if (r.rating != null) '${r.rating!.toStringAsFixed(1)}/10',
+    ?r.certification,
+    if (mins >= 60 && mins % 60 > 0)
+      '${mins ~/ 60} h ${mins % 60} min'
+    else if (mins >= 60)
+      '${mins ~/ 60} h'
+    else if (mins > 0)
+      '$mins min',
+    if (r.genres.isNotEmpty) r.genres.take(2).join(', '),
+    ?status,
+  ].join(' · ');
+}
+
 /// Opens the search-and-add screen, starting on [kind] when it's configured.
 void openAddTitle(BuildContext context, MediaKind kind) =>
     openPage(context, SearchPage(kind: kind));
@@ -111,6 +134,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       // Genre and language choices come from the results, so they start over.
       picks = {...picks}
         ..remove('genre')
+        ..remove('certification')
         ..remove('language');
       remote = null;
       error = null;
@@ -174,8 +198,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       return '${server.name} (${uri.host}$port${uri.path})';
     }
 
-    final lib =
-        ref.watch(libraryProvider(kind)).value?.items ?? const <MediaItem>[];
+    // Every kind, so a film turns up even while adding shows.
+    final lib = [
+      for (final k in [kind, ..._kinds.where((k) => k != kind)])
+        ...?ref.watch(libraryProvider(k)).value?.items,
+    ];
     final mine = term.isEmpty
         ? const <MediaItem>[]
         : lib
@@ -252,14 +279,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  [
-                    if (r.year != null) '${r.year}',
-                    if (r.overview != null) r.overview!,
-                  ].join(', '),
+                  searchFacts(r),
                   style: T.sec,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (r.overview != null)
+                  Text(
+                    r.overview!,
+                    style: T.meta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
@@ -409,6 +440,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       found.map((r) => r.originalLanguage),
                     ),
                   ),
+                  FilterChoice(
+                    'certification',
+                    'Age rating',
+                    anyOption('Any rating', found.map((r) => r.certification)),
+                  ),
+                  FilterChoice('since', 'Released since', sinceYears()),
                   const FilterChoice('sort', 'Sort by', {
                     '': 'Relevance',
                     'year': 'Year',
@@ -610,15 +647,14 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Text(
-                        [
-                          if (r.year != null) '${r.year}',
-                          if (r.overview != null) r.overview!,
-                        ].join(', '),
-                        style: T.sec,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      Text(searchFacts(r), style: T.sec),
+                      if (r.overview != null)
+                        Text(
+                          r.overview!,
+                          style: T.meta,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                     ],
                   ),
                 ),

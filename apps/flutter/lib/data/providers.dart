@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../src/rust/api/models.dart';
 import 'backend.dart';
+import 'content_rating.dart';
 export 'backend.dart' show errorText;
 import 'demo.dart';
 import 'store.dart';
@@ -206,6 +207,13 @@ final queueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
   return _poll(ref, b.queue);
 });
 
+/// The queue for labelling library tiles, where a slower poll will do.
+final tileQueueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
+  final b = ref.watch(backendProvider);
+  ref.watch(servicesProvider);
+  return _poll(ref, b.queue, every: const Duration(seconds: 15));
+});
+
 /// The queue including finished and seeding downloads, for the Queue screen's
 /// "Show completed".
 final completedQueueProvider = StreamProvider.autoDispose<QueueResponse>((ref) {
@@ -269,13 +277,43 @@ final indexersProvider = FutureProvider.autoDispose<IndexersResponse>((ref) {
 final requestsProvider = StreamProvider.autoDispose<RequestsResponse>((ref) {
   final b = ref.watch(backendProvider);
   ref.watch(servicesProvider);
-  return _poll(ref, b.requests, every: const Duration(seconds: 30));
+  final take = ref.watch(requestsTakeProvider);
+  return _poll(
+    ref,
+    () => b.requests(take: take),
+    every: const Duration(seconds: 30),
+  );
 });
+
+/// How many requests to load; "Load older requests" raises it.
+class RequestsTake extends Notifier<int> {
+  @override
+  int build() => 200;
+  void more() => state += 200;
+}
+
+final requestsTakeProvider = NotifierProvider.autoDispose<RequestsTake, int>(
+  RequestsTake.new,
+);
+
+/// Whether an age limit is on, so listings without age ratings need them looked up.
+final needsRatingsProvider = Provider<bool>(
+  (ref) => ref.watch(maxRatingProvider).isNotEmpty,
+);
+
+/// What Jellyfin has (true: shows, false: movies), for the library's filter.
+final jellyfinLibraryProvider = FutureProvider.autoDispose
+    .family<JellyfinLibrary, bool>((ref, series) {
+      ref.watch(servicesProvider);
+      return ref.watch(backendProvider).jellyfinLibrary(series: series);
+    });
 
 /// Discover rows. Not polled: titles change slowly, and the user can pull to refresh.
 final discoverProvider = FutureProvider.autoDispose<DiscoverResponse>((ref) {
   ref.watch(servicesProvider);
-  return ref.watch(backendProvider).discoverHome();
+  return ref
+      .watch(backendProvider)
+      .discoverHome(ratings: ref.watch(needsRatingsProvider));
 });
 
 /// Number of problems across services and the queue, for the sidebar.
