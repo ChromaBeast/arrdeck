@@ -113,6 +113,7 @@ impl SabClient {
                 transfer_protocol: Some(TransferProtocol::Usenet),
                 client_name: Some(self.name.clone()),
                 message: None,
+                added_at: int(slot, "time_added").filter(|t| *t > 0),
                 arr_link: None,
                 downloader_link: Some(DownloaderLink {
                     service_id: self.id.clone(),

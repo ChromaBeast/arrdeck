@@ -11,13 +11,15 @@ class ReleaseMeta {
     this.leechers,
     this.group,
     this.fullSeason = false,
+    this.formats = const [],
+    this.qualityWeight,
     this.categoryIds = const [],
     this.categoryNames = const [],
   });
 
-  final List<String> languages, categoryNames;
+  final List<String> languages, categoryNames, formats;
   final List<int> categoryIds;
-  final int? score, leechers;
+  final int? score, leechers, qualityWeight;
   final String? group;
   final bool fullSeason;
 
@@ -42,6 +44,8 @@ class ReleaseMeta {
       leechers: number(raw['leechers']),
       group: group is String && group.isNotEmpty ? group : null,
       fullSeason: raw['fullSeason'] == true,
+      formats: pick<String>(raw['customFormats'], 'name'),
+      qualityWeight: number(raw['qualityWeight']),
       categoryIds: pick<int>(raw['categories'], 'id'),
       categoryNames: pick<String>(raw['categories'], 'name'),
     );
@@ -49,19 +53,57 @@ class ReleaseMeta {
 }
 
 String resolutionOf(Release r) {
-  final m = RegExp(r'(2160|1080|720|480)').firstMatch(r.quality);
+  // Prowlarr's quality is a category, so fall back to the release name.
+  final m =
+      RegExp(r'(2160|1080|720|480)').firstMatch(r.quality) ??
+      RegExp(
+        r'\b(2160|1080|720|480)[pi]\b',
+        caseSensitive: false,
+      ).firstMatch(r.title);
   return m == null ? 'Other' : '${m[1]}p';
 }
+
+/// Tags read from the release name, by filter value.
+final releaseSources = {
+  'web': ('WEB', _tag(r'web(-?(dl|rip))?')),
+  'bluray': ('Blu-ray', _tag(r'(blu-?ray|bdrip|brrip|bdremux)')),
+  'remux': ('Remux', _tag(r'(bd)?remux')),
+  'hdtv': ('HDTV', _tag(r'(hdtv|pdtv)')),
+  'dvd': ('DVD', _tag(r'dvd(rip|r|5|9)?')),
+};
+final releaseCodecs = {
+  'hevc': ('HEVC / x265', _tag(r'(hevc|[xh][ .]?265)')),
+  'avc': ('AVC / x264', _tag(r'(avc|[xh][ .]?264)')),
+  'av1': ('AV1', _tag('av1')),
+};
+final releaseRanges = {
+  'hdr': ('HDR', _tag(r'hdr(10)?(\+|p|plus)?')),
+  'dv': ('Dolby Vision', _tag(r'(dv|dovi|dolby[ .]?vision)')),
+};
+final properTag = _tag(r'(proper|repack|rerip)\d?');
+
+RegExp _tag(String pattern) =>
+    RegExp('(?<![a-z0-9])$pattern(?![a-z0-9])', caseSensitive: false);
+
+/// Size ranges in GB, by filter value.
+const releaseSizes = {
+  'small': ('Under 2 GB', 0, 2),
+  'medium': ('2 to 10 GB', 2, 10),
+  'large': ('10 to 30 GB', 10, 30),
+  'huge': ('Over 30 GB', 30, 1 << 20),
+};
 
 const resolutionOrder = ['2160p', '1080p', '720p', '480p', 'Other'];
 
 enum ReleaseSort {
   recommended('Recommended'),
+  quality('Quality'),
   score('Format score'),
   seeders('Seeders'),
   largest('Largest'),
   smallest('Smallest'),
   newest('Newest'),
+  indexer('Indexer'),
   title('Title');
 
   const ReleaseSort(this.label);
@@ -72,11 +114,22 @@ enum ReleaseSort {
 /// Ties keep that order too.
 List<Release> sortReleases(List<Release> releases, ReleaseSort sort) {
   final indexed = releases.indexed.toList();
-  final scores = sort == ReleaseSort.score
-      ? {for (final (i, r) in indexed) i: ReleaseMeta.of(r).score ?? 0}
-      : const <int, int>{};
+  final scores = switch (sort) {
+    ReleaseSort.score => {
+      for (final (i, r) in indexed) i: ReleaseMeta.of(r).score ?? 0,
+    },
+    // Without the profile's own order, by resolution.
+    ReleaseSort.quality => {
+      for (final (i, r) in indexed)
+        i:
+            ReleaseMeta.of(r).qualityWeight ??
+            -resolutionOrder.indexOf(resolutionOf(r)),
+    },
+    _ => const <int, int>{},
+  };
   int compare((int, Release) a, (int, Release) b) => switch (sort) {
     ReleaseSort.recommended => 0,
+    ReleaseSort.quality ||
     ReleaseSort.score => scores[b.$1]!.compareTo(scores[a.$1]!),
     ReleaseSort.seeders => (b.$2.seeders ?? -1).compareTo(a.$2.seeders ?? -1),
     ReleaseSort.largest => b.$2.sizeBytes.toInt().compareTo(
@@ -87,6 +140,9 @@ List<Release> sortReleases(List<Release> releases, ReleaseSort sort) {
     ),
     ReleaseSort.newest => a.$2.ageHours.toInt().compareTo(
       b.$2.ageHours.toInt(),
+    ),
+    ReleaseSort.indexer => a.$2.indexer.toLowerCase().compareTo(
+      b.$2.indexer.toLowerCase(),
     ),
     ReleaseSort.title => a.$2.title.toLowerCase().compareTo(
       b.$2.title.toLowerCase(),

@@ -1,5 +1,6 @@
 import 'package:arrdeck/src/rust/api/models.dart';
 import 'package:arrdeck/ui/release_filters.dart';
+import 'package:arrdeck/ui/screen_filters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Release release(
@@ -79,5 +80,43 @@ void main() {
     expect(of('{}', 'TV/HD'), ReleaseCategory.tv);
     expect(of('{}', 'XXX/x264'), ReleaseCategory.adult);
     expect(of('{}', 'Books'), ReleaseCategory.other);
+  });
+
+  test('sorts by quality, from the profile or the resolution', () {
+    final weighted = [
+      release('a', payload: '{"qualityWeight":5}'),
+      release('b', payload: '{"qualityWeight":9}'),
+    ];
+    expect(sortReleases(weighted, ReleaseSort.quality).first.title, 'b');
+    final plain = [
+      release('x.720p', quality: 'TV/HD'),
+      release('x.2160p', quality: 'TV/HD'),
+    ];
+    expect(sortReleases(plain, ReleaseSort.quality).first.title, 'x.2160p');
+  });
+
+  test('reads source, codec, HDR, proper and size', () {
+    const gb = 1 << 30;
+    final list = [
+      release('Owl.2024.2160p.WEB-DL.DV.HDR10.H.265-A', size: 15 * gb),
+      release('Owl.2024.1080p.BluRay.PROPER.x264-B', size: 9 * gb),
+      release('The.Webster.Hdrop.S01.720p.HDTV-C', size: gb),
+    ];
+    List<String> by(String key, String value) => [
+      for (final r in filterReleases(list, {key: value}))
+        r.title.substring(r.title.length - 1),
+    ];
+    expect(by('source', 'web'), ['A']);
+    expect(by('source', 'bluray'), ['B']);
+    expect(by('source', 'hdtv'), ['C']);
+    expect(by('codec', 'hevc'), ['A']);
+    expect(by('codec', 'avc'), ['B']);
+    expect(by('range', 'hdr'), ['A']);
+    expect(by('range', 'dv'), ['A']);
+    expect(by('proper', 'only'), ['B']);
+    expect(by('size', 'small'), ['C']);
+    expect(by('size', 'medium'), ['B']);
+    expect(by('size', 'large'), ['A']);
+    expect(by('resolution', '1080p'), ['A', 'B', 'C']);
   });
 }

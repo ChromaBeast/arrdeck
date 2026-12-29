@@ -504,6 +504,9 @@ class DemoBackend implements Backend {
       MediaKind.artist => null,
     },
     originalLanguage: 'English',
+    qualityProfile: 'HD-1080p',
+    rootFolder: '/media/${k.name}',
+    tags: const [],
   );
 
   late final _tv = [
@@ -1019,8 +1022,20 @@ class DemoBackend implements Backend {
         favorite: false,
       ),
     ],
+    recentlyAdded: [_item('m-nightjar')],
     errors: const [],
   );
+
+  @override
+  Future<JellyfinLibrary> jellyfinLibrary({required bool series}) async =>
+      JellyfinLibrary(
+        items: [
+          for (final m in series ? _tv : _movies)
+            if (m.haveCount > 0)
+              (await jellyfinTitle(m.title, m.year, series: series))!,
+        ],
+        errors: const [],
+      );
 
   @override
   Future<JellyfinItem?> nextEpisode(
@@ -1285,8 +1300,13 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<List<Release>> indexerSearch(String serviceId, String term) async {
-    if (term.trim().isEmpty) return const [];
+  Future<List<Release>> indexerSearch(
+    String serviceId,
+    String term, {
+    List<int> categories = const [],
+    int offset = 0,
+  }) async {
+    if (term.trim().isEmpty || offset > 0) return const [];
     Release r(
       int g,
       String t,
@@ -1444,8 +1464,11 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<RequestsResponse> requests() async =>
-      RequestsResponse(requests: [..._requests], errors: const []);
+  Future<RequestsResponse> requests({int take = 200}) async => RequestsResponse(
+    requests: [..._requests],
+    hasMore: false,
+    errors: const [],
+  );
 
   @override
   Future<void> approveRequest(MediaRequest request) async =>
@@ -1462,7 +1485,11 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<List<DiscoverItem>> discover(String serviceId, String term) async {
+  Future<List<DiscoverItem>> discover(
+    String serviceId,
+    String term, {
+    bool ratings = false,
+  }) async {
     if (term.trim().isEmpty) return const [];
     DiscoverItem d(int id, MediaKind k, String t, int y, Availability a) =>
         DiscoverItem(
@@ -1474,6 +1501,7 @@ class DemoBackend implements Backend {
           overview: 'A fictional title used for the demo.',
           posterUrl: null,
           availability: a,
+          genres: const ['Drama'],
         );
     return [
       d(501, MediaKind.movie, 'Night Ferry', 2024, Availability.unknown),
@@ -1489,7 +1517,15 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<void> requestMedia(DiscoverItem item, {String? seasons}) async {
+  Future<RequestOptions> requestOptions(String serviceId) async =>
+      const RequestOptions(movie4K: false, series4K: false);
+
+  @override
+  Future<void> requestMedia(
+    DiscoverItem item, {
+    String? seasons,
+    bool is4K = false,
+  }) async {
     _discoverRequested.add(item.tmdbId);
     _requests.insert(
       0,
@@ -1746,17 +1782,18 @@ class DemoBackend implements Backend {
   }
 
   @override
-  Future<DiscoverResponse> discoverHome() async => DiscoverResponse(
-    rows: [
-      for (final (id, title, ids) in _rows)
-        DiscoverRow(
-          id: id,
-          title: title,
-          items: [for (final i in ids) _discoverTitle(i)],
-        ),
-    ],
-    errors: const [],
-  );
+  Future<DiscoverResponse> discoverHome({bool ratings = false}) async =>
+      DiscoverResponse(
+        rows: [
+          for (final (id, title, ids) in _rows)
+            DiscoverRow(
+              id: id,
+              title: title,
+              items: [for (final i in ids) _discoverTitle(i)],
+            ),
+        ],
+        errors: const [],
+      );
 
   @override
   Future<SearchResult> discoverLookup(
@@ -1779,12 +1816,26 @@ class DemoBackend implements Backend {
   Future<List<DiscoverTitle>> discoverMore(
     String serviceId,
     String rowId,
-    int page,
-  ) async => page > 2
+    int page, {
+    bool ratings = false,
+  }) async => page > 2
       ? const []
       : [
           for (final (_, _, ids) in _rows)
             for (final i in ids) _discoverTitle(i),
+        ];
+
+  @override
+  Future<List<DiscoverTitle>> discoverBrowse(
+    String serviceId,
+    DiscoverQuery query,
+    int page, {
+    bool ratings = false,
+  }) async => page > 1
+      ? const []
+      : [
+          for (final c in _catalog)
+            if (c.$2 == query.kind) _discoverTitle(c.$1),
         ];
 
   @override

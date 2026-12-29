@@ -27,52 +27,87 @@ class ContinueWatchingSection extends ConsumerWidget {
     final cw = ref.watch(continueWatchingProvider).value;
     final items = [...?cw?.resume, ...?cw?.nextUp];
     if (items.isEmpty) return const SizedBox.shrink();
-    Future<void> open(JellyfinItem it) async {
-      await openItem(
-        context,
-        serviceId: it.serviceId,
-        itemId: it.itemId,
-        title: it.title,
-      );
-      ref.invalidate(continueWatchingProvider);
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ContinueHero(item: items.first, onTap: () => open(items.first)),
+        ContinueHero(
+          item: items.first,
+          onTap: () => _open(context, ref, items.first),
+        ),
         if (items.length > 1) ...[
           const SectionHeader('More to watch'),
-          SizedBox(
-            height: 124 + MediaQuery.textScalerOf(context).scale(44),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length - 1,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, i) => ContinueCard(
-                item: items[i + 1],
-                onTap: () => open(items[i + 1]),
-              ),
-            ),
-          ),
+          _CardRow(items.sublist(1)),
         ],
       ],
     );
   }
 }
 
+/// What Jellyfin added last. Sits low on Home, so downloads stay near the top.
+class RecentlyAddedSection extends ConsumerWidget {
+  const RecentlyAddedSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items =
+        ref.watch(continueWatchingProvider).value?.recentlyAdded ?? const [];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader('Recently added'),
+        _CardRow(items, added: true),
+      ],
+    );
+  }
+}
+
+Future<void> _open(BuildContext context, WidgetRef ref, JellyfinItem it) async {
+  await openItem(
+    context,
+    serviceId: it.serviceId,
+    itemId: it.itemId,
+    title: it.title,
+  );
+  ref.invalidate(continueWatchingProvider);
+}
+
+class _CardRow extends ConsumerWidget {
+  const _CardRow(this.items, {this.added = false});
+  final List<JellyfinItem> items;
+  final bool added;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SizedBox(
+    height: 124 + MediaQuery.textScalerOf(context).scale(44),
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      itemBuilder: (context, i) => ContinueCard(
+        item: items[i],
+        line: added ? _subtitle(items[i]) : null,
+        onTap: () => _open(context, ref, items[i]),
+      ),
+    ),
+  );
+}
+
+/// "S1 E4 · The Fog Bell", or a movie's year.
+String _subtitle(JellyfinItem item) => item.subtitle == null
+    ? ''
+    : prettySub(
+        item.itemType == 'Movie' ? MediaKind.movie : null,
+        item.subtitle,
+      );
+
 /// "S1 E4 · The Fog Bell · 7 min left".
 String _resumeLine(JellyfinItem item) {
   final run = item.runtimeSecs?.toInt() ?? 0;
   final pos = item.positionSecs.toInt();
-  final sub = item.subtitle == null
-      ? null
-      : prettySub(
-          item.itemType == 'Movie' ? MediaKind.movie : null,
-          item.subtitle,
-        );
+  final sub = _subtitle(item);
   return [
-    if (sub != null && sub.isNotEmpty) sub,
+    if (sub.isNotEmpty) sub,
     if (pos > 0 && run > 0) timeLeft(run - pos) else 'Next up',
   ].join(' · ');
 }
@@ -196,8 +231,11 @@ class ContinueHero extends StatelessWidget {
 }
 
 class ContinueCard extends StatelessWidget {
-  const ContinueCard({super.key, required this.item, this.onTap});
+  const ContinueCard({super.key, required this.item, this.onTap, this.line});
   final JellyfinItem item;
+
+  /// Replaces the time left or "Next up".
+  final String? line;
   final VoidCallback? onTap;
 
   static const width = 220.0;
@@ -242,7 +280,7 @@ class ContinueCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              _resumeLine(item),
+              line ?? _resumeLine(item),
               style: T.meta,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

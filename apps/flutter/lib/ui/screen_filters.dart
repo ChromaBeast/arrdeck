@@ -1,4 +1,5 @@
 import '../src/rust/api/models.dart';
+import 'filter_panel.dart';
 import 'release_filters.dart';
 
 /// Sorts a copy, keeping the incoming order for ties.
@@ -40,6 +41,7 @@ List<QueueItem> filterQueue(
     'eta' => (a, b) => (a.etaSeconds?.toInt() ?? 1 << 40).compareTo(
       b.etaSeconds?.toInt() ?? 1 << 40,
     ),
+    'added' => (a, b) => (b.addedAt ?? 0).compareTo(a.addedAt ?? 0),
     'size' => (a, b) => b.sizeBytes.toInt().compareTo(a.sizeBytes.toInt()),
     'title' => (a, b) => _text(a.title, b.title),
     _ => null,
@@ -64,6 +66,9 @@ List<MediaRequest> filterRequests(
     'oldest' => (a, b) => (a.requestedAt ?? 0).compareTo(b.requestedAt ?? 0),
     'title' => (a, b) => _text(a.title, b.title),
     'status' => (a, b) => a.status.index.compareTo(b.status.index),
+    'availability' => (a, b) => b.availability.index.compareTo(
+      a.availability.index,
+    ),
     _ => null,
   },
 );
@@ -112,8 +117,58 @@ List<Indexer> filterIndexers(
   },
 );
 
-/// Narrows a release list beyond resolution. [term] matches the release name,
-/// which is where source, codec, HDR and proper / repack tags are.
+bool _tagged(Release r, Map<String, (String, RegExp)> tags, String? pick) =>
+    pick == null || (tags[pick]?.$2.hasMatch(r.title) ?? true);
+
+bool _sized(Release r, String? pick) {
+  final range = releaseSizes[pick];
+  if (range == null) return true;
+  final gb = r.sizeBytes.toInt() / (1 << 30);
+  return gb >= range.$2 && gb < range.$3;
+}
+
+/// Dropdowns for what's in a release's name and size, shared by both release lists.
+List<FilterChoice> releaseNameChoices() => [
+  FilterChoice('source', 'Source', {
+    '': 'Any source',
+    for (final e in releaseSources.entries) e.key: e.value.$1,
+  }),
+  FilterChoice('codec', 'Codec', {
+    '': 'Any codec',
+    for (final e in releaseCodecs.entries) e.key: e.value.$1,
+  }),
+  FilterChoice('range', 'HDR', {
+    '': 'Any',
+    for (final e in releaseRanges.entries) e.key: e.value.$1,
+  }),
+  FilterChoice('size', 'Size', {
+    '': 'Any size',
+    for (final e in releaseSizes.entries) e.key: e.value.$1,
+  }),
+  const FilterChoice('proper', 'Proper or repack', {'': 'Any', 'only': 'Only'}),
+];
+
+const seedersChoice = FilterChoice('seeders', 'Seeders', {
+  '': 'Any number',
+  '1': '1 or more',
+  '10': '10 or more',
+  '50': '50 or more',
+});
+
+/// Years on offer in "since" filters.
+Map<String, String> sinceYears() {
+  final year = DateTime.now().year;
+  return {
+    '': 'Any year',
+    for (final y in [year, year - 4, year - 9, year - 26]) '$y': '$y',
+  };
+}
+
+bool _since(int? year, String? pick) =>
+    pick == null || (year ?? 0) >= int.parse(pick);
+
+/// Narrows a release list. [term] matches the release name, which is also where
+/// source, codec, HDR and proper / repack tags are read from.
 List<Release> filterReleases(
   List<Release> items,
   Map<String, String> picks, [
@@ -132,6 +187,13 @@ List<Release> filterReleases(
         (picks['seeders'] == null ||
             r.protocol != TransferProtocol.torrent ||
             (r.seeders ?? 0) >= int.parse(picks['seeders']!)) &&
+        (picks['resolution'] == null ||
+            resolutionOf(r) == picks['resolution']) &&
+        _tagged(r, releaseSources, picks['source']) &&
+        _tagged(r, releaseCodecs, picks['codec']) &&
+        _tagged(r, releaseRanges, picks['range']) &&
+        _sized(r, picks['size']) &&
+        (picks['proper'] == null || properTag.hasMatch(r.title)) &&
         _has(r.title, term))
       r,
 ];
@@ -145,6 +207,9 @@ List<SearchResult> filterSearch(
     for (final r in items)
       if ((picks['added'] == null || !r.alreadyAdded) &&
           (picks['genre'] == null || r.genres.contains(picks['genre'])) &&
+          (picks['certification'] == null ||
+              r.certification == picks['certification']) &&
+          _since(r.year, picks['since']) &&
           (picks['language'] == null ||
               r.originalLanguage == picks['language']))
         r,
@@ -168,6 +233,8 @@ List<DiscoverItem> filterSeerr(
               d.availability == Availability.unknown ||
               d.availability == Availability.partial) &&
           (picks['kind'] == null || d.kind.name == picks['kind']) &&
+          (picks['genre'] == null || d.genres.contains(picks['genre'])) &&
+          _since(d.year, picks['since']) &&
           (picks['language'] == null ||
               d.originalLanguage == picks['language']))
         d,

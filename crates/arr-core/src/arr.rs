@@ -4,6 +4,7 @@
 use crate::{error::ArrError, http::Http, json::*, model::*};
 use reqwest::{Method, RequestBuilder};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Flavor {
@@ -109,14 +110,27 @@ impl ArrClient {
 
     pub async fn library(&self) -> Result<Vec<MediaItem>, ArrError> {
         let path = format!("/{}", self.flavor.resource());
-        let v = self.http.json(self.req(Method::GET, &path)).await?;
+        let (v, profiles, tags) = futures::join!(
+            self.http.json(self.req(Method::GET, &path)),
+            self.http.json(self.req(Method::GET, "/qualityprofile")),
+            self.http.json(self.req(Method::GET, "/tag")),
+        );
+        let v = v?;
         let list = v
             .as_array()
             .ok_or_else(|| self.http.parse_err("expected a list"))?;
-        Ok(list.iter().filter_map(|x| self.media_item(x)).collect())
+        // Only names for filters: the library still loads without them.
+        let names = Names {
+            profiles: names_by_id(&profiles.unwrap_or(Value::Null), "name"),
+            tags: names_by_id(&tags.unwrap_or(Value::Null), "label"),
+        };
+        Ok(list
+            .iter()
+            .filter_map(|x| self.media_item(x, &names))
+            .collect())
     }
 
-    fn media_item(&self, v: &Value) -> Option<MediaItem> {
+    fn media_item(&self, v: &Value, names: &Names) -> Option<MediaItem> {
         let native_id = int(v, "id")?;
         let stats = v.get("statistics").cloned().unwrap_or(Value::Null);
         let title = match self.flavor {
@@ -172,6 +186,25 @@ impl ArrClient {
             certification: str_of(v, "certification"),
             original_language: language_of(v),
             rating: score(v),
+            tmdb_id: int(v, "tmdbId").filter(|id| *id > 0),
+            tvdb_id: int(v, "tvdbId").filter(|id| *id > 0),
+            quality_profile: int(v, "qualityProfileId")
+                .and_then(|id| names.profiles.get(&id).cloned()),
+            root_folder: str_of(v, "rootFolderPath"),
+            tags: array(v, "tags")
+                .iter()
+                .filter_map(|t| names.tags.get(&t.as_i64()?).cloned())
+                .collect(),
+            release_date: match self.flavor {
+                Flavor::Sonarr => {
+                    timestamp(v, "nextAiring").or_else(|| timestamp(v, "previousAiring"))
+                }
+                Flavor::Radarr => ["inCinemas", "digitalRelease", "physicalRelease"]
+                    .iter()
+                    .filter_map(|k| timestamp(v, k))
+                    .min(),
+                Flavor::Lidarr => None,
+            },
         })
     }
 
@@ -286,6 +319,7 @@ impl ArrClient {
                 },
                 client_name: str_of(r, "downloadClient"),
                 message,
+                added_at: timestamp(r, "added"),
                 arr_link: Some(ArrLink {
                     service_id: self.id.clone(),
                     queue_id: id,
@@ -679,6 +713,8 @@ impl ArrClient {
             certification: str_of(x, "certification"),
             original_language: language_of(x),
             rating: score(x),
+            runtime_mins: uint(x, "runtime").filter(|m| *m > 0).map(|m| m as u32),
+            status: str_of(x, "status"),
             payload: x.to_string(),
         })
     }
@@ -788,6 +824,7 @@ impl ArrClient {
             release_date: ["digitalRelease", "physicalRelease", "inCinemas"]
                 .iter()
                 .find_map(|k| str_of(x, k)?.get(..10).map(str::to_owned)),
+            popularity: num(x, "popularity"),
             state: if boolean(x, "isExisting").unwrap_or(false) {
                 DiscoverState::Wanted
             } else {
@@ -882,7 +919,7 @@ impl ArrClient {
             .http
             .json(self.req(Method::POST, &path).json(&body))
             .await?;
-        self.media_item(&created)
+        self.media_item(&created, &Names::default())
             .ok_or_else(|| self.http.parse_err("unexpected response after adding"))
     }
 
@@ -979,6 +1016,20 @@ impl ArrClient {
             .await
             .map(|_| ())
     }
+}
+
+/// What a library item's ids stand for.
+#[derive(Default)]
+struct Names {
+    profiles: HashMap<i64, String>,
+    tags: HashMap<i64, String>,
+}
+
+fn names_by_id(v: &Value, key: &str) -> HashMap<i64, String> {
+    array_of(v)
+        .iter()
+        .filter_map(|x| Some((int(x, "id")?, str_of(x, key)?)))
+        .collect()
 }
 
 fn profiles_of(v: &Value) -> Vec<Profile> {

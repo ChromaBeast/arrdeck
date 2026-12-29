@@ -107,16 +107,20 @@ impl ArrDeckClient {
         &self,
         service_id: String,
         term: String,
+        categories: Vec<i32>,
+        offset: u32,
     ) -> Result<Vec<Release>, ArrError> {
-        self.deck.indexer_search(&service_id, &term).await
+        self.deck
+            .indexer_search(&service_id, &term, &categories, offset)
+            .await
     }
 
     pub async fn grab(&self, release: Release) -> Result<(), ArrError> {
         self.deck.grab(&release).await
     }
 
-    pub async fn requests(&self) -> RequestsResponse {
-        self.deck.requests().await
+    pub async fn requests(&self, take: u32) -> RequestsResponse {
+        self.deck.requests(take).await
     }
 
     pub async fn approve_request(&self, request: MediaRequest) -> Result<(), ArrError> {
@@ -135,20 +139,28 @@ impl ArrDeckClient {
         &self,
         service_id: String,
         term: String,
+        ratings: bool,
     ) -> Result<Vec<DiscoverItem>, ArrError> {
-        self.deck.discover(&service_id, &term).await
+        self.deck.discover(&service_id, &term, ratings).await
+    }
+
+    pub async fn request_options(&self, service_id: String) -> Result<RequestOptions, ArrError> {
+        self.deck.request_options(&service_id).await
     }
 
     pub async fn request_media(
         &self,
         item: DiscoverItem,
         seasons: Option<String>,
+        is_4k: bool,
     ) -> Result<(), ArrError> {
-        self.deck.request_media(&item, seasons.as_deref()).await
+        self.deck
+            .request_media(&item, seasons.as_deref(), is_4k)
+            .await
     }
 
-    pub async fn discover_home(&self) -> DiscoverResponse {
-        self.deck.discover_home().await
+    pub async fn discover_home(&self, ratings: bool) -> DiscoverResponse {
+        self.deck.discover_home(ratings).await
     }
 
     pub async fn discover_more(
@@ -156,8 +168,27 @@ impl ArrDeckClient {
         service_id: String,
         row_id: String,
         page: u32,
+        ratings: bool,
     ) -> Result<Vec<DiscoverTitle>, ArrError> {
-        self.deck.discover_more(&service_id, &row_id, page).await
+        self.deck
+            .discover_more(&service_id, &row_id, page, ratings)
+            .await
+    }
+
+    pub async fn discover_browse(
+        &self,
+        service_id: String,
+        query: DiscoverQuery,
+        page: u32,
+        ratings: bool,
+    ) -> Result<Vec<DiscoverTitle>, ArrError> {
+        self.deck
+            .discover_browse(&service_id, &query, page, ratings)
+            .await
+    }
+
+    pub async fn jellyfin_library(&self, series: bool) -> JellyfinLibrary {
+        self.deck.jellyfin_library(series).await
     }
 
     pub async fn wanted(&self, cutoff: bool) -> WantedResponse {

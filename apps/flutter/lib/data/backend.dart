@@ -53,6 +53,9 @@ abstract class Backend {
   );
   Future<void> reportPlayback(PlaybackReport report);
   Future<ContinueWatching> continueWatching();
+
+  /// Every movie (or show) in Jellyfin with played / favourite state.
+  Future<JellyfinLibrary> jellyfinLibrary({required bool series});
   Future<JellyfinItem?> nextEpisode(
     String serviceId,
     String seriesId,
@@ -71,24 +74,50 @@ abstract class Backend {
   Future<IndexersResponse> indexers();
   Future<void> setIndexerEnabled(Indexer indexer, bool enabled);
   Future<List<IndexerTest>> testIndexers(String serviceId);
-  Future<List<Release>> indexerSearch(String serviceId, String term);
+
+  /// [categories] are Newznab ids; none means all.
+  Future<List<Release>> indexerSearch(
+    String serviceId,
+    String term, {
+    List<int> categories = const [],
+    int offset = 0,
+  });
 
   // Jellyseerr
-  Future<RequestsResponse> requests();
+  /// The [take] most recent requests of each server.
+  Future<RequestsResponse> requests({int take = 200});
   Future<void> approveRequest(MediaRequest request);
   Future<void> declineRequest(MediaRequest request);
   Future<void> deleteRequest(MediaRequest request);
-  Future<List<DiscoverItem>> discover(String serviceId, String term);
-  Future<void> requestMedia(DiscoverItem item, {String? seasons});
+  Future<List<DiscoverItem>> discover(
+    String serviceId,
+    String term, {
+    bool ratings = false,
+  });
+  Future<RequestOptions> requestOptions(String serviceId);
+  Future<void> requestMedia(
+    DiscoverItem item, {
+    String? seasons,
+    bool is4K = false,
+  });
 
-  // Discover
-  Future<DiscoverResponse> discoverHome();
+  // Discover. `ratings` also looks up age ratings, which Jellyseerr's lists omit.
+  Future<DiscoverResponse> discoverHome({bool ratings = false});
   Future<SearchResult> discoverLookup(String serviceId, DiscoverTitle title);
   Future<List<DiscoverTitle>> discoverMore(
     String serviceId,
     String rowId,
-    int page,
-  );
+    int page, {
+    bool ratings = false,
+  });
+
+  /// One page of Jellyseerr's whole catalogue narrowed by [query].
+  Future<List<DiscoverTitle>> discoverBrowse(
+    String serviceId,
+    DiscoverQuery query,
+    int page, {
+    bool ratings = false,
+  });
   Future<WantedResponse> wanted(bool cutoff);
 
   /// Grabs, imports and failures after [since], oldest first.
@@ -183,6 +212,9 @@ class RustBackend implements Backend {
   @override
   Future<ContinueWatching> continueWatching() => api.continueWatching();
   @override
+  Future<JellyfinLibrary> jellyfinLibrary({required bool series}) =>
+      api.jellyfinLibrary(series: series);
+  @override
   Future<JellyfinItem?> nextEpisode(
     String serviceId,
     String seriesId,
@@ -214,11 +246,21 @@ class RustBackend implements Backend {
   Future<List<IndexerTest>> testIndexers(String serviceId) =>
       api.testIndexers(serviceId: serviceId);
   @override
-  Future<List<Release>> indexerSearch(String serviceId, String term) =>
-      api.indexerSearch(serviceId: serviceId, term: term);
+  Future<List<Release>> indexerSearch(
+    String serviceId,
+    String term, {
+    List<int> categories = const [],
+    int offset = 0,
+  }) => api.indexerSearch(
+    serviceId: serviceId,
+    term: term,
+    categories: categories,
+    offset: offset,
+  );
 
   @override
-  Future<RequestsResponse> requests() => api.requests();
+  Future<RequestsResponse> requests({int take = 200}) =>
+      api.requests(take: take);
   @override
   Future<void> approveRequest(MediaRequest request) =>
       api.approveRequest(request: request);
@@ -229,14 +271,24 @@ class RustBackend implements Backend {
   Future<void> deleteRequest(MediaRequest request) =>
       api.deleteRequest(request: request);
   @override
-  Future<List<DiscoverItem>> discover(String serviceId, String term) =>
-      api.discover(serviceId: serviceId, term: term);
+  Future<List<DiscoverItem>> discover(
+    String serviceId,
+    String term, {
+    bool ratings = false,
+  }) => api.discover(serviceId: serviceId, term: term, ratings: ratings);
   @override
-  Future<void> requestMedia(DiscoverItem item, {String? seasons}) =>
-      api.requestMedia(item: item, seasons: seasons);
+  Future<RequestOptions> requestOptions(String serviceId) =>
+      api.requestOptions(serviceId: serviceId);
+  @override
+  Future<void> requestMedia(
+    DiscoverItem item, {
+    String? seasons,
+    bool is4K = false,
+  }) => api.requestMedia(item: item, seasons: seasons, is4K: is4K);
 
   @override
-  Future<DiscoverResponse> discoverHome() => api.discoverHome();
+  Future<DiscoverResponse> discoverHome({bool ratings = false}) =>
+      api.discoverHome(ratings: ratings);
   @override
   Future<SearchResult> discoverLookup(String serviceId, DiscoverTitle title) =>
       api.discoverLookup(serviceId: serviceId, title: title);
@@ -244,8 +296,26 @@ class RustBackend implements Backend {
   Future<List<DiscoverTitle>> discoverMore(
     String serviceId,
     String rowId,
-    int page,
-  ) => api.discoverMore(serviceId: serviceId, rowId: rowId, page: page);
+    int page, {
+    bool ratings = false,
+  }) => api.discoverMore(
+    serviceId: serviceId,
+    rowId: rowId,
+    page: page,
+    ratings: ratings,
+  );
+  @override
+  Future<List<DiscoverTitle>> discoverBrowse(
+    String serviceId,
+    DiscoverQuery query,
+    int page, {
+    bool ratings = false,
+  }) => api.discoverBrowse(
+    serviceId: serviceId,
+    query: query,
+    page: page,
+    ratings: ratings,
+  );
   @override
   Future<WantedResponse> wanted(bool cutoff) => api.wanted(cutoff: cutoff);
 

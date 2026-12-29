@@ -302,6 +302,7 @@ class _QueuePageState extends ConsumerState<QueuePage> {
               'speed': 'Speed',
               'eta': 'Time left',
               'size': 'Size',
+              'added': 'Date added',
               'title': 'Title',
             }),
             const FilterChoice('completed', 'Finished', {

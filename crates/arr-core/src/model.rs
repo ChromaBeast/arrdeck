@@ -155,6 +155,16 @@ pub struct MediaItem {
     pub original_language: Option<String>,
     /// User score out of 10.
     pub rating: Option<f64>,
+    pub tmdb_id: Option<i64>,
+    pub tvdb_id: Option<i64>,
+    /// Name of the quality profile.
+    pub quality_profile: Option<String>,
+    pub root_folder: Option<String>,
+    /// Tag labels.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Next (or else last) air date for shows, first release for movies.
+    pub release_date: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -264,6 +274,8 @@ pub struct QueueItem {
     pub client_name: Option<String>,
     /// Warning / error text worth showing.
     pub message: Option<String>,
+    /// When the download was added, where the service says.
+    pub added_at: Option<i64>,
     pub arr_link: Option<ArrLink>,
     pub downloader_link: Option<DownloaderLink>,
 }
@@ -326,6 +338,9 @@ pub struct SearchResult {
     pub certification: Option<String>,
     pub original_language: Option<String>,
     pub rating: Option<f64>,
+    pub runtime_mins: Option<u32>,
+    /// Raw status from the service ("continuing", "ended", "released", ...).
+    pub status: Option<String>,
     /// The raw lookup object; sent back unchanged by [`crate::ArrDeck::add`].
     pub payload: String,
 }
@@ -682,6 +697,16 @@ pub struct JellyfinItem {
     pub favorite: bool,
     /// Series only.
     pub unplayed_count: Option<u32>,
+    pub tmdb_id: Option<i64>,
+    pub tvdb_id: Option<i64>,
+}
+
+/// Every movie or show in Jellyfin, to match against the library.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct JellyfinLibrary {
+    pub items: Vec<JellyfinItem>,
+    pub errors: Vec<ServiceFailure>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -691,6 +716,8 @@ pub struct ContinueWatching {
     pub resume: Vec<JellyfinItem>,
     /// The next unwatched episode of shows in progress.
     pub next_up: Vec<JellyfinItem>,
+    /// Newest movies and episodes, one per show.
+    pub recently_added: Vec<JellyfinItem>,
     pub errors: Vec<ServiceFailure>,
 }
 
@@ -816,7 +843,17 @@ pub struct MediaRequest {
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct RequestsResponse {
     pub requests: Vec<MediaRequest>,
+    /// Older requests were left out; ask for a bigger `take` to get them.
+    pub has_more: bool,
     pub errors: Vec<ServiceFailure>,
+}
+
+/// Which kinds a Jellyseerr takes separate 4K requests for.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct RequestOptions {
+    pub movie_4k: bool,
+    pub series_4k: bool,
 }
 
 /// A movie or show found through Jellyseerr's search, ready to request.
@@ -834,6 +871,10 @@ pub struct DiscoverItem {
     pub availability: Availability,
     pub rating: Option<f64>,
     pub original_language: Option<String>,
+    #[serde(default)]
+    pub genres: Vec<String>,
+    /// US age rating; only looked up when asked for.
+    pub certification: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -878,11 +919,29 @@ pub struct DiscoverTitle {
     pub original_language: Option<String>,
     /// "YYYY-MM-DD" when known.
     pub release_date: Option<String>,
+    /// TMDB's popularity number; only good for ordering.
+    pub popularity: Option<f64>,
     pub state: DiscoverState,
     /// The [`MediaItem::id`] when it's already in Sonarr / Radarr.
     pub library_id: Option<String>,
     /// The Jellyseerr server that listed it, which can also take a request for it.
     pub seerr_id: Option<String>,
+}
+
+/// A filtered Discover listing. Empty or zero means "any".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct DiscoverQuery {
+    /// Series or Movie.
+    pub kind: MediaKind,
+    /// Genre name, as in [`DiscoverTitle::genres`].
+    pub genre: String,
+    /// Language name, as in [`DiscoverTitle::original_language`].
+    pub language: String,
+    pub min_rating: u32,
+    pub since_year: i32,
+    /// "rating", "newest", "title", or anything else for popularity.
+    pub sort: String,
 }
 
 /// One themed row ("Trending now", "Popular movies", ...).

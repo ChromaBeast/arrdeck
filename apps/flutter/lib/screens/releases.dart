@@ -190,12 +190,8 @@ class _ReleasesViewState extends ConsumerState<ReleasesView> {
                   'season': 'Season packs',
                   'single': 'Single releases',
                 }),
-                const FilterChoice('seeders', 'Seeders', {
-                  '': 'Any number',
-                  '1': '1 or more',
-                  '10': '10 or more',
-                  '50': '50 or more',
-                }),
+                seedersChoice,
+                ...releaseNameChoices(),
               ],
             ),
             const SizedBox(height: 8),
@@ -253,6 +249,7 @@ class ReleaseRow extends StatelessWidget {
     final details = [
       if (meta.languages.isNotEmpty) meta.languages.join(' + '),
       if (meta.score != null) 'Score ${meta.score}',
+      if (meta.formats.isNotEmpty) meta.formats.join(' + '),
       if (meta.fullSeason) 'Full season',
       ?meta.group,
     ].join(', ');

@@ -396,6 +396,7 @@ class OverviewPage extends ConsumerWidget {
           upcoming(),
           if (hasProwlarr) indexers(),
         ],
+        if (hasJellyfin) const RecentlyAddedSection(),
         // Discover lives here too, so everything is on one screen.
         const DiscoverSection(),
       ],

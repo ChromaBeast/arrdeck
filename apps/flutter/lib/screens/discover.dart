@@ -13,6 +13,7 @@ import '../ui/rows.dart';
 import '../ui/season_choice.dart';
 import '../ui/widgets.dart';
 import 'detail.dart';
+import 'requests.dart';
 import 'search.dart';
 import 'services.dart';
 
@@ -111,13 +112,16 @@ Future<DiscoverState?> sendForDownload(
   }
   final seerr = _seerrFor(services, t);
   if (seerr == null) return null;
-  String? seasons;
-  if (t.kind == MediaKind.series) {
-    if (!context.mounted) return null;
-    seasons = await askSeasons(context, t.title);
-    // The page may have closed while the dialog was up.
-    if (seasons == null || !context.mounted) return null;
-  }
+  if (!context.mounted) return null;
+  final choice = await askRequest(
+    context,
+    ref,
+    serviceId: seerr.id,
+    kind: t.kind,
+    title: t.title,
+  );
+  // The page may have closed while the dialog was up.
+  if (choice == null || !context.mounted) return null;
   try {
     await backend.requestMedia(
       DiscoverItem(
@@ -129,8 +133,10 @@ Future<DiscoverState?> sendForDownload(
         overview: t.overview,
         posterUrl: t.posterUrl,
         availability: Availability.unknown,
+        genres: t.genres,
       ),
-      seasons: seasons,
+      seasons: choice.seasons,
+      is4K: choice.is4K,
     );
   } catch (e) {
     if (context.mounted) toast(context, errorText(e), error: true);
@@ -342,6 +348,18 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    IconButton(
+                      tooltip: 'Search',
+                      icon: const Icon(
+                        Icons.search,
+                        size: 22,
+                        color: C.secondary,
+                      ),
+                      onPressed: () =>
+                          services.any((s) => s.kind == ServiceKind.jellyseerr)
+                          ? openPage(context, const DiscoverPage())
+                          : openAddTitle(context, MediaKind.movie),
+                    ),
                     Btn(
                       showFilters ? 'Hide filters' : 'Filters',
                       compact: true,
@@ -403,6 +421,7 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
             child: _FilterPanel(
               filters: filters,
               titles: everything,
+              whole: everything.any((t) => t.seerrId != null),
               wide: wide,
               onChanged: (f) => setState(() => filters = f),
             ),
@@ -444,7 +463,29 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
             ),
           );
         }
+        // Jellyseerr can search everything it knows, not just the rows below.
+        final seerrId = everything
+            .map((t) => t.seerrId)
+            .whereType<String>()
+            .firstOrNull;
+        if (filters.isSearch && seerrId != null) {
+          for (final kind in const [MediaKind.movie, MediaKind.series]) {
+            if (filters.kind != null && filters.kind != kind) continue;
+            final query = filters.queryFor(kind);
+            children.add(
+              _BrowseRow(
+                key: ValueKey((seerrId, query)),
+                serviceId: seerrId,
+                query: query,
+                narrow: (found) => filters.apply(found, limit),
+                pad: pad,
+                wide: wide,
+              ),
+            );
+          }
+        }
         for (final (row, _) in rows) {
+          final source = row.items.firstOrNull?.seerrId;
           children.add(
             _PosterRow(
               key: ValueKey('row-${row.id}'),
@@ -452,7 +493,16 @@ class _DiscoverHomePageState extends ConsumerState<DiscoverHomePage> {
               title: row.title,
               items: row.items,
               // Only Jellyseerr's lists have further pages.
-              source: row.items.firstOrNull?.seerrId,
+              more: source == null
+                  ? null
+                  : (page) => ref
+                        .read(backendProvider)
+                        .discoverMore(
+                          source,
+                          row.id,
+                          page,
+                          ratings: ref.read(needsRatingsProvider),
+                        ),
               narrow: (more) => filters.apply(more, limit),
               pad: pad,
               wide: wide,
@@ -672,11 +722,15 @@ class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
     required this.filters,
     required this.titles,
+    required this.whole,
     required this.wide,
     required this.onChanged,
   });
   final DiscoverFilters filters;
   final List<DiscoverTitle> titles;
+
+  /// Whether filters search a whole catalogue, not only [titles].
+  final bool whole;
   final bool wide;
   final ValueChanged<DiscoverFilters> onChanged;
 
@@ -685,11 +739,14 @@ class _FilterPanel extends StatelessWidget {
     List<String> values(Iterable<String?> all, String chosen) =>
         {...all.whereType<String>(), if (chosen.isNotEmpty) chosen}.toList()
           ..sort();
-    final genres = values(titles.expand((t) => t.genres), filters.genre);
-    final languages = values(
-      titles.map((t) => t.originalLanguage),
-      filters.language,
-    );
+    final genres = values([
+      ...titles.expand((t) => t.genres),
+      if (whole) ...discoverGenres,
+    ], filters.genre);
+    final languages = values([
+      ...titles.map((t) => t.originalLanguage),
+      if (whole) ...discoverLanguages,
+    ], filters.language);
     final year = DateTime.now().year;
     Widget box<V>(
       String label,
@@ -763,10 +820,75 @@ class _FilterPanel extends StatelessWidget {
   }
 }
 
+typedef _Browse = ({String serviceId, DiscoverQuery query, bool ratings});
+
+final _browseProvider = FutureProvider.autoDispose
+    .family<List<DiscoverTitle>, _Browse>((ref, b) {
+      ref.watch(servicesProvider);
+      return ref
+          .watch(backendProvider)
+          .discoverBrowse(b.serviceId, b.query, 1, ratings: b.ratings);
+    });
+
+/// Everything of one kind that matches the filters.
+class _BrowseRow extends ConsumerWidget {
+  const _BrowseRow({
+    super.key,
+    required this.serviceId,
+    required this.query,
+    required this.narrow,
+    required this.pad,
+    required this.wide,
+  });
+  final String serviceId;
+  final DiscoverQuery query;
+  final List<DiscoverTitle> Function(List<DiscoverTitle>) narrow;
+  final double pad;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ratings = ref.watch(needsRatingsProvider);
+    final found = ref.watch(
+      _browseProvider((serviceId: serviceId, query: query, ratings: ratings)),
+    );
+    final movies = query.kind == MediaKind.movie;
+    final title = movies ? 'All matching movies' : 'All matching TV shows';
+    if (found.hasError) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(pad, 24, pad, 0),
+        child: Text(
+          'Couldn’t search ${movies ? 'movies' : 'TV shows'}. ${errorText(found.error!)}',
+          style: T.sec,
+        ),
+      );
+    }
+    final items = found.value;
+    if (items == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: _Skeleton(pad: pad, wide: wide, hero: false, rows: 1),
+      );
+    }
+    if (items.isEmpty) return const SizedBox.shrink();
+    return _PosterRow(
+      id: 'browse-${query.kind.name}',
+      title: title,
+      items: items,
+      more: (page) => ref
+          .read(backendProvider)
+          .discoverBrowse(serviceId, query, page, ratings: ratings),
+      narrow: narrow,
+      pad: pad,
+      wide: wide,
+    );
+  }
+}
+
 class _PosterRow extends ConsumerStatefulWidget {
   const _PosterRow({
     super.key,
-    this.source,
+    this.more,
     this.narrow,
     required this.id,
     required this.title,
@@ -776,8 +898,8 @@ class _PosterRow extends ConsumerStatefulWidget {
     this.first = false,
   });
 
-  /// The Jellyseerr that can page through this row, if any.
-  final String? source;
+  /// Loads a further page of this row, if there are any.
+  final Future<List<DiscoverTitle>> Function(int page)? more;
 
   /// Applies the page's filters to titles loaded later.
   final List<DiscoverTitle> Function(List<DiscoverTitle>)? narrow;
@@ -802,9 +924,7 @@ class _PosterRowState extends ConsumerState<_PosterRow> {
   Future<void> _more() async {
     setState(() => loading = true);
     try {
-      final next = await ref
-          .read(backendProvider)
-          .discoverMore(widget.source!, widget.id, page + 1);
+      final next = await widget.more!(page + 1);
       if (!mounted) return;
       setState(() {
         page++;
@@ -830,7 +950,7 @@ class _PosterRowState extends ConsumerState<_PosterRow> {
     }
     // Filtered and sorted as one list, so later pages fall into place.
     final items = widget.narrow?.call(all) ?? all;
-    final paged = widget.source != null && !done;
+    final paged = widget.more != null && !done;
     final w = wide ? 144.0 : 112.0;
     final small = pad == 0;
     return Column(
@@ -1057,6 +1177,11 @@ class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
     final seerr = _seerrFor(services, t);
     final action = _actionLabel(services, t);
     final label = discoverStateLabel(st);
+    final about = [
+      ?t.certification,
+      if (t.genres.isNotEmpty) t.genres.take(3).join(', '),
+      ?t.originalLanguage,
+    ].join(' · ');
 
     final Widget actions;
     if (st == DiscoverState.missing) {
@@ -1183,6 +1308,7 @@ class _DiscoverTitlePageState extends ConsumerState<DiscoverTitlePage> {
                           ),
                           const SizedBox(height: 4),
                           Text(_meta(t), style: T.sec),
+                          if (about.isNotEmpty) Text(about, style: T.sec),
                           if (label != null) ...[
                             const SizedBox(height: 6),
                             _StateLine(label: label),

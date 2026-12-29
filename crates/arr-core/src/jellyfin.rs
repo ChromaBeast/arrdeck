@@ -4,7 +4,10 @@
 use crate::{error::ArrError, http::Http, json::*, model::*};
 use reqwest::{Method, RequestBuilder};
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 
 const TICKS_PER_SECOND: u64 = 10_000_000;
 const TICKS: f64 = TICKS_PER_SECOND as f64;
@@ -338,6 +341,11 @@ impl JellyfinClient {
         let name = str_of(v, "Name").unwrap_or_default();
         let episode = item_type == "Episode";
         let ud = v.get("UserData");
+        let provider = |k: &str| {
+            v.get("ProviderIds")
+                .and_then(|p| int(p, k))
+                .filter(|id| *id > 0)
+        };
         let img = |item: &str, kind: &str, size: &str| {
             format!("{}/Items/{item}/Images/{kind}?{size}", self.http.base())
         };
@@ -398,6 +406,8 @@ impl JellyfinClient {
             unplayed_count: ud
                 .and_then(|u| uint(u, "UnplayedItemCount"))
                 .map(|n| n as u32),
+            tmdb_id: provider("Tmdb"),
+            tvdb_id: provider("Tvdb"),
             item_id: id,
         }
     }
@@ -837,6 +847,42 @@ impl JellyfinClient {
             })
             .collect();
         Ok((resume, next))
+    }
+
+    /// The newest movies and episodes, one per show.
+    pub async fn recently_added(&self) -> Result<Vec<JellyfinItem>, ArrError> {
+        let user = self.user().await?;
+        let rb = self.req(Method::GET, "/Items/Latest").query(&[
+            ("userId", user.id.as_str()),
+            ("includeItemTypes", "Movie,Episode"),
+            ("groupItems", "false"),
+            ("limit", "60"),
+            ("fields", ROW_FIELDS),
+            ("enableImageTypes", "Primary,Backdrop,Thumb"),
+            ("imageTypeLimit", "1"),
+        ]);
+        let v = self.http.json(rb).await?;
+        let mut shows = HashSet::new();
+        Ok(array_of(&v)
+            .iter()
+            .map(|x| self.item(x))
+            .filter(|i| i.series_id.clone().is_none_or(|id| shows.insert(id)))
+            .take(12)
+            .collect())
+    }
+
+    /// Every movie or show with its database ids and the user's played / favourite state.
+    pub async fn titles(&self, series: bool) -> Result<Vec<JellyfinItem>, ArrError> {
+        let user = self.user().await?;
+        let rb = self.req(Method::GET, "/Items").query(&[
+            ("userId", user.id.as_str()),
+            ("IncludeItemTypes", if series { "Series" } else { "Movie" }),
+            ("Recursive", "true"),
+            ("Fields", "ProviderIds,ProductionYear"),
+            ("EnableImages", "false"),
+        ]);
+        let v = self.http.json(rb).await?;
+        Ok(array(&v, "Items").iter().map(|x| self.item(x)).collect())
     }
 
     /// The episode after `item_id` in its series, if there is one.

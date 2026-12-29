@@ -5,6 +5,7 @@ import '../data/providers.dart';
 import '../src/rust/api/models.dart';
 import '../theme.dart';
 import '../ui/episode_state.dart';
+import '../ui/filter_panel.dart';
 import '../ui/nav.dart';
 import '../ui/rows.dart';
 import '../ui/widgets.dart';
@@ -42,6 +43,7 @@ class DetailPage extends ConsumerStatefulWidget {
 
 class _DetailPageState extends ConsumerState<DetailPage> {
   int? season;
+  Map<String, String> picks = const {};
 
   Future<void> _searchMissing() async {
     try {
@@ -228,8 +230,11 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     }.toList()..sort();
     final sel =
         season ?? _defaultSeason(eps?.value ?? const <Episode>[], seasons);
-    final shown = [...?eps?.value?.where((e) => e.season == sel)]
-      ..sort((a, b) => a.number.compareTo(b.number));
+    final shown = [
+      ...?eps?.value?.where(
+        (e) => e.season == sel && matchesEpisode(e, picks['show']),
+      ),
+    ]..sort((a, b) => a.number.compareTo(b.number));
 
     final top = wide ? 0.0 : MediaQuery.paddingOf(context).top;
     final body = <Widget>[
@@ -256,6 +261,24 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         if (eps!.hasError)
           CenterMessage('Couldn’t load episodes', body: errorText(eps.error!)),
         if (eps.isLoading) const SkeletonList(count: 4),
+        if (seasons.isNotEmpty) ...[
+          FilterPanel(
+            picks: picks,
+            onChanged: (v) => setState(() => picks = v),
+            choices: const [
+              FilterChoice('show', 'Episodes', {
+                '': 'All episodes',
+                'missing': 'Missing',
+                'ondisk': 'On disk',
+                'unaired': 'Not aired',
+                'unmonitored': 'Not monitored',
+              }),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (shown.isEmpty && picks.isNotEmpty)
+          const CenterMessage('No episodes in this season match'),
         if (shown.isNotEmpty)
           RowList(
             children: [

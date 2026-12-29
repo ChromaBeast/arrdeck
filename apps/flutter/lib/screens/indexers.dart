@@ -300,42 +300,105 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
   ReleaseCategory? category;
   ReleaseSort sort = ReleaseSort.newest;
   bool showAdult = false;
+  bool loadingMore = false, more = false;
+  Map<String, String> picks = const {};
+  final nameFilter = TextEditingController();
   final grabbing = <String>{};
+
+  /// Newznab category to search in; 0 is all of them.
+  int scope = 0;
+
+  /// What [results] are for, and how many a further page skips.
+  String searched = '';
+  int offset = 0;
+  int _revision = 0;
+
+  static const _pageSize = 100;
 
   @override
   void dispose() {
     ctrl.dispose();
+    nameFilter.dispose();
     super.dispose();
+  }
+
+  ServiceConfig? get _svc =>
+      (ref.read(servicesProvider).value ?? const <ServiceConfig>[])
+          .where((s) => s.kind == ServiceKind.prowlarr)
+          .firstOrNull;
+
+  Future<List<Release>> _page(String serviceId, String term, int offset) => ref
+      .read(backendProvider)
+      .indexerSearch(
+        serviceId,
+        term,
+        categories: [if (scope != 0) scope],
+        offset: offset,
+      );
+
+  Future<void> _more() async {
+    final svc = _svc;
+    if (svc == null || loadingMore) return;
+    final revision = _revision;
+    setState(() => loadingMore = true);
+    try {
+      final next = await _page(svc.id, searched, offset + _pageSize);
+      if (!mounted || revision != _revision) return;
+      // Indexers that can't page send the same results again.
+      final known = {for (final r in results!) (r.indexerId, r.guid)};
+      final fresh = [
+        for (final r in next)
+          if (known.add((r.indexerId, r.guid))) r,
+      ];
+      setState(() {
+        offset += _pageSize;
+        more = fresh.isNotEmpty;
+        results = [...results!, ...fresh];
+      });
+      if (fresh.isEmpty) toast(context, 'No more results');
+    } catch (e) {
+      if (mounted && revision == _revision) {
+        toast(context, errorText(e), error: true);
+      }
+    } finally {
+      if (mounted) setState(() => loadingMore = false);
+    }
   }
 
   Future<void> _search(String term) async {
     term = term.trim();
     if (term.isEmpty) return;
-    final svc = (ref.read(servicesProvider).value ?? const <ServiceConfig>[])
-        .where((s) => s.kind == ServiceKind.prowlarr)
-        .firstOrNull;
+    final svc = _svc;
     if (svc == null) {
       setState(() => error = 'Add Prowlarr in Services to search indexers.');
       return;
     }
+    final revision = ++_revision;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final r = await ref.read(backendProvider).indexerSearch(svc.id, term);
-      if (mounted) {
+      final r = await _page(svc.id, term, 0);
+      if (mounted && revision == _revision) {
+        nameFilter.clear();
         setState(() {
           results = r;
+          searched = term;
+          offset = 0;
+          more = r.length >= _pageSize;
+          picks = const {};
           filter = 'All';
           category = null;
           showAdult = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = errorText(e));
+      if (mounted && revision == _revision) {
+        setState(() => error = errorText(e));
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && revision == _revision) setState(() => loading = false);
     }
   }
 
@@ -375,7 +438,7 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
     // A protocol with nothing left to show has no tab, so don't filter by it.
     final protocol = counts.values.every((c) => c > 0) ? filter : 'All';
     final shown = sortReleases([
-      for (final r in visible)
+      for (final r in filterReleases(visible, picks, nameFilter.text))
         if ((protocol == 'All' || proto(r) == protocol) &&
             (selected == null || categories[r] == selected))
           r,
@@ -399,6 +462,25 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
           loading: loading,
           onChanged: (_) {},
           onSubmitted: _search,
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: wide ? 210 : double.infinity,
+          child: Select<int>(
+            label: 'Search in',
+            value: scope,
+            items: const {
+              0: 'Everything',
+              2000: 'Movies',
+              5000: 'TV',
+              3000: 'Music',
+              7000: 'Books',
+            },
+            onChanged: (v) {
+              setState(() => scope = v);
+              if (searched.isNotEmpty) _search(searched);
+            },
+          ),
         ),
         const SizedBox(height: 8),
         Text(
@@ -446,9 +528,30 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
                 ReleaseSort.seeders,
                 ReleaseSort.largest,
                 ReleaseSort.smallest,
+                ReleaseSort.indexer,
                 ReleaseSort.title,
               ])
                 (s, s.label, null),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FilterPanel(
+            picks: picks,
+            search: nameFilter,
+            onChanged: (v) => setState(() => picks = v),
+            choices: [
+              FilterChoice('resolution', 'Resolution', {
+                '': 'Any resolution',
+                for (final x in resolutionOrder)
+                  if (all.any((r) => resolutionOf(r) == x)) x: x,
+              }),
+              FilterChoice(
+                'indexer',
+                'Indexer',
+                anyOption('Any indexer', all.map((r) => r.indexer)),
+              ),
+              seedersChoice,
+              ...releaseNameChoices(),
             ],
           ),
           const SizedBox(height: 12),
@@ -479,6 +582,17 @@ class _IndexerSearchPageState extends ConsumerState<IndexerSearchPage> {
                 ),
             ],
           ),
+          if (more) ...[
+            const SizedBox(height: 12),
+            Center(
+              child: Btn(
+                'Load more',
+                compact: true,
+                loading: loadingMore,
+                onTap: _more,
+              ),
+            ),
+          ],
         ],
       ],
     );

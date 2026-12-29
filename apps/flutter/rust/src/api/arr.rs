@@ -201,14 +201,24 @@ pub async fn test_indexers(service_id: String) -> Result<Vec<IndexerTest>, ApiEr
 }
 
 /// Manual search across a Prowlarr's indexers; grab results with [`grab`].
-pub async fn indexer_search(service_id: String, term: String) -> Result<Vec<Release>, ApiError> {
-    Ok(run(async move { DECK.indexer_search(&service_id, &term).await }).await?)
+/// `categories` are Newznab ids; none means all.
+pub async fn indexer_search(
+    service_id: String,
+    term: String,
+    categories: Vec<i32>,
+    offset: u32,
+) -> Result<Vec<Release>, ApiError> {
+    Ok(run(async move {
+        DECK.indexer_search(&service_id, &term, &categories, offset)
+            .await
+    })
+    .await?)
 }
 
 // -- Jellyseerr -------------------------------------------------------------
 
-pub async fn requests() -> RequestsResponse {
-    run(DECK.requests()).await
+pub async fn requests(take: u32) -> RequestsResponse {
+    run(DECK.requests(take)).await
 }
 
 pub async fn approve_request(request: MediaRequest) -> Result<(), ApiError> {
@@ -223,19 +233,33 @@ pub async fn delete_request(request: MediaRequest) -> Result<(), ApiError> {
     Ok(run(async move { DECK.delete_request(&request).await }).await?)
 }
 
-pub async fn discover(service_id: String, term: String) -> Result<Vec<DiscoverItem>, ApiError> {
-    Ok(run(async move { DECK.discover(&service_id, &term).await }).await?)
+/// `ratings` also looks up age ratings.
+pub async fn discover(
+    service_id: String,
+    term: String,
+    ratings: bool,
+) -> Result<Vec<DiscoverItem>, ApiError> {
+    Ok(run(async move { DECK.discover(&service_id, &term, ratings).await }).await?)
 }
 
-pub async fn request_media(item: DiscoverItem, seasons: Option<String>) -> Result<(), ApiError> {
-    Ok(run(async move { DECK.request_media(&item, seasons.as_deref()).await }).await?)
+pub async fn request_options(service_id: String) -> Result<RequestOptions, ApiError> {
+    Ok(run(async move { DECK.request_options(&service_id).await }).await?)
+}
+
+pub async fn request_media(
+    item: DiscoverItem,
+    seasons: Option<String>,
+    is_4k: bool,
+) -> Result<(), ApiError> {
+    Ok(run(async move { DECK.request_media(&item, seasons.as_deref(), is_4k).await }).await?)
 }
 
 // -- Discover ---------------------------------------------------------------
 
 /// Themed rows of titles to browse, each marked with where it already is.
-pub async fn discover_home() -> DiscoverResponse {
-    run(DECK.discover_home()).await
+/// `ratings` also looks up age ratings, which is slower the first time.
+pub async fn discover_home(ratings: bool) -> DiscoverResponse {
+    run(DECK.discover_home(ratings)).await
 }
 
 /// The Sonarr / Radarr lookup result for a discovered title; add it with [`add`].
@@ -251,8 +275,32 @@ pub async fn discover_more(
     service_id: String,
     row_id: String,
     page: u32,
+    ratings: bool,
 ) -> Result<Vec<DiscoverTitle>, ApiError> {
-    Ok(run(async move { DECK.discover_more(&service_id, &row_id, page).await }).await?)
+    Ok(run(async move {
+        DECK.discover_more(&service_id, &row_id, page, ratings)
+            .await
+    })
+    .await?)
+}
+
+/// One page of Jellyseerr's whole catalogue narrowed by `query`.
+pub async fn discover_browse(
+    service_id: String,
+    query: DiscoverQuery,
+    page: u32,
+    ratings: bool,
+) -> Result<Vec<DiscoverTitle>, ApiError> {
+    Ok(run(async move {
+        DECK.discover_browse(&service_id, &query, page, ratings)
+            .await
+    })
+    .await?)
+}
+
+/// Every movie (or show) in Jellyfin with played / favourite state.
+pub async fn jellyfin_library(series: bool) -> JellyfinLibrary {
+    run(DECK.jellyfin_library(series)).await
 }
 
 /// Monitored items that are missing, or below the quality cutoff.

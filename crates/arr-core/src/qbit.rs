@@ -119,6 +119,7 @@ impl QbitClient {
             transfer_protocol: Some(TransferProtocol::Torrent),
             client_name: Some(self.name.clone()),
             message: (status == QueueStatus::Failed).then(|| format!("qBittorrent state: {state}")),
+            added_at: int(t, "added_on").filter(|t| *t > 0),
             arr_link: None,
             downloader_link: Some(DownloaderLink {
                 service_id: self.id.clone(),

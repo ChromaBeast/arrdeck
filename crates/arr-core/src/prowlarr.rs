@@ -171,14 +171,20 @@ impl ProwlarrClient {
             .collect())
     }
 
-    /// Searches every enabled indexer. Results come back newest first.
-    pub async fn search(&self, term: &str) -> Result<Vec<Release>, ArrError> {
-        let rb = self.req(Method::GET, "/search").query(&[
-            ("query", term),
-            ("type", "search"),
-            ("limit", "100"),
-            ("offset", "0"),
-        ]);
+    /// Searches every enabled indexer. Results come back newest first. `categories` are
+    /// Newznab ids (none means all); `offset` skips results an earlier page returned.
+    pub async fn search(
+        &self,
+        term: &str,
+        categories: &[i32],
+        offset: u32,
+    ) -> Result<Vec<Release>, ArrError> {
+        let categories: Vec<_> = categories.iter().map(|c| ("categories", *c)).collect();
+        let rb = self
+            .req(Method::GET, "/search")
+            .query(&[("query", term), ("type", "search"), ("limit", "100")])
+            .query(&[("offset", offset)])
+            .query(&categories);
         let v = self.http.json(rb).await?;
         let mut out: Vec<Release> = array_of(&v)
             .iter()
