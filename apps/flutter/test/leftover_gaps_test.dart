@@ -23,7 +23,9 @@ class _Spy extends DemoBackend {
   final browsed = <(DiscoverQuery, bool)>[];
   final requested = <(String?, bool)>[];
   final rated = <bool>[];
-  Completer<void>? hold;
+
+  /// Searches wait for these, in the order they were sent.
+  final holds = <Completer<void>>[];
 
   @override
   Future<List<Release>> indexerSearch(
@@ -33,14 +35,15 @@ class _Spy extends DemoBackend {
     int offset = 0,
   }) async {
     searches.add((categories, offset));
-    await hold?.future;
+    final n = searches.length - 1;
+    if (n < holds.length) await holds[n].future;
     return [
       for (var i = offset; i < (offset == 0 ? 100 : offset + 1); i++)
         Release(
           serviceId: serviceId,
           guid: 'g$i',
           indexerId: 1,
-          title: 'Release $i',
+          title: 'Release ${categories.join()} $i',
           quality: 'Movies',
           sizeBytes: BigInt.one,
           ageHours: BigInt.from(i),
@@ -119,7 +122,7 @@ void main() {
     openPage(appContext(tester), const IndexerSearchPage());
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'owl');
-    spy.hold = Completer();
+    spy.holds.addAll([Completer(), Completer()]);
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await settle(tester);
     // Changing the scope repeats a search that is still running.
@@ -128,8 +131,13 @@ void main() {
     await tester.tap(find.text('Movies').last);
     await settle(tester);
     expect(spy.searches.length, 2);
-    spy.hold!.complete();
+    // The first answer comes last, and must not replace the newer one.
+    spy.holds[1].complete();
     await settle(tester);
+    spy.holds[0].complete();
+    await settle(tester);
+    expect(find.text('Release 2000 0'), findsOneWidget);
+    expect(find.text('Release  0'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Load more'),
       3000,
